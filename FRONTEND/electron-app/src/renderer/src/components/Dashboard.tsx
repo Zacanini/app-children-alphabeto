@@ -1,71 +1,246 @@
+import { useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import PdfUpload from './PdfUpload'
+import ThemeToggle from './ThemeToggle'
+import logoSvg from '../assets/logo.svg'
+import '../styles/components/Dashboard.css'
 
 function Dashboard(): React.JSX.Element {
   const { user, logout } = useAuth()
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [activeView, setActiveView] = useState('dashboard')
 
   return (
-    <div style={{ padding: '20px', maxWidth: '800px', margin: '0 auto' }}>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: '30px'
-        }}
-      >
-        <div>
-          <h1>Bem-vindo, {user?.username}! 🎉</h1>
-          <p style={{ color: '#888', marginTop: '5px' }}>ID: {user?.id}</p>
+    <div className="desktop-layout">
+      {/* Titlebar estilo Windows/Mac */}
+      <div className="titlebar">
+        <div className="titlebar-left">
+          <span className="titlebar-title">Children Alphabeto</span>
         </div>
-        <button
-          onClick={logout}
-          style={{
-            padding: '10px 20px',
-            backgroundColor: '#dc3545',
-            color: 'white',
-            border: 'none',
-            borderRadius: '5px',
-            cursor: 'pointer',
-            fontSize: '14px',
-            fontWeight: '600'
-          }}
-        >
-          Sair
-        </button>
+        <div className="titlebar-right">
+          <ThemeToggle />
+        </div>
       </div>
 
-      <div
-        style={{
-          backgroundColor: '#1e1e1e',
-          padding: '20px',
-          borderRadius: '8px',
-          marginBottom: '20px'
-        }}
-      >
-        <h2>Dashboard Principal</h2>
-        <p>Você está autenticado e pode acessar todas as funcionalidades do sistema.</p>
-      </div>
+      {/* Main content com sidebar */}
+      <div className="desktop-main">
+        {/* Sidebar */}
+        <aside className={`sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
+          <div className="sidebar-header">
+            <div className="sidebar-logo">
+              <div className="sidebar-logo-icon">
+                <img src={logoSvg} alt="Alphabeto" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+              </div>
+              {!sidebarCollapsed && <span>Alphabeto</span>}
+            </div>
+          </div>
 
-      <div
-        style={{
-          backgroundColor: '#1e1e1e',
-          padding: '20px',
-          borderRadius: '8px'
-        }}
-      >
-        <h3>Funcionalidades Disponíveis:</h3>
-        <ul style={{ lineHeight: '2' }}>
-          <li>✅ Sistema de autenticação JWT implementado</li>
-          <li>✅ Proteção de rotas ativas</li>
-          <li>✅ Upload de PDF (protegido)</li>
-          <li>✅ Gerenciamento de sessão</li>
-          <li>🚀 Mais funcionalidades em breve...</li>
-        </ul>
-      </div>
+          <nav className="sidebar-nav">
+            <div
+              className={`sidebar-nav-item ${activeView === 'dashboard' ? 'active' : ''}`}
+              onClick={() => setActiveView('dashboard')}
+            >
+              <span className="sidebar-nav-icon">📊</span>
+              <span className="sidebar-nav-text">Dashboard</span>
+            </div>
 
-      {/* Componente de Upload de PDF */}
-      <PdfUpload />
+            <div
+              className={`sidebar-nav-item ${activeView === 'upload' ? 'active' : ''}`}
+              onClick={() => setActiveView('upload')}
+            >
+              <span className="sidebar-nav-icon">📄</span>
+              <span className="sidebar-nav-text">Upload PDF</span>
+            </div>
+
+            <div
+              className={`sidebar-nav-item ${activeView === 'activities' ? 'active' : ''}`}
+              onClick={() => setActiveView('activities')}
+            >
+              <span className="sidebar-nav-icon">🎮</span>
+              <span className="sidebar-nav-text">Atividades</span>
+            </div>
+
+            <div
+              className={`sidebar-nav-item ${activeView === 'progress' ? 'active' : ''}`}
+              onClick={() => setActiveView('progress')}
+            >
+              <span className="sidebar-nav-icon">📈</span>
+              <span className="sidebar-nav-text">Progresso</span>
+            </div>
+
+            <div
+              className={`sidebar-nav-item ${activeView === 'settings' ? 'active' : ''}`}
+              onClick={() => setActiveView('settings')}
+            >
+              <span className="sidebar-nav-icon">⚙️</span>
+              <span className="sidebar-nav-text">Configurações</span>
+            </div>
+          </nav>
+
+          <div className="sidebar-footer">
+            <div className="user-menu">
+              <div className="user-avatar">{user?.username?.charAt(0).toUpperCase()}</div>
+              {!sidebarCollapsed && (
+                <div className="user-info">
+                  <div className="user-name">{user?.username}</div>
+                  <div className="user-role">Administrador</div>
+                </div>
+              )}
+            </div>
+            <button
+              className="btn btn-secondary"
+              onClick={logout}
+              style={{ width: '100%', marginTop: 'var(--spacing-sm)' }}
+            >
+              {!sidebarCollapsed ? '🚪 Sair' : '🚪'}
+            </button>
+          </div>
+        </aside>
+
+        {/* Content area */}
+        <main className="content-area">
+          <div className="toolbar">
+            <div className="toolbar-left">
+              <button
+                className="btn btn-icon btn-secondary"
+                onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+                title={sidebarCollapsed ? 'Expandir sidebar' : 'Recolher sidebar'}
+              >
+                {sidebarCollapsed ? '→' : '←'}
+              </button>
+              <h1 className="toolbar-title">
+                {activeView === 'dashboard' && 'Dashboard'}
+                {activeView === 'upload' && 'Upload de Documentos'}
+                {activeView === 'activities' && 'Atividades'}
+                {activeView === 'progress' && 'Progresso'}
+                {activeView === 'settings' && 'Configurações'}
+              </h1>
+            </div>
+            <div className="toolbar-right">
+              <span className="status-badge success">● Online</span>
+            </div>
+          </div>
+
+          <div className="content-scroll">
+            {/* View: Dashboard */}
+            {activeView === 'dashboard' && (
+              <>
+                <div className="dashboard-grid">
+                  <div className="card">
+                    <div className="card-header">
+                      <h3 className="card-title">Bem-vindo!</h3>
+                      <span className="status-badge info">Ativo</span>
+                    </div>
+                    <div className="card-body">
+                      <p>
+                        Olá, <strong>{user?.username}</strong>! 👋
+                      </p>
+                      <p style={{ marginTop: 'var(--spacing-sm)', fontSize: 'var(--font-size-xs)' }}>
+                        ID: {user?.id}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="card">
+                    <div className="card-header">
+                      <h3 className="card-title">Status do Sistema</h3>
+                    </div>
+                    <div className="card-body">
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-sm)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span>Autenticação:</span>
+                          <span className="status-badge success">✓ Ativa</span>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span>Backend:</span>
+                          <span className="status-badge success">✓ Conectado</span>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span>Sessão:</span>
+                          <span className="status-badge success">✓ Válida</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="card">
+                    <div className="card-header">
+                      <h3 className="card-title">Recursos</h3>
+                    </div>
+                    <div className="card-body">
+                      <ul style={{ listStyle: 'none', padding: 0, lineHeight: 1.8 }}>
+                        <li>✅ Sistema JWT</li>
+                        <li>✅ Tema Dark/Light</li>
+                        <li>✅ Upload PDF</li>
+                        <li>✅ Layout Desktop</li>
+                        <li>🚀 Em desenvolvimento...</li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="card">
+                  <div className="card-header">
+                    <h3 className="card-title">Atalhos Rápidos</h3>
+                  </div>
+                  <div className="card-body">
+                    <div style={{ display: 'flex', gap: 'var(--spacing-sm)', flexWrap: 'wrap' }}>
+                      <button className="btn btn-primary" onClick={() => setActiveView('upload')}>
+                        📄 Fazer Upload
+                      </button>
+                      <button className="btn btn-secondary" onClick={() => setActiveView('activities')}>
+                        🎮 Ver Atividades
+                      </button>
+                      <button className="btn btn-secondary" onClick={() => setActiveView('progress')}>
+                        📈 Ver Progresso
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* View: Upload */}
+            {activeView === 'upload' && <PdfUpload />}
+
+            {/* View: Activities */}
+            {activeView === 'activities' && (
+              <div className="card">
+                <div className="card-header">
+                  <h3 className="card-title">Atividades de Alfabetização</h3>
+                </div>
+                <div className="card-body">
+                  <p>Módulo de atividades em desenvolvimento...</p>
+                </div>
+              </div>
+            )}
+
+            {/* View: Progress */}
+            {activeView === 'progress' && (
+              <div className="card">
+                <div className="card-header">
+                  <h3 className="card-title">Acompanhamento de Progresso</h3>
+                </div>
+                <div className="card-body">
+                  <p>Módulo de progresso em desenvolvimento...</p>
+                </div>
+              </div>
+            )}
+
+            {/* View: Settings */}
+            {activeView === 'settings' && (
+              <div className="card">
+                <div className="card-header">
+                  <h3 className="card-title">Configurações do Sistema</h3>
+                </div>
+                <div className="card-body">
+                  <p>Módulo de configurações em desenvolvimento...</p>
+                </div>
+              </div>
+            )}
+          </div>
+        </main>
+      </div>
     </div>
   )
 }

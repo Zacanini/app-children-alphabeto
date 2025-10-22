@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { isAxiosError } from 'axios'
 import api from '../services/api.service'
+import '../styles/components/PdfUpload.css'
 
 interface BackendResponse {
   filename: string
@@ -75,93 +76,70 @@ function PdfUpload(): React.JSX.Element {
   }
 
   return (
-    <div
-      style={{
-        backgroundColor: '#1e1e1e',
-        padding: '20px',
-        borderRadius: '8px',
-        marginTop: '20px'
-      }}
-    >
-      <h3>Upload de PDF (Protegido)</h3>
+    <>
+      <div className="card">
+        <div className="card-header">
+          <h3 className="card-title">📄 Upload de PDF</h3>
+          <span className="status-badge info">Protegido</span>
+        </div>
+        <div className="card-body">
+          <p style={{ marginBottom: 'var(--spacing-lg)' }}>
+            Envie um arquivo PDF para processamento e extração de conteúdo.
+          </p>
 
-      <div style={{ marginTop: '15px', marginBottom: '15px' }}>
-        <input
-          type="file"
-          accept=".pdf"
-          onChange={handleFileChange}
-          disabled={isUploading}
-          style={{
-            padding: '10px',
-            backgroundColor: '#2a2a2a',
-            border: '1px solid #444',
-            borderRadius: '4px',
-            color: '#fff',
-            cursor: 'pointer'
-          }}
-        />
-        <button
-          onClick={handleUpload}
-          disabled={!selectedFile || isUploading}
-          style={{
-            marginLeft: '10px',
-            padding: '10px 20px',
-            backgroundColor: selectedFile && !isUploading ? '#28a745' : '#555',
-            color: 'white',
-            border: 'none',
-            borderRadius: '5px',
-            cursor: selectedFile && !isUploading ? 'pointer' : 'not-allowed',
-            fontSize: '14px',
-            fontWeight: '600'
-          }}
-        >
-          {isUploading ? 'Enviando...' : 'Enviar PDF'}
-        </button>
+          <div style={{ display: 'flex', gap: 'var(--spacing-sm)', alignItems: 'center' }}>
+            <input
+              type="file"
+              accept=".pdf"
+              onChange={handleFileChange}
+              disabled={isUploading}
+              className="pdf-upload-input"
+            />
+            <button
+              onClick={handleUpload}
+              disabled={!selectedFile || isUploading}
+              className="btn btn-primary"
+            >
+              {isUploading ? '⏳ Enviando...' : '📤 Enviar'}
+            </button>
+          </div>
+
+          {errorMessage && (
+            <div className="pdf-error-box">
+              <span>⚠️</span>
+              <span>{errorMessage}</span>
+            </div>
+          )}
+        </div>
       </div>
 
-      {errorMessage && (
-        <p style={{ color: '#ff6b6b', marginTop: '15px', padding: '10px', backgroundColor: '#2a1a1a', borderRadius: '4px' }}>
-          {errorMessage}
-        </p>
-      )}
-
       {uploadResponse && (
-        <div
-          style={{
-            marginTop: '20px',
-            border: '1px solid #555',
-            padding: '15px',
-            borderRadius: '4px',
-            backgroundColor: '#2a2a2a'
-          }}
-        >
-          <strong style={{ color: '#4ecdc4' }}>✓ Arquivo processado com sucesso!</strong>
-          <p style={{ marginTop: '10px' }}>
-            <strong>Nome:</strong> {uploadResponse.filename}
-          </p>
-          <p>
-            <strong>Nº de Páginas:</strong> {uploadResponse.page_count}
-          </p>
-          <p>
-            <strong>Texto da Página 1 (início):</strong>
-          </p>
-          <pre
-            style={{
-              whiteSpace: 'pre-wrap',
-              background: '#1a1a1a',
-              padding: '10px',
-              borderRadius: '4px',
-              maxHeight: '200px',
-              overflowY: 'auto',
-              fontSize: '12px',
-              color: '#ccc'
-            }}
-          >
-            {uploadResponse.text_from_first_page}
-          </pre>
+        <div className="card">
+          <div className="card-header">
+            <h3 className="card-title">✓ Processamento Concluído</h3>
+            <span className="status-badge success">Sucesso</span>
+          </div>
+          <div className="card-body">
+            <div className="pdf-result-section">
+              <div className="pdf-result-field">
+                <strong className="pdf-result-label">Nome do arquivo:</strong>
+                <p className="pdf-result-value">{uploadResponse.filename}</p>
+              </div>
+
+              <div className="pdf-result-field">
+                <strong className="pdf-result-label">Número de páginas:</strong>
+                <p className="pdf-result-value">{uploadResponse.page_count}</p>
+              </div>
+
+              <div className="pdf-result-field">
+                <strong className="pdf-result-label">Prévia do conteúdo (primeira página):</strong>
+                <pre className="pdf-preview">{uploadResponse.text_from_first_page}</pre>
+              </div>
+            </div>
+          </div>
         </div>
       )}
-    </div>
+    </>
   )
 }
 
