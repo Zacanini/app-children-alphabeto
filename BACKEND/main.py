@@ -1,13 +1,22 @@
-from fastapi import FastAPI, UploadFile, File
+from fastapi import FastAPI, UploadFile, File, Depends
 from fastapi.middleware.cors import CORSMiddleware
 import fitz  # Importa o PyMuPDF
 import io      # Usado para ler o arquivo em memória
 
-app = FastAPI()
+from routes.routes import setup_routes
+from middlewares.auth_middleware import get_current_user
+from models.user import TokenData
+
+app = FastAPI(
+    title="Children Alphabeto API",
+    description="API para aplicação de alfabetização infantil",
+    version="1.0.0"
+)
 
 # --- Configuração de CORS (continua igual) ---
 origins = [
-    "http://localhost:5173", 
+    "http://localhost:5173",
+    "http://localhost:5174",
 ]
 
 app.add_middleware(
@@ -19,6 +28,9 @@ app.add_middleware(
 )
 # --- Fim da Configuração ---
 
+# Configurar todas as rotas
+setup_routes(app)
+
 
 @app.get("/")
 def read_root():
@@ -26,7 +38,14 @@ def read_root():
 
 
 @app.post("/upload-pdf/")
-async def create_upload_file(file: UploadFile = File(...)):
+async def create_upload_file(
+    file: UploadFile = File(...),
+    current_user: TokenData = Depends(get_current_user)
+):
+    """
+    Endpoint protegido - Requer autenticação
+    Upload e processamento de PDF
+    """
     
     try:
         # 1. Ler o conteúdo do arquivo enviado (em bytes)
