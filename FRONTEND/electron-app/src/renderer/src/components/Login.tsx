@@ -34,8 +34,8 @@ function Login(): React.JSX.Element {
           <div className="login-logo">
             <img src={logoSvg} alt="Alphabeto Logo" className="login-logo-img" />
           </div>
-          <h1>Alphabeto</h1>
-          <p>Sistema de alfabetização infantil com tecnologia moderna</p>
+          <h1>SISTEMA</h1>
+          <p>Sistema de corte com tecnologia moderna</p>
         </div>
       </div>
 
