@@ -1,0 +1,96 @@
+# ===================================================================
+# Python
+# ===================================================================
+
+# Ambientes virtuais (Virtual Environments)
+# Ignore o diretório do seu ambiente virtual
+venv/
+env/
+.venv/
+.env/
+
+# Cache de bytecode e arquivos compilados
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Pacotes de distribuição / build
+build/
+dist/
+*.egg-info/
+*.egg
+pip-wheel-metadata/
+
+# Relatórios de teste e cobertura
+.pytest_cache/
+.tox/
+.coverage
+htmlcov/
+nosetests.xml
+coverage.xml
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# ===================================================================
+# Node.js / React
+# ===================================================================
+
+# Dependências
+# O diretório de módulos do node é pesado e deve ser sempre ignorado
+node_modules/
+
+# Logs de debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Arquivos de ambiente (MUITO IMPORTANTE)
+# Contêm chaves de API, senhas de banco e outros segredos.
+# NUNCA comite esses arquivos.
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.env.*.local
+
+# Diretórios de build do React (Create React App, Next.js, etc)
+# O diretório 'build/' já está na seção Python, mas 'dist/' também é comum.
+# .next/ é específico do Next.js
+build/
+dist/
+.next/
+
+# Cache do ESLint
+.eslintcache
+
+# Relatórios de teste (Jest, Vitest, etc)
+coverage/
+
+# ===================================================================
+# Configurações de IDE e Editores
+# ===================================================================
+.idea/
+.vscode/
+*.iml
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+
+# ===================================================================
+# Arquivos de Sistema Operacional (OS)
+# ===================================================================
+
+# macOS
+.DS_Store
+._*
+.AppleDouble
+.LSOverride
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini

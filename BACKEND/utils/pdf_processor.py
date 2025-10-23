@@ -1,0 +1,81 @@
+import fitz
+from typing import Tuple, Dict, List, Any
+
+
+class PDFProcessor:
+    """Classe para processar PDFs e extrair dados usando Bounding Box"""
+    
+    @staticmethod
+    def extract_text_from_bbox(
+        page: fitz.Page, 
+        bbox: Tuple[float, float, float, float]
+    ) -> str:
+        """
+        Extrai texto de uma área específica da página (Bounding Box)
+        
+        Args:
+            page: Objeto Page do PyMuPDF
+            bbox: Tupla com coordenadas (x0, y0, x1, y1)
+        
+        Returns:
+            str: Texto extraído da área, limpo
+        """
+        rect = fitz.Rect(bbox)
+        text = page.get_text("text", clip=rect)
+        # Garante que o resultado seja uma string antes de usar .strip()
+        return str(text).strip()
+    
+    @staticmethod
+    def extract_from_all_pages(
+        pdf_document: fitz.Document,
+        bbox: Tuple[float, float, float, float]
+    ) -> List[Dict[str, Any]]:
+        """
+        Extrai texto da mesma bounding box em todas as páginas do PDF
+        
+        Args:
+            pdf_document: Documento PDF aberto
+            bbox: Tupla com coordenadas (x0, y0, x1, y1)
+        
+        Returns:
+            List[Dict]: Lista com dados de cada página
+        """
+        results = []
+        
+        for page_num in range(len(pdf_document)):
+            page = pdf_document.load_page(page_num)
+            text = PDFProcessor.extract_text_from_bbox(page, bbox)
+            
+            results.append({
+                "page_number": page_num + 1,
+                "text": text,
+                "has_content": bool(text)
+            })
+        
+        return results
+    
+    @staticmethod
+    def validate_bbox(bbox: Tuple[float, float, float, float]) -> bool:
+        """
+        Valida se a bounding box tem coordenadas válidas
+        
+        Args:
+            bbox: Tupla com coordenadas (x0, y0, x1, y1)
+        
+        Returns:
+            bool: True se válida, False caso contrário
+        """
+        if len(bbox) != 4:
+            return False
+        
+        x0, y0, x1, y1 = bbox
+        
+        # x1 deve ser maior que x0, y1 deve ser maior que y0
+        if x1 <= x0 or y1 <= y0:
+            return False
+        
+        # Coordenadas não podem ser negativas
+        if any(coord < 0 for coord in bbox):
+            return False
+        
+        return True

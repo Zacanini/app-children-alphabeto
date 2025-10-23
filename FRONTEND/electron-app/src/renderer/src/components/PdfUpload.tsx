@@ -6,7 +6,13 @@ import '../styles/components/PdfUpload.css'
 interface BackendResponse {
   filename: string
   page_count: number
-  text_from_first_page: string
+  bounding_box: {
+    x0: number
+    y0: number
+    x1: number
+    y1: number
+  }
+  text_from_bbox: string
 }
 
 interface BackendError {
@@ -132,8 +138,16 @@ function PdfUpload(): React.JSX.Element {
               </div>
 
               <div className="pdf-result-field">
-                <strong className="pdf-result-label">Prévia do conteúdo (primeira página):</strong>
-                <pre className="pdf-preview">{uploadResponse.text_from_first_page}</pre>
+                <strong className="pdf-result-label">Bounding Box (Área de Leitura):</strong>
+                <p className="pdf-result-value">
+                  x0: {uploadResponse.bounding_box.x0}, y0: {uploadResponse.bounding_box.y0}<br />
+                  x1: {uploadResponse.bounding_box.x1}, y1: {uploadResponse.bounding_box.y1}
+                </p>
+              </div>
+
+              <div className="pdf-result-field">
+                <strong className="pdf-result-label">Texto Extraído da Área:</strong>
+                <pre className="pdf-preview">{uploadResponse.text_from_bbox}</pre>
               </div>
             </div>
           </div>
