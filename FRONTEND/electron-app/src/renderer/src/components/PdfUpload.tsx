@@ -12,7 +12,11 @@ interface BackendResponse {
     x1: number
     y1: number
   }
-  text_from_bbox: string
+  pages: Array<{
+    page_number: number
+    text: string
+    has_content: boolean
+  }>
 }
 
 interface BackendError {
@@ -146,8 +150,33 @@ function PdfUpload(): React.JSX.Element {
               </div>
 
               <div className="pdf-result-field">
-                <strong className="pdf-result-label">Texto Extraído da Área:</strong>
-                <pre className="pdf-preview">{uploadResponse.text_from_bbox}</pre>
+                <strong className="pdf-result-label">Texto Extraído (Todas as Páginas):</strong>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-md)' }}>
+                  {uploadResponse.pages.map((page) => (
+                    <div key={page.page_number} style={{ marginBottom: 'var(--spacing-sm)' }}>
+                      <div style={{ 
+                        display: 'flex', 
+                        alignItems: 'center', 
+                        gap: 'var(--spacing-sm)',
+                        marginBottom: 'var(--spacing-xs)'
+                      }}>
+                        <span className="status-badge info">Página {page.page_number}</span>
+                        {page.has_content ? (
+                          <span className="status-badge success">✓ Com conteúdo</span>
+                        ) : (
+                          <span className="status-badge warning">⚠ Sem conteúdo</span>
+                        )}
+                      </div>
+                      {page.text ? (
+                        <pre className="pdf-preview">{page.text}</pre>
+                      ) : (
+                        <p style={{ color: 'var(--text-tertiary)', fontStyle: 'italic' }}>
+                          Nenhum texto encontrado nesta área
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           </div>

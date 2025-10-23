@@ -6,6 +6,7 @@ import io      # Usado para ler o arquivo em memória
 from routes.routes import setup_routes
 from middlewares.auth_middleware import get_current_user
 from models.user import TokenData
+from utils.pdf_processor import PDFProcessor
 
 app = FastAPI(
     title="Children Alphabeto API",
@@ -61,23 +62,13 @@ async def create_upload_file(
         # Formato: (x0, y0, x1, y1)
         bounding_box = (494.89, 20.10, 511.38, 340.96)
         
-        # 5. Carregar a primeira página
-        first_page = pdf_document.load_page(0)
-        
-        # 6. Criar um retângulo com as coordenadas da bounding box
-        rect = fitz.Rect(bounding_box)
-        
-        # 7. Extrair APENAS o texto dentro da bounding box
-        text_from_bbox = first_page.get_text("text", clip=rect)
-        
-        # 8. Limpar o texto extraído (remover espaços extras)
-        # Garantir que é string antes de aplicar strip()
-        text_cleaned = str(text_from_bbox).strip()
+        # 5. Extrair texto da bounding box de TODAS as páginas
+        pages_data = PDFProcessor.extract_from_all_pages(pdf_document, bounding_box)
 
-        # 9. Fechar o documento
+        # 6. Fechar o documento
         pdf_document.close()
         
-        # 10. Retornar os dados extraídos
+        # 7. Retornar os dados extraídos de todas as páginas
         return {
             "filename": file.filename,
             "page_count": page_count,
@@ -87,7 +78,7 @@ async def create_upload_file(
                 "x1": bounding_box[2],
                 "y1": bounding_box[3]
             },
-            "text_from_bbox": text_cleaned
+            "pages": pages_data
         }
 
     except Exception as e:
