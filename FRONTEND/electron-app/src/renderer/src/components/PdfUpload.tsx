@@ -32,14 +32,17 @@ interface BackendResponse {
       codigo: {
         text: string
         has_content: boolean
+        used_fallback: boolean
       }
       titulo: {
         text: string
         has_content: boolean
+        used_fallback: boolean
       }
       quantidade_metragem: {
         text: string
         has_content: boolean
+        used_fallback: boolean
       }
     }
   }>
@@ -244,6 +247,11 @@ function PdfUpload(): React.JSX.Element {
                             <span className="status-badge success" style={{ fontSize: 'var(--font-size-xs)' }}>✓</span>
                           ) : (
                             <span className="status-badge warning" style={{ fontSize: 'var(--font-size-xs)' }}>⚠</span>
+                          )}
+                          {page.areas.quantidade_metragem.used_fallback && (
+                            <span className="status-badge info" style={{ fontSize: 'var(--font-size-xs)' }}>
+                              📍 Posição alternativa
+                            </span>
                           )}
                         </div>
                         {page.areas.quantidade_metragem.text ? (

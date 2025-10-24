@@ -63,11 +63,20 @@ async def create_upload_file(
         bounding_boxes = {
             "codigo": (494.89, 20.10, 511.38, 340.96),           # Código original
             "titulo": (550.04, 20.16, 600.34, 340.96),           # Sarja Denver · Renovatex
-            "quantidade_metragem": (497.33, 410.44, 547.63, 700)  # 121xHortelã 165,77mts
+            "quantidade_metragem": (497.33, 350.44, 547.63, 700.0)  # 121xHortelã 165,77mts (posição 1)
+        }
+        
+        # Coordenadas alternativas (fallback) para áreas que podem estar em locais diferentes
+        fallback_boxes = {
+            "quantidade_metragem": (381.74, 205.90, 492.04, 500.0)  # Posição alternativa
         }
         
         # 5. Extrair texto de todas as bounding boxes em todas as páginas
-        pages_data = PDFProcessor.extract_multiple_bboxes_from_all_pages(pdf_document, bounding_boxes)
+        pages_data = PDFProcessor.extract_multiple_bboxes_from_all_pages(
+            pdf_document, 
+            bounding_boxes,
+            fallback_boxes
+        )
 
         # 6. Fechar o documento
         pdf_document.close()

@@ -1,5 +1,5 @@
 import fitz
-from typing import Tuple, Dict, List, Any
+from typing import Tuple, Dict, List, Any, Optional
 
 
 class PDFProcessor:
@@ -57,15 +57,19 @@ class PDFProcessor:
     @staticmethod
     def extract_multiple_bboxes_from_all_pages(
         pdf_document: fitz.Document,
-        bboxes: Dict[str, Tuple[float, float, float, float]]
+        bboxes: Dict[str, Tuple[float, float, float, float]],
+        fallback_bboxes: Optional[Dict[str, Tuple[float, float, float, float]]] = None
     ) -> List[Dict[str, Any]]:
         """
         Extrai texto de múltiplas bounding boxes em todas as páginas do PDF
+        Com suporte a coordenadas alternativas (fallback) para áreas específicas
         
         Args:
             pdf_document: Documento PDF aberto
-            bboxes: Dicionário com nome da área e suas coordenadas
+            bboxes: Dicionário com nome da área e suas coordenadas primárias
                    Ex: {"codigo": (x0, y0, x1, y1), "titulo": (x0, y0, x1, y1)}
+            fallback_bboxes: Dicionário opcional com coordenadas alternativas
+                            Será usado se a coordenada primária não retornar conteúdo
         
         Returns:
             List[Dict]: Lista com dados de cada página contendo todas as áreas
@@ -83,10 +87,24 @@ class PDFProcessor:
             # Extrair texto de cada bounding box
             for area_name, bbox in bboxes.items():
                 text = PDFProcessor.extract_text_from_bbox(page, bbox)
-                page_data["areas"][area_name] = {
-                    "text": text,
-                    "has_content": bool(text)
-                }
+                
+                # Se não encontrou conteúdo E existe fallback para esta área
+                if not text and fallback_bboxes and area_name in fallback_bboxes:
+                    # Tentar coordenada alternativa
+                    fallback_bbox = fallback_bboxes[area_name]
+                    text = PDFProcessor.extract_text_from_bbox(page, fallback_bbox)
+                    
+                    page_data["areas"][area_name] = {
+                        "text": text,
+                        "has_content": bool(text),
+                        "used_fallback": bool(text)  # Indica que usou coordenada alternativa
+                    }
+                else:
+                    page_data["areas"][area_name] = {
+                        "text": text,
+                        "has_content": bool(text),
+                        "used_fallback": False
+                    }
             
             results.append(page_data)
         
