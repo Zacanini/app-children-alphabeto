@@ -6,16 +6,42 @@ import '../styles/components/PdfUpload.css'
 interface BackendResponse {
   filename: string
   page_count: number
-  bounding_box: {
-    x0: number
-    y0: number
-    x1: number
-    y1: number
+  bounding_boxes: {
+    codigo: {
+      x0: number
+      y0: number
+      x1: number
+      y1: number
+    }
+    titulo: {
+      x0: number
+      y0: number
+      x1: number
+      y1: number
+    }
+    quantidade_metragem: {
+      x0: number
+      y0: number
+      x1: number
+      y1: number
+    }
   }
   pages: Array<{
     page_number: number
-    text: string
-    has_content: boolean
+    areas: {
+      codigo: {
+        text: string
+        has_content: boolean
+      }
+      titulo: {
+        text: string
+        has_content: boolean
+      }
+      quantidade_metragem: {
+        text: string
+        has_content: boolean
+      }
+    }
   }>
 }
 
@@ -142,38 +168,92 @@ function PdfUpload(): React.JSX.Element {
               </div>
 
               <div className="pdf-result-field">
-                <strong className="pdf-result-label">Bounding Box (Área de Leitura):</strong>
-                <p className="pdf-result-value">
-                  x0: {uploadResponse.bounding_box.x0}, y0: {uploadResponse.bounding_box.y0}<br />
-                  x1: {uploadResponse.bounding_box.x1}, y1: {uploadResponse.bounding_box.y1}
-                </p>
+                <strong className="pdf-result-label">Áreas de Leitura Configuradas:</strong>
+                <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--text-secondary)' }}>
+                  <p>📋 Código: ({uploadResponse.bounding_boxes.codigo.x0}, {uploadResponse.bounding_boxes.codigo.y0}) → ({uploadResponse.bounding_boxes.codigo.x1}, {uploadResponse.bounding_boxes.codigo.y1})</p>
+                  <p>🏷️ Título: ({uploadResponse.bounding_boxes.titulo.x0}, {uploadResponse.bounding_boxes.titulo.y0}) → ({uploadResponse.bounding_boxes.titulo.x1}, {uploadResponse.bounding_boxes.titulo.y1})</p>
+                  <p>📏 Quantidade/Metragem: ({uploadResponse.bounding_boxes.quantidade_metragem.x0}, {uploadResponse.bounding_boxes.quantidade_metragem.y0}) → ({uploadResponse.bounding_boxes.quantidade_metragem.x1}, {uploadResponse.bounding_boxes.quantidade_metragem.y1})</p>
+                </div>
               </div>
 
               <div className="pdf-result-field">
-                <strong className="pdf-result-label">Texto Extraído (Todas as Páginas):</strong>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-md)' }}>
+                <strong className="pdf-result-label">Dados Extraídos (Todas as Páginas):</strong>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-lg)' }}>
                   {uploadResponse.pages.map((page) => (
-                    <div key={page.page_number} style={{ marginBottom: 'var(--spacing-sm)' }}>
+                    <div key={page.page_number} 
+                         style={{ 
+                           padding: 'var(--spacing-md)',
+                           border: '1px solid var(--border-color)',
+                           borderRadius: 'var(--radius-md)',
+                           backgroundColor: 'var(--bg-secondary)'
+                         }}>
                       <div style={{ 
                         display: 'flex', 
                         alignItems: 'center', 
                         gap: 'var(--spacing-sm)',
-                        marginBottom: 'var(--spacing-xs)'
+                        marginBottom: 'var(--spacing-md)',
+                        paddingBottom: 'var(--spacing-sm)',
+                        borderBottom: '1px solid var(--border-color)'
                       }}>
-                        <span className="status-badge info">Página {page.page_number}</span>
-                        {page.has_content ? (
-                          <span className="status-badge success">✓ Com conteúdo</span>
+                        <span className="status-badge info">📄 Página {page.page_number}</span>
+                      </div>
+
+                      {/* Código */}
+                      <div style={{ marginBottom: 'var(--spacing-md)' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-xs)', marginBottom: 'var(--spacing-xs)' }}>
+                          <strong style={{ fontSize: 'var(--font-size-sm)', color: 'var(--text-primary)' }}>📋 Código:</strong>
+                          {page.areas.codigo.has_content ? (
+                            <span className="status-badge success" style={{ fontSize: 'var(--font-size-xs)' }}>✓</span>
+                          ) : (
+                            <span className="status-badge warning" style={{ fontSize: 'var(--font-size-xs)' }}>⚠</span>
+                          )}
+                        </div>
+                        {page.areas.codigo.text ? (
+                          <pre className="pdf-preview" style={{ margin: 0 }}>{page.areas.codigo.text}</pre>
                         ) : (
-                          <span className="status-badge warning">⚠ Sem conteúdo</span>
+                          <p style={{ color: 'var(--text-tertiary)', fontStyle: 'italic', fontSize: 'var(--font-size-xs)', margin: 0 }}>
+                            Sem conteúdo
+                          </p>
                         )}
                       </div>
-                      {page.text ? (
-                        <pre className="pdf-preview">{page.text}</pre>
-                      ) : (
-                        <p style={{ color: 'var(--text-tertiary)', fontStyle: 'italic' }}>
-                          Nenhum texto encontrado nesta área
-                        </p>
-                      )}
+
+                      {/* Título */}
+                      <div style={{ marginBottom: 'var(--spacing-md)' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-xs)', marginBottom: 'var(--spacing-xs)' }}>
+                          <strong style={{ fontSize: 'var(--font-size-sm)', color: 'var(--text-primary)' }}>🏷️ Título:</strong>
+                          {page.areas.titulo.has_content ? (
+                            <span className="status-badge success" style={{ fontSize: 'var(--font-size-xs)' }}>✓</span>
+                          ) : (
+                            <span className="status-badge warning" style={{ fontSize: 'var(--font-size-xs)' }}>⚠</span>
+                          )}
+                        </div>
+                        {page.areas.titulo.text ? (
+                          <pre className="pdf-preview" style={{ margin: 0 }}>{page.areas.titulo.text}</pre>
+                        ) : (
+                          <p style={{ color: 'var(--text-tertiary)', fontStyle: 'italic', fontSize: 'var(--font-size-xs)', margin: 0 }}>
+                            Sem conteúdo
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Quantidade/Metragem */}
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-xs)', marginBottom: 'var(--spacing-xs)' }}>
+                          <strong style={{ fontSize: 'var(--font-size-sm)', color: 'var(--text-primary)' }}>📏 Quantidade/Metragem:</strong>
+                          {page.areas.quantidade_metragem.has_content ? (
+                            <span className="status-badge success" style={{ fontSize: 'var(--font-size-xs)' }}>✓</span>
+                          ) : (
+                            <span className="status-badge warning" style={{ fontSize: 'var(--font-size-xs)' }}>⚠</span>
+                          )}
+                        </div>
+                        {page.areas.quantidade_metragem.text ? (
+                          <pre className="pdf-preview" style={{ margin: 0 }}>{page.areas.quantidade_metragem.text}</pre>
+                        ) : (
+                          <p style={{ color: 'var(--text-tertiary)', fontStyle: 'italic', fontSize: 'var(--font-size-xs)', margin: 0 }}>
+                            Sem conteúdo
+                          </p>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>

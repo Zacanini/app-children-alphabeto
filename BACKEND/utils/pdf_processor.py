@@ -55,6 +55,44 @@ class PDFProcessor:
         return results
     
     @staticmethod
+    def extract_multiple_bboxes_from_all_pages(
+        pdf_document: fitz.Document,
+        bboxes: Dict[str, Tuple[float, float, float, float]]
+    ) -> List[Dict[str, Any]]:
+        """
+        Extrai texto de múltiplas bounding boxes em todas as páginas do PDF
+        
+        Args:
+            pdf_document: Documento PDF aberto
+            bboxes: Dicionário com nome da área e suas coordenadas
+                   Ex: {"codigo": (x0, y0, x1, y1), "titulo": (x0, y0, x1, y1)}
+        
+        Returns:
+            List[Dict]: Lista com dados de cada página contendo todas as áreas
+        """
+        results = []
+        
+        for page_num in range(len(pdf_document)):
+            page = pdf_document.load_page(page_num)
+            
+            page_data = {
+                "page_number": page_num + 1,
+                "areas": {}
+            }
+            
+            # Extrair texto de cada bounding box
+            for area_name, bbox in bboxes.items():
+                text = PDFProcessor.extract_text_from_bbox(page, bbox)
+                page_data["areas"][area_name] = {
+                    "text": text,
+                    "has_content": bool(text)
+                }
+            
+            results.append(page_data)
+        
+        return results
+    
+    @staticmethod
     def validate_bbox(bbox: Tuple[float, float, float, float]) -> bool:
         """
         Valida se a bounding box tem coordenadas válidas

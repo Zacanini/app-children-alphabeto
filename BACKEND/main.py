@@ -58,12 +58,16 @@ async def create_upload_file(
         # 3. Contar páginas do PDF
         page_count = len(pdf_document)
         
-        # 4. Definir a Bounding Box (área de interesse no PDF)
+        # 4. Definir as Bounding Boxes (áreas de interesse no PDF)
         # Formato: (x0, y0, x1, y1)
-        bounding_box = (494.89, 20.10, 511.38, 340.96)
+        bounding_boxes = {
+            "codigo": (494.89, 20.10, 511.38, 340.96),           # Código original
+            "titulo": (550.04, 20.16, 600.34, 340.96),           # Sarja Denver · Renovatex
+            "quantidade_metragem": (497.33, 410.44, 547.63, 700)  # 121xHortelã 165,77mts
+        }
         
-        # 5. Extrair texto da bounding box de TODAS as páginas
-        pages_data = PDFProcessor.extract_from_all_pages(pdf_document, bounding_box)
+        # 5. Extrair texto de todas as bounding boxes em todas as páginas
+        pages_data = PDFProcessor.extract_multiple_bboxes_from_all_pages(pdf_document, bounding_boxes)
 
         # 6. Fechar o documento
         pdf_document.close()
@@ -72,11 +76,25 @@ async def create_upload_file(
         return {
             "filename": file.filename,
             "page_count": page_count,
-            "bounding_box": {
-                "x0": bounding_box[0],
-                "y0": bounding_box[1],
-                "x1": bounding_box[2],
-                "y1": bounding_box[3]
+            "bounding_boxes": {
+                "codigo": {
+                    "x0": bounding_boxes["codigo"][0],
+                    "y0": bounding_boxes["codigo"][1],
+                    "x1": bounding_boxes["codigo"][2],
+                    "y1": bounding_boxes["codigo"][3]
+                },
+                "titulo": {
+                    "x0": bounding_boxes["titulo"][0],
+                    "y0": bounding_boxes["titulo"][1],
+                    "x1": bounding_boxes["titulo"][2],
+                    "y1": bounding_boxes["titulo"][3]
+                },
+                "quantidade_metragem": {
+                    "x0": bounding_boxes["quantidade_metragem"][0],
+                    "y0": bounding_boxes["quantidade_metragem"][1],
+                    "x1": bounding_boxes["quantidade_metragem"][2],
+                    "y1": bounding_boxes["quantidade_metragem"][3]
+                }
             },
             "pages": pages_data
         }
