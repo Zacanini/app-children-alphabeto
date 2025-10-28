@@ -94,3 +94,42 @@
 .pdf-preview::-webkit-scrollbar-thumb:hover {
   background: var(--text-tertiary);
 }
+
+  /* === Two-in-one export button === */
+  .twoinone-container {
+    display: inline-flex;
+    position: relative;
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    box-shadow: var(--shadow-sm);
+  }
+  .twoinone-half {
+    padding: var(--spacing-sm) var(--spacing-md);
+    border: none;
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    cursor: pointer;
+    font-size: var(--font-size-sm);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 130px;
+  }
+  .twoinone-half.left {
+    border-right: 1px solid var(--border-color);
+    background: linear-gradient(180deg, var(--bg-secondary), var(--bg-elevated));
+  }
+  .twoinone-half.right {
+    background: linear-gradient(180deg, var(--bg-elevated), var(--bg-secondary));
+  }
+  .twoinone-half:disabled { opacity: 0.6; cursor: not-allowed }
+  .twoinone-loading {
+    position: absolute;
+    right: -8px;
+    bottom: -8px;
+    background: var(--bg-primary);
+    padding: 6px 8px;
+    border-radius: 8px;
+    font-size: var(--font-size-xs);
+    box-shadow: var(--shadow-sm);
+  }

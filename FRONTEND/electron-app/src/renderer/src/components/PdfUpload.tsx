@@ -1,7 +1,10 @@
-import { useState } from 'react'
+import React, { useState, lazy, Suspense, useTransition } from 'react'
 import { isAxiosError } from 'axios'
 import api from '../services/api.service'
 import '../styles/components/PdfUpload.css'
+import Activity from './ui/Activity'
+
+const TwoInOneButton = lazy(() => import('./TwoInOneButton'))
 
 interface BackendResponse {
   filename: string
@@ -57,6 +60,7 @@ function PdfUpload(): React.JSX.Element {
   const [uploadResponse, setUploadResponse] = useState<BackendResponse | null>(null)
   const [errorMessage, setErrorMessage] = useState<string>('')
   const [isUploading, setIsUploading] = useState(false)
+  const [, startTransition] = useTransition()
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>): void => {
     if (event.target.files) {
@@ -96,7 +100,10 @@ function PdfUpload(): React.JSX.Element {
       if (response.data && 'error' in response.data) {
         setErrorMessage(`Erro do Backend: ${response.data.error}`)
       } else {
-        setUploadResponse(response.data as BackendResponse)
+          // Usar startTransition para atualizações não-urgentes (melhora responsividade)
+          startTransition(() => {
+            setUploadResponse(response.data as BackendResponse)
+          })
       }
     } catch (error) {
       console.error('Erro ao fazer upload:', error)
@@ -113,6 +120,8 @@ function PdfUpload(): React.JSX.Element {
       setIsUploading(false)
     }
   }
+
+  
 
   return (
     <>
@@ -160,6 +169,11 @@ function PdfUpload(): React.JSX.Element {
           </div>
           <div className="card-body">
             <div className="pdf-result-section">
+              <Suspense fallback={<div>Carregando opções de exportação...</div>}>
+                <Activity when={!!uploadResponse}>
+                  <TwoInOneButton data={uploadResponse} filename={uploadResponse.filename} />
+                </Activity>
+              </Suspense>
               <div className="pdf-result-field">
                 <strong className="pdf-result-label">Nome do arquivo:</strong>
                 <p className="pdf-result-value">{uploadResponse.filename}</p>
