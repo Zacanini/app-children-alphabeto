@@ -133,3 +133,39 @@
     font-size: var(--font-size-xs);
     box-shadow: var(--shadow-sm);
   }
+
+  /* Modern desktop split button aesthetics */
+  .twoinone-content {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+  }
+  .twoinone-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    box-shadow: var(--shadow-sm);
+    background: white;
+    font-size: 20px;
+  }
+  .twoinone-icon.pdf { color: #D32F2F; }
+  .twoinone-icon.docx { color: #0D47A1; }
+  .twoinone-text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1 }
+  .twoinone-text .small { font-size: 11px; color: var(--text-secondary); text-transform: none }
+  .twoinone-text .big { font-size: 14px; font-weight: 700; color: var(--text-primary); margin-top: 2px }
+
+  /* Left panel accent */
+  .twoinone-half.left { border-right: 1px solid rgba(0,0,0,0.06); }
+  .twoinone-half.left .twoinone-icon { background: linear-gradient(180deg, #fff, #fff); border: 1px solid rgba(211,47,47,0.08) }
+  .twoinone-half.left:hover { box-shadow: 0 6px 18px rgba(211,47,47,0.06); transform: translateY(-1px); }
+
+  /* Right panel accent */
+  .twoinone-half.right .twoinone-icon { background: linear-gradient(180deg, #fff, #fff); border: 1px solid rgba(13,71,161,0.08) }
+  .twoinone-half.right:hover { box-shadow: 0 6px 18px rgba(13,71,161,0.06); transform: translateY(-1px); }
+
+  /* Smoother transitions */
+  .twoinone-container .twoinone-half { transition: all 180ms ease; }
+  .twoinone-container { transition: transform 180ms ease; }

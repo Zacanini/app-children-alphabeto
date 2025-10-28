@@ -1,5 +1,8 @@
 import React, { useState } from 'react'
 import api from '../services/api.service'
+import { FaFilePdf, FaFileWord } from 'react-icons/fa'
+
+// Design notes: modern desktop-style split button with clear colors and icons.
 
 interface TwoInOneButtonProps {
   data: any
@@ -39,23 +42,41 @@ export default function TwoInOneButton({ data, filename }: TwoInOneButtonProps):
   }
 
   return (
-    <div className="twoinone-container" aria-hidden={false}>
+    <div className="twoinone-container" role="group" aria-label="Exportar dados">
       <button
         className="twoinone-half left"
         onClick={() => handleExport('pdf')}
         disabled={loading}
         title="Extrair dados em PDF"
+        aria-disabled={loading}
       >
-        <div>extrair dados<br/>em pdf</div>
+        <div className="twoinone-content">
+          <span className="twoinone-icon pdf">
+            <FaFilePdf aria-hidden />
+          </span>
+          <span className="twoinone-text">
+            <span className="small">extrair dados</span>
+            <span className="big">em pdf</span>
+          </span>
+        </div>
       </button>
 
       <button
         className="twoinone-half right"
         onClick={() => handleExport('docs')}
         disabled={loading}
-        title="Extrair dados em DOCS"
+        title="Extrair dados em DOCX"
+        aria-disabled={loading}
       >
-        <div>extrair dados<br/>em docs</div>
+        <div className="twoinone-content">
+          <span className="twoinone-icon docx">
+            <FaFileWord aria-hidden />
+          </span>
+          <span className="twoinone-text">
+            <span className="small">extrair dados</span>
+            <span className="big">em docs</span>
+          </span>
+        </div>
       </button>
 
       {loading && <div className="twoinone-loading">⏳ Gerando...</div>}
