@@ -76,15 +76,49 @@ async def create_upload_file(
         
         # 5. Extrair texto de todas as bounding boxes em todas as páginas
         pages_data = PDFProcessor.extract_multiple_bboxes_from_all_pages(
-            pdf_document, 
+            pdf_document,
             bounding_boxes,
             fallback_boxes
         )
 
+        # 5.1. Agrupar em arrays separados por área (um array por bounding box)
+        codigo_array = []
+        titulo_array = []
+        quantidade_array = []
+
+        for page in pages_data:
+            pg = page.get('page_number')
+            areas = page.get('areas', {})
+
+            codigo = areas.get('codigo', {})
+            titulo = areas.get('titulo', {})
+            quantidade = areas.get('quantidade_metragem', {})
+
+            codigo_array.append({
+                'page_number': pg,
+                'text': codigo.get('text', ''),
+                'has_content': bool(codigo.get('has_content', False)),
+                'used_fallback': bool(codigo.get('used_fallback', False))
+            })
+
+            titulo_array.append({
+                'page_number': pg,
+                'text': titulo.get('text', ''),
+                'has_content': bool(titulo.get('has_content', False)),
+                'used_fallback': bool(titulo.get('used_fallback', False))
+            })
+
+            quantidade_array.append({
+                'page_number': pg,
+                'text': quantidade.get('text', ''),
+                'has_content': bool(quantidade.get('has_content', False)),
+                'used_fallback': bool(quantidade.get('used_fallback', False))
+            })
+
         # 6. Fechar o documento
         pdf_document.close()
         
-        # 7. Retornar os dados extraídos de todas as páginas
+        # 7. Retornar os dados extraídos de todas as páginas (mantemos 'pages' para compatibilidade)
         return {
             "filename": file.filename,
             "page_count": page_count,
@@ -108,7 +142,12 @@ async def create_upload_file(
                     "y1": bounding_boxes["quantidade_metragem"][3]
                 }
             },
-            "pages": pages_data
+            "pages": pages_data,
+            "arrays": {
+                "codigo": codigo_array,
+                "titulo": titulo_array,
+                "quantidade_metragem": quantidade_array
+            }
         }
 
     except Exception as e:

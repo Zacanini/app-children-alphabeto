@@ -169,3 +169,29 @@
   /* Smoother transitions */
   .twoinone-container .twoinone-half { transition: all 180ms ease; }
   .twoinone-container { transition: transform 180ms ease; }
+
+  /* Table for arrays */
+  .pdf-arrays-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--font-size-sm);
+    min-width: 680px;
+  }
+  .pdf-arrays-table thead th {
+    text-align: left;
+    padding: var(--spacing-sm) var(--spacing-md);
+    background: var(--bg-elevated);
+    border-bottom: 1px solid var(--border-color);
+    color: var(--text-secondary);
+    font-weight: 600;
+  }
+  .pdf-arrays-table tbody td {
+    padding: var(--spacing-sm) var(--spacing-md);
+    vertical-align: top;
+    border-bottom: 1px dashed var(--border-color);
+    max-width: 300px;
+  }
+  .table-item-text { color: var(--text-primary); white-space: pre-wrap; word-break: break-word }
+  .table-item-meta { margin-top: 6px; display: flex; gap: 6px }
+  .text-muted { color: var(--text-tertiary) }
+

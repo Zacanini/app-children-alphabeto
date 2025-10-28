@@ -1,4 +1,4 @@
-import React, { useState, lazy, Suspense, useTransition } from 'react'
+import React, { useState, lazy, Suspense, useTransition, useDeferredValue, useId, useMemo } from 'react'
 import { isAxiosError } from 'axios'
 import api from '../services/api.service'
 import '../styles/components/PdfUpload.css'
@@ -49,6 +49,11 @@ interface BackendResponse {
       }
     }
   }>
+  arrays?: {
+    codigo: Array<{ page_number: number; text: string; has_content: boolean; used_fallback: boolean }>
+    titulo: Array<{ page_number: number; text: string; has_content: boolean; used_fallback: boolean }>
+    quantidade_metragem: Array<{ page_number: number; text: string; has_content: boolean; used_fallback: boolean }>
+  }
 }
 
 interface BackendError {
@@ -121,7 +126,28 @@ function PdfUpload(): React.JSX.Element {
     }
   }
 
-  
+  // React 19: usar deferred value para evitar travamentos ao renderizar grandes tabelas
+  const deferredResponse = useDeferredValue(uploadResponse)
+  const tableId = useId()
+
+  const rows = useMemo(() => {
+    const codigoArr = deferredResponse?.arrays?.codigo ?? []
+    const tituloArr = deferredResponse?.arrays?.titulo ?? []
+    const qtdArr = deferredResponse?.arrays?.quantidade_metragem ?? []
+
+    const maxRows = Math.max(codigoArr.length, tituloArr.length, qtdArr.length)
+    const result = [] as Array<{ codigo?: any; titulo?: any; quantidade?: any }>
+
+    for (let i = 0; i < maxRows; i++) {
+      result.push({
+        codigo: codigoArr[i],
+        titulo: tituloArr[i],
+        quantidade: qtdArr[i]
+      })
+    }
+
+    return result
+  }, [deferredResponse])
 
   return (
     <>
@@ -194,90 +220,62 @@ function PdfUpload(): React.JSX.Element {
               </div>
 
               <div className="pdf-result-field">
-                <strong className="pdf-result-label">Dados Extraídos (Todas as Páginas):</strong>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-lg)' }}>
-                  {uploadResponse.pages.map((page) => (
-                    <div key={page.page_number} 
-                         style={{ 
-                           padding: 'var(--spacing-md)',
-                           border: '1px solid var(--border-color)',
-                           borderRadius: 'var(--radius-md)',
-                           backgroundColor: 'var(--bg-secondary)'
-                         }}>
-                      <div style={{ 
-                        display: 'flex', 
-                        alignItems: 'center', 
-                        gap: 'var(--spacing-sm)',
-                        marginBottom: 'var(--spacing-md)',
-                        paddingBottom: 'var(--spacing-sm)',
-                        borderBottom: '1px solid var(--border-color)'
-                      }}>
-                        <span className="status-badge info">📄 Página {page.page_number}</span>
-                      </div>
-
-                      {/* Código */}
-                      <div style={{ marginBottom: 'var(--spacing-md)' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-xs)', marginBottom: 'var(--spacing-xs)' }}>
-                          <strong style={{ fontSize: 'var(--font-size-sm)', color: 'var(--text-primary)' }}>📋 Código:</strong>
-                          {page.areas.codigo.has_content ? (
-                            <span className="status-badge success" style={{ fontSize: 'var(--font-size-xs)' }}>✓</span>
-                          ) : (
-                            <span className="status-badge warning" style={{ fontSize: 'var(--font-size-xs)' }}>⚠</span>
-                          )}
-                        </div>
-                        {page.areas.codigo.text ? (
-                          <pre className="pdf-preview" style={{ margin: 0 }}>{page.areas.codigo.text}</pre>
-                        ) : (
-                          <p style={{ color: 'var(--text-tertiary)', fontStyle: 'italic', fontSize: 'var(--font-size-xs)', margin: 0 }}>
-                            Sem conteúdo
-                          </p>
-                        )}
-                      </div>
-
-                      {/* Título */}
-                      <div style={{ marginBottom: 'var(--spacing-md)' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-xs)', marginBottom: 'var(--spacing-xs)' }}>
-                          <strong style={{ fontSize: 'var(--font-size-sm)', color: 'var(--text-primary)' }}>🏷️ Título:</strong>
-                          {page.areas.titulo.has_content ? (
-                            <span className="status-badge success" style={{ fontSize: 'var(--font-size-xs)' }}>✓</span>
-                          ) : (
-                            <span className="status-badge warning" style={{ fontSize: 'var(--font-size-xs)' }}>⚠</span>
-                          )}
-                        </div>
-                        {page.areas.titulo.text ? (
-                          <pre className="pdf-preview" style={{ margin: 0 }}>{page.areas.titulo.text}</pre>
-                        ) : (
-                          <p style={{ color: 'var(--text-tertiary)', fontStyle: 'italic', fontSize: 'var(--font-size-xs)', margin: 0 }}>
-                            Sem conteúdo
-                          </p>
-                        )}
-                      </div>
-
-                      {/* Quantidade/Metragem */}
-                      <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-xs)', marginBottom: 'var(--spacing-xs)' }}>
-                          <strong style={{ fontSize: 'var(--font-size-sm)', color: 'var(--text-primary)' }}>📏 Quantidade/Metragem:</strong>
-                          {page.areas.quantidade_metragem.has_content ? (
-                            <span className="status-badge success" style={{ fontSize: 'var(--font-size-xs)' }}>✓</span>
-                          ) : (
-                            <span className="status-badge warning" style={{ fontSize: 'var(--font-size-xs)' }}>⚠</span>
-                          )}
-                          {page.areas.quantidade_metragem.used_fallback && (
-                            <span className="status-badge info" style={{ fontSize: 'var(--font-size-xs)' }}>
-                              📍 Posição alternativa
-                            </span>
-                          )}
-                        </div>
-                        {page.areas.quantidade_metragem.text ? (
-                          <pre className="pdf-preview" style={{ margin: 0 }}>{page.areas.quantidade_metragem.text}</pre>
-                        ) : (
-                          <p style={{ color: 'var(--text-tertiary)', fontStyle: 'italic', fontSize: 'var(--font-size-xs)', margin: 0 }}>
-                            Sem conteúdo
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  ))}
+                <strong className="pdf-result-label">Dados Extraídos (Tabela)</strong>
+                <div style={{ overflowX: 'auto', marginTop: 'var(--spacing-sm)' }}>
+                  <table className="pdf-arrays-table" aria-labelledby="extraction-table">
+                    <thead>
+                      <tr>
+                        <th>📋 Código</th>
+                        <th>🏷️ Título</th>
+                        <th>📏 Quantidade / Metragem</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((r, idx) => (
+                        <tr key={idx}>
+                          <td>
+                            {r.codigo?.text ? (
+                              <>
+                                <div className="table-item-text">{r.codigo.text}</div>
+                                <div className="table-item-meta">
+                                  {r.codigo.used_fallback && <span className="status-badge info" style={{ marginRight: 6 }}>📍</span>}
+                                  {!r.codigo.has_content && <span className="status-badge warning">⚠</span>}
+                                </div>
+                              </>
+                            ) : (
+                              <span className="text-muted">—</span>
+                            )}
+                          </td>
+                          <td>
+                            {r.titulo?.text ? (
+                              <>
+                                <div className="table-item-text">{r.titulo.text}</div>
+                                <div className="table-item-meta">
+                                  {r.titulo.used_fallback && <span className="status-badge info" style={{ marginRight: 6 }}>📍</span>}
+                                  {!r.titulo.has_content && <span className="status-badge warning">⚠</span>}
+                                </div>
+                              </>
+                            ) : (
+                              <span className="text-muted">—</span>
+                            )}
+                          </td>
+                          <td>
+                            {r.quantidade?.text ? (
+                              <>
+                                <div className="table-item-text">{r.quantidade.text}</div>
+                                <div className="table-item-meta">
+                                  {r.quantidade.used_fallback && <span className="status-badge info" style={{ marginRight: 6 }}>📍</span>}
+                                  {!r.quantidade.has_content && <span className="status-badge warning">⚠</span>}
+                                </div>
+                              </>
+                            ) : (
+                              <span className="text-muted">—</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </div>
             </div>
