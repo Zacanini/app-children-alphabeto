@@ -1,8 +1,9 @@
-import React, { useState, lazy, Suspense, useTransition, useDeferredValue, useId, useMemo } from 'react'
+import React, { useState, lazy, Suspense, useTransition, useDeferredValue, useMemo } from 'react'
 import { isAxiosError } from 'axios'
 import api from '../services/api.service'
 import '../styles/components/PdfUpload.css'
 import Activity from './ui/Activity'
+import DataCard from './DataCard'
 
 const TwoInOneButton = lazy(() => import('./TwoInOneButton'))
 
@@ -50,7 +51,19 @@ interface BackendResponse {
     }
   }>
   arrays?: {
-    codigo: Array<{ page_number: number; text: string; has_content: boolean; used_fallback: boolean }>
+    codigo: Array<{ 
+      page_number: number
+      text: string
+      has_content: boolean
+      used_fallback: boolean
+      parsed?: {
+        M?: string
+        L?: string
+        A?: string
+        NTP?: string
+        raw?: string
+      } | null
+    }>
     titulo: Array<{ page_number: number; text: string; has_content: boolean; used_fallback: boolean }>
     quantidade_metragem: Array<{ page_number: number; text: string; has_content: boolean; used_fallback: boolean }>
   }
@@ -128,7 +141,6 @@ function PdfUpload(): React.JSX.Element {
 
   // React 19: usar deferred value para evitar travamentos ao renderizar grandes tabelas
   const deferredResponse = useDeferredValue(uploadResponse)
-  const tableId = useId()
 
   const rows = useMemo(() => {
     const codigoArr = deferredResponse?.arrays?.codigo ?? []
@@ -234,7 +246,9 @@ function PdfUpload(): React.JSX.Element {
                       {rows.map((r, idx) => (
                         <tr key={idx}>
                           <td>
-                            {r.codigo?.text ? (
+                            {r.codigo?.parsed ? (
+                              <DataCard data={r.codigo.parsed} />
+                            ) : r.codigo?.text ? (
                               <>
                                 <div className="table-item-text">{r.codigo.text}</div>
                                 <div className="table-item-meta">

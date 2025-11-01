@@ -10,6 +10,7 @@ from routes.routes import setup_routes
 from middlewares.auth_middleware import get_current_user
 from models.user import TokenData
 from utils.pdf_processor import PDFProcessor
+from utils.text_parser import TextParser
 
 app = FastAPI(
     title="Children Alphabeto API",
@@ -114,6 +115,9 @@ async def create_upload_file(
                 'has_content': bool(quantidade.get('has_content', False)),
                 'used_fallback': bool(quantidade.get('used_fallback', False))
             })
+        
+        # 5.2. Parsear array de código para extrair estrutura M/L/A/NTP
+        codigo_array = TextParser.parse_codigo_array(codigo_array)
 
         # 6. Fechar o documento
         pdf_document.close()
