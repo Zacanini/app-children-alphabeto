@@ -10,14 +10,14 @@ class TextParser:
         """
         Parse da string NTP para extrair os 3 valores individuais.
         
-        Formato esperado: "numero1 numero2* numero3"
-        Exemplo: "39 2* 3" -> N=39, T=2, P=3
+        Formato esperado: "numero1 tamanho* quantidade"
+        Exemplo: "18 2* 2" -> N=18, TAMANHO=2 (M/P/G/GG), QUANTIDADE=2
         
         Retorna:
         {
-            "N": "39",
-            "T": "2",
-            "P": "3"
+            "N": "18",
+            "TAMANHO": "2",
+            "QUANTIDADE": "2"
         }
         
         Se não corresponder ao padrão, retorna None.
@@ -26,16 +26,16 @@ class TextParser:
             return None
         
         # Pattern que captura: numero1 numero2* numero3
-        # Aceita espaços variáveis e asterisco opcional antes do T
-        ntp_pattern = r'(?P<N>\d+)\s+(?P<T>\d+)\*?\s*(?P<P>\d+)'
+        # Aceita espaços variáveis e asterisco opcional
+        ntp_pattern = r'(?P<N>\d+)\s+(?P<TAMANHO>\d+)\*?\s*(?P<QUANTIDADE>\d+)'
         
         match = re.search(ntp_pattern, ntp_string)
         
         if match:
             return {
                 "N": match.group('N').strip(),
-                "T": match.group('T').strip(),
-                "P": match.group('P').strip()
+                "TAMANHO": match.group('TAMANHO').strip(),
+                "QUANTIDADE": match.group('QUANTIDADE').strip()
             }
         
         return None
@@ -47,18 +47,18 @@ class TextParser:
         M: {codigo} L:{largura} A:{altura} NTP: {numeros}
         
         Exemplo:
-        "M: B62969BER.R01 L:133.48 A:155.00 NTP: 39 2* 3"
+        "M: B62969BER.R01 L:133.48 A:155.00 NTP: 18 2* 2"
         
         Retorna:
         {
             "M": "B62969BER.R01",
             "L": "133.48",
             "A": "155.00",
-            "NTP": "39 2* 3",
-            "N": "39",
-            "T": "2",
-            "P": "3",
-            "raw": "M: B62969BER.R01 L:133.48 A:155.00 NTP: 39 2* 3"
+            "NTP": "18 2* 2",
+            "N": "18",
+            "TAMANHO": "2",
+            "QUANTIDADE": "2",
+            "raw": "M: B62969BER.R01 L:133.48 A:155.00 NTP: 18 2* 2"
         }
         
         Se não corresponder ao padrão, retorna None.
@@ -82,7 +82,7 @@ class TextParser:
                 "raw": text.strip()
             }
             
-            # Tentar parsear NTP para extrair N, T, P
+            # Tentar parsear NTP para extrair N, TAMANHO, QUANTIDADE
             ntp_parsed = TextParser.parse_ntp_values(ntp_raw)
             if ntp_parsed:
                 result.update(ntp_parsed)
@@ -129,10 +129,10 @@ class TextParser:
         Valida se dados parseados têm estrutura completa esperada.
         
         Returns:
-            True se todos os campos obrigatórios (M, L, A, N, T, P) estão presentes
+            True se todos os campos obrigatórios (M, L, A, N, TAMANHO, QUANTIDADE) estão presentes
         """
         if not parsed or not isinstance(parsed, dict):
             return False
         
-        required_fields = ['M', 'L', 'A', 'N', 'T', 'P']
+        required_fields = ['M', 'L', 'A', 'N', 'TAMANHO', 'QUANTIDADE']
         return all(field in parsed for field in required_fields)

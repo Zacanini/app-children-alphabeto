@@ -7,8 +7,8 @@ interface ParsedData {
   A?: string
   NTP?: string
   N?: string
-  T?: string
-  P?: string
+  TAMANHO?: string
+  QUANTIDADE?: string
   raw?: string
 }
 
@@ -31,8 +31,8 @@ export default function DataCard({ data, fallback }: DataCardProps): React.JSX.E
     { key: 'L', label: 'Largura', },
     { key: 'A', label: 'Altura', },
     { key: 'N', label: 'N', },
-    { key: 'T', label: 'T', },
-    { key: 'P', label: 'P', }
+    { key: 'TAMANHO', label: 'Tamanho da Peça', },
+    { key: 'QUANTIDADE', label: 'Quantidade', }
   ]
 
   return (
