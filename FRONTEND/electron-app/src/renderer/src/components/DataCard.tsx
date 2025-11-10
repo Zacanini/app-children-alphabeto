@@ -6,6 +6,9 @@ interface ParsedData {
   L?: string
   A?: string
   NTP?: string
+  N?: string
+  T?: string
+  P?: string
   raw?: string
 }
 
@@ -27,7 +30,9 @@ export default function DataCard({ data, fallback }: DataCardProps): React.JSX.E
     { key: 'M', label: 'Código', },
     { key: 'L', label: 'Largura', },
     { key: 'A', label: 'Altura', },
-    { key: 'NTP', label: 'NTP', }
+    { key: 'N', label: 'N', },
+    { key: 'T', label: 'T', },
+    { key: 'P', label: 'P', }
   ]
 
   return (

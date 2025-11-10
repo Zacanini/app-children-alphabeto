@@ -6,6 +6,41 @@ class TextParser:
     """Parser para extrair dados estruturados de strings com padrões conhecidos"""
     
     @staticmethod
+    def parse_ntp_values(ntp_string: str) -> Optional[Dict[str, str]]:
+        """
+        Parse da string NTP para extrair os 3 valores individuais.
+        
+        Formato esperado: "numero1 numero2* numero3"
+        Exemplo: "39 2* 3" -> N=39, T=2, P=3
+        
+        Retorna:
+        {
+            "N": "39",
+            "T": "2",
+            "P": "3"
+        }
+        
+        Se não corresponder ao padrão, retorna None.
+        """
+        if not ntp_string or not isinstance(ntp_string, str):
+            return None
+        
+        # Pattern que captura: numero1 numero2* numero3
+        # Aceita espaços variáveis e asterisco opcional antes do T
+        ntp_pattern = r'(?P<N>\d+)\s+(?P<T>\d+)\*?\s*(?P<P>\d+)'
+        
+        match = re.search(ntp_pattern, ntp_string)
+        
+        if match:
+            return {
+                "N": match.group('N').strip(),
+                "T": match.group('T').strip(),
+                "P": match.group('P').strip()
+            }
+        
+        return None
+    
+    @staticmethod
     def parse_codigo_line(text: str) -> Optional[Dict[str, Any]]:
         """
         Parse de uma linha de código com formato:
@@ -20,6 +55,9 @@ class TextParser:
             "L": "133.48",
             "A": "155.00",
             "NTP": "39 2* 3",
+            "N": "39",
+            "T": "2",
+            "P": "3",
             "raw": "M: B62969BER.R01 L:133.48 A:155.00 NTP: 39 2* 3"
         }
         
@@ -35,13 +73,21 @@ class TextParser:
         match = re.search(pattern, text, re.IGNORECASE)
         
         if match:
-            return {
+            ntp_raw = match.group('NTP').strip()
+            result = {
                 "M": match.group('M').strip(),
                 "L": match.group('L').strip(),
                 "A": match.group('A').strip(),
-                "NTP": match.group('NTP').strip(),
+                "NTP": ntp_raw,
                 "raw": text.strip()
             }
+            
+            # Tentar parsear NTP para extrair N, T, P
+            ntp_parsed = TextParser.parse_ntp_values(ntp_raw)
+            if ntp_parsed:
+                result.update(ntp_parsed)
+            
+            return result
         
         # Se não encontrar padrão, retorna None (indica que string não segue formato esperado)
         return None
@@ -83,10 +129,10 @@ class TextParser:
         Valida se dados parseados têm estrutura completa esperada.
         
         Returns:
-            True se todos os campos obrigatórios (M, L, A, NTP) estão presentes
+            True se todos os campos obrigatórios (M, L, A, N, T, P) estão presentes
         """
         if not parsed or not isinstance(parsed, dict):
             return False
         
-        required_fields = ['M', 'L', 'A', 'NTP']
+        required_fields = ['M', 'L', 'A', 'N', 'T', 'P']
         return all(field in parsed for field in required_fields)

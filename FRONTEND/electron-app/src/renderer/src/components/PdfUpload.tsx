@@ -61,6 +61,9 @@ interface BackendResponse {
         L?: string
         A?: string
         NTP?: string
+        N?: string
+        T?: string
+        P?: string
         raw?: string
       } | null
     }>
