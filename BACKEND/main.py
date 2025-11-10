@@ -191,3 +191,26 @@ async def export_extraction(
                                  headers={"Content-Disposition": f"attachment; filename=extraction.{ext}"})
     except Exception as e:
         return {"error": f"Erro ao gerar arquivo: {str(e)}"}
+
+
+# Inicializar servidor Uvicorn quando executado diretamente
+if __name__ == "__main__":
+    import uvicorn
+    import os
+    from dotenv import load_dotenv
+    
+    # Carregar variáveis de ambiente do .env
+    load_dotenv()
+    
+    # Pegar configurações do .env ou usar padrões
+    host = os.getenv("HOST", "0.0.0.0")
+    port = int(os.getenv("PORT", "8000"))
+    
+    print(f"[Backend] Iniciando servidor em {host}:{port}")
+    
+    uvicorn.run(
+        app,
+        host=host,
+        port=port,
+        log_level="info"
+    )

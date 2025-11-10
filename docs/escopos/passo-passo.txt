@@ -1,0 +1,537 @@
+```markdown
+Projeto: Sistema de Cálculo de Consumo de Tecido.
+Tech stack alvo (MVP): Python 3.10+, Tkinter / CustomTkinter, SQLite, PyInstaller (para gerar .exe Windows).
+Regras chave: conversão kg↔m via gramatura; variação de fornecedor ±10%; perda de 1m por rolo; distribuição proporcional por grade/tamanho; sistema local com backup em nuvem como incremento futuro.
+Entregáveis gerais: código-fonte em repositório git, testes automatizados (pytest), DB SQLite, UI desktop funcional (Windows), geração de PDF simples, build .exe para Windows, documentação (README + manual rápido).
+Critérios principais: motor de cálculo correto e testado, UI que executa e persiste simulações, build Windows funcionando.
+Se você (agent) não puder executar algum comando no seu ambiente, gere os arquivos e informe os comandos exatos que devem ser rodados localmente/CI para validar.
+```
+
+# MÊS 1 — MVP (objetivo: motor de cálculo + UI mínima + DB local)
+
+Para o Mês 1 cada prompt foca numa parte concreta do MVP. Execute em ordem.
+
+## Mês 1 — Prompt 1 — Inicializar repositório e ambiente
+
+**Contexto**: cole o bloco de contexto acima.
+
+**Objetivo**: criar repo inicial com estrutura de projeto, ambiente virtual e arquivos básicos.
+
+**Entradas/perm.**: nenhum; use padrões comuns.
+
+**Entregáveis esperados** (arquivos a criar):
+
+- `README.md` (curto com objetivo do projeto e como rodar)
+- `.gitignore` (Python + venv + dist + build)
+- `requirements.txt` (lista inicial: `customtkinter`, `sqlalchemy`, `pytest`, `reportlab`, `pyinstaller`)
+- Estrutura de diretórios:
+    
+    ```
+    /project-root
+      /fabric_calc
+        __init__.py
+      /ui
+        __init__.py
+      /db
+        __init__.py
+      /tests
+      main.py
+      setup_dev.sh (ou setup_dev.ps1)
+    
+    ```
+    
+
+**Passos detalhados (execute ou crie instruções):**
+
+1. Inicialize git: `git init`, crie branch `mvp-setup`.
+2. Criar venv: `python -m venv .venv`
+3. Comando para ativar e instalar: `pip install --upgrade pip` e `pip install -r requirements.txt`
+4. Criar `README.md` com instruções básicas (venv, instalar dependências, rodar testes).
+5. Commit inicial com mensagem `chore: repo scaffold`.
+
+**Comandos exatos para rodar localmente:**
+
+```bash
+python -m venv .venv
+# Windows PowerShell
+.venv\Scripts\Activate.ps1
+pip install --upgrade pip
+pip install -r requirements.txt
+git add .
+git commit -m "chore: repo scaffold"
+
+```
+
+**Critério de aceite**:
+
+- Repo inicializado com a estrutura e arquivos criados.
+- `requirements.txt` contém libs listadas.
+- `README.md` contém instruções para rodar ambiente e testes.
+
+**Resposta esperada do agent**: listar arquivos criados, comandos executados, saída de `pip freeze` (se rodou), e se algo falhou, descrever bloqueio.
+
+---
+
+## Mês 1 — Prompt 2 — Implementar motor de cálculo (core) + testes unitários
+
+**Contexto**: cole o bloco padrão.
+
+**Objetivo**: implementar `fabric_calc/engine.py` com as funções centrais e testes automatizados (pytest).
+
+**Funções obrigatórias (assinaturas)**:
+
+```python
+# fabric_calc/engine.py
+from typing import Dict, Tuple
+
+def distribute_proportional(available_pieces: int, ideal_order: Dict[str,int]) -> Dict[str,int]:
+    """Distribui as peças proporcionalmente e aloca sobras pelo maior resto."""
+    ...
+
+def compute_consumption(num_pieces: int, consumption_per_piece_m: float) -> float:
+    """Retorna metros totais necessários (m)."""
+
+def meters_from_kg(kg: float, gramatura_g_m2: float, width_m: float=1.0) -> float:
+    """Converte kg -> m aproximado (considerando gramatura e largura do tecido)."""
+
+def simulate_supplier_variation(meters: float, variation_percent: float=10.0) -> Tuple[float,float]:
+    """Retorna (min_meters, max_meters) aplicando ±variation_percent."""
+
+def apply_roll_loss(total_meters: float, roll_length_m: int) -> float:
+    """Subtrai 1m por rolo efetivo (ex: total_meters em rolos de roll_length)."""
+
+```
+
+**Testes a criar** (`tests/test_engine.py`):
+
+- Teste do caso do guia: `available_pieces=130`, `ideal={A:30,B:50,C:70}` → resultado `{A:26,B:43,C:61}`. (verificar distribuição e critério de sobra)
+- Testes para `compute_consumption` e `simulate_supplier_variation`.
+- Testes para `apply_roll_loss` (ex: 500m em rolos de 100m -> 495m úteis).
+
+**Passos detalhados**:
+
+1. Implementar as funções com type hints, docstrings e tratamento de limites (zero/negativos).
+2. Criar testes com `pytest` cobrindo os casos de borda.
+3. Rodar `pytest` e garantir todos os testes passam.
+
+**Comandos**:
+
+```bash
+pytest -q
+
+```
+
+**Critério de aceite**:
+
+- `fabric_calc/engine.py` criado e coberto por testes.
+- Todos os testes passam no `pytest`.
+- Core tem docstrings e exemplos pequenos.
+
+**Resposta esperada**: mostrar saída do `pytest`, listar arquivos gerados e trechos-chave (p.ex. snippet do algoritmo de distribuição).
+
+---
+
+## Mês 1 — Prompt 3 — Banco de dados local (SQLite) e wrapper
+
+**Contexto**: cole o bloco padrão.
+
+**Objetivo**: criar camada de persistência SQLite (usar SQLAlchemy para flexibilidade).
+
+**Entregáveis**:
+
+- `db/models.py` (Modelos SQLAlchemy: `Model`, `SizeDistribution`, `CalculationHistory`)
+- `db/connection.py` (funções `get_engine()`, `create_db()`)
+- `db/crud.py` (funções básicas: `save_model()`, `save_history()`, `list_models()`)
+
+**Esquema (campos)**:
+
+- `Model` → id, nome_modelo, consumo_por_peca, unidade_consumo, gramatura
+- `SizeDistribution` → id, modelo_id, tamanho, proporcao_percentual
+- `CalculationHistory` → id, modelo_id, quantidade_tecido_disponivel, resultado_distribuicao (JSON text), data_calculo
+
+**Passos**:
+
+1. Implementar models SQLAlchemy (SQLite file `data/app.db`).
+2. Script `db/create_db.py` para criar schema.
+3. Teste: script `scripts/seed_sample.py` que cria um modelo de exemplo e grava no DB.
+
+**Comandos**:
+
+```bash
+python db/create_db.py
+python scripts/seed_sample.py
+# e opcionalmente abrir sqlite3 data/app.db para verificar
+
+```
+
+**Critério de aceite**:
+
+- DB criado e tabelas presentes.
+- `seed_sample.py` insere dados e podem ser recuperados via `db/crud.py`.
+
+**Resposta esperada**: confirmar DB criado, indicar path do arquivo SQLite, e listar comandos para inspecionar.
+
+---
+
+## Mês 1 — Prompt 4 — CLI de teste / harness
+
+**Contexto**: cole o bloco padrão.
+
+**Objetivo**: criar um CLI simples que execute o motor de cálculo com parâmetros e grave resultado no DB (modo rápido para validar sem UI).
+
+**Entregáveis**:
+
+- `cli/run_calc.py` com `argparse` que aceita: `-model`, `-pieces`, `-consumption_m`, `-gramatura`, `-roll_length`.
+- Ao rodar, exibe distribuição, metros totais, cenário de variação e grava no `CalculationHistory`.
+
+**Exemplo de uso**:
+
+```bash
+python cli/run_calc.py --model "VestidoA" --pieces 130 --consumption_m 0.79
+
+```
+
+**Passos**:
+
+1. Implementar o CLI.
+2. Criar exemplo `scripts/run_example.sh` que roda 3 cenários de teste.
+3. Verificar saída e registros no DB.
+
+**Critério de aceite**:
+
+- CLI roda sem UI e produz resultados consistentes com testes.
+- Históricos são gravados no DB.
+
+**Resposta esperada**: saída de exemplo do CLI e confirmação de insert no DB.
+
+---
+
+## Mês 1 — Prompt 5 — UI MVP (Tkinter) — janela principal
+
+**Contexto**: cole o bloco padrão.
+
+**Objetivo**: criar interface mínima em **Tkinter** (ou CustomTkinter básico se instalado) que permita:
+
+- selecionar/criar/editar um modelo,
+- inserir `quantidade_tecido_disponivel` (m),
+- inserir `consumo_por_peca` (m),
+- botão **Calcular** que chama `fabric_calc.engine` e mostra distribuição e métricas (metros, peças possíveis),
+- botão **Salvar** que grava histórico no DB.
+
+**Entregáveis**:
+
+- `ui/main_window.py` (classe `MainWindow` com `tk.Tk`)
+- `main.py` para iniciar app
+- layout responsivo mínimo (labels, entries, table/Treeview para resultado)
+
+**Passos**:
+
+1. Implementar a UI e integração com o motor via import `fabric_calc.engine`.
+2. Garantir validação de inputs (numerical).
+3. Ao clicar Calcular, exibir resultado em área de texto / árvore.
+4. Botão Salvar grava `CalculationHistory`.
+
+**Critério de aceite**:
+
+- A UI inicia (`python main.py`) e roda no Windows/mac local.
+- Calcular chama a função e resultados batem com CLI/tests.
+
+**Resposta esperada**: screenshot (se possível) ou output textual com confirmacao; listar arquivos criados.
+
+---
+
+## Mês 1 — Prompt 6 — Testes automatizados e CI mínimo
+
+**Contexto**: cole o bloco padrão.
+
+**Objetivo**: configurar CI básico (GitHub Actions) que roda `pytest`.
+
+**Entregáveis**:
+
+- `.github/workflows/ci.yml` (rodar Python, instalar deps e executar `pytest -q`)
+- Cobertura mínima de testes para `fabric_calc.engine`.
+
+**Passos**:
+
+1. Criar workflow `ci.yml` com job `test` em ubuntu-latest (ou windows-latest).
+2. Verificar que `pytest` passa localmente.
+3. Commit e push para acionar CI.
+
+**Critério de aceite**:
+
+- Workflow ok, `pytest` rodando com sucesso.
+
+**Resposta esperada**: link para o run do workflow (se o agent tiver acesso), ou instrução exata para validar localmente.
+
+---
+
+# MÊS 2 — Incrementos (simulações, histórico, relatórios, UI melhorada)
+
+## Mês 2 — Prompt 1 — Refino do motor: cenários e simulação em lote
+
+**Contexto**: cole o bloco padrão.
+
+**Objetivo**: adicionar funções que geram cenários e simulam compras de rolos:
+
+- `simulate_scenarios(ideal_order, consumption_per_piece, suppliers_options)` → retorna tabela com: metros necessários, peças possíveis, cenário min/max, peças por tamanho para cada cenário.
+- Permitir entrada `roll_sizes` (ex: [100,1000,2000]) e sugerir qual rolo comprar com menor sobra.
+
+**Entregáveis**:
+
+- Atualizar `fabric_calc/engine.py` com funções de simulação.
+- `tests/test_simulations.py` cobrindo cenários do guia (ex: compra 1000m → peças possíveis etc).
+
+**Critério de aceite**:
+
+- Funções retornam estruturas serializáveis (dict/list) e testes passam.
+
+**Resposta esperada**: saída de um cenário exemplo em JSON.
+
+---
+
+## Mês 2 — Prompt 2 — UI: Simulações + Histórico + filtros
+
+**Contexto**: cole o bloco padrão.
+
+**Objetivo**: melhorar UI para:
+
+- permitir executar **simulação** (mostrar min/max fornecedores, peças possíveis),
+- mostrar **Histórico** (lista com data, modelo, resultado resumido),
+- filtros (por modelo, data) e botão **Exportar PDF** (chamará funcionalidade do prompt 3).
+
+**Entregáveis**:
+
+- Atualização `ui/main_window.py` (nova aba ou frame para Simulações e Histórico).
+- Acesso a histórico via DB e visualização paginada simples.
+
+**Critério de aceite**:
+
+- Simulação funciona e histórico lista itens gravados.
+
+**Resposta esperada**: descrição das telas alteradas e trechos de código relacionados ao binding entre UI ↔ DB.
+
+---
+
+## Mês 2 — Prompt 3 — Geração de relatório PDF
+
+**Contexto**: cole o bloco padrão.
+
+**Objetivo**: implementar geração de PDF (sumário do cálculo + tabela de distribuição) usando `reportlab` (ou `reportlab` + template simples).
+
+**Entregáveis**:
+
+- `reports/generate_report.py` com função `generate_pdf_report(history_id, output_path)`.
+- Teste de geração (`scripts/generate_sample_report.py`) e um PDF de amostra salvo em `/artifacts`.
+
+**Detalhes de conteúdo do PDF**:
+
+- Cabeçalho com nome do modelo, data, parâmetros (consumo por peça, gramatura, rolo comprado), tabela com tamanhos e quantidades, notas sobre variação do fornecedor e perda por rolo.
+
+**Critério de aceite**:
+
+- PDF gerado e legível; contém os dados corretos do histórico.
+
+**Resposta esperada**: path do PDF gerado e comandos para abrir.
+
+---
+
+## Mês 2 — Prompt 4 — UI cosmetics: migrar/adaptar para CustomTkinter
+
+**Contexto**: cole o bloco padrão.
+
+**Objetivo**: substituir componentes críticos por `customtkinter` para aparência moderna (dark mode opcional) — mantendo compatibilidade com Tkinter básico.
+
+**Entregáveis**:
+
+- Atualização da `ui` para usar `customtkinter` (botões, entradas, tabela estilizada).
+- `requirements.txt` atualizado (`customtkinter`).
+
+**Critério de aceite**:
+
+- A UI inicia com a aparência atualizada sem quebrar lógica.
+
+**Resposta esperada**: instruções para instalar `customtkinter` e screenshots/descrição de mudanças.
+
+---
+
+## Mês 2 — Prompt 5 — Integração e testes de integração
+
+**Contexto**: cole o bloco padrão.
+
+**Objetivo**: criar testes de integração que rodem o fluxo completo — engine → DB → relatório — sem UI (para CI).
+
+**Entregáveis**:
+
+- `tests/test_integration.py` que:
+    1. Insere modelo de teste;
+    2. Roda cálculo;
+    3. Grava histórico;
+    4. Chama `generate_pdf_report` e verifica arquivo criado.
+
+**Critério de aceite**:
+
+- Teste integ passa em CI/local.
+
+**Resposta esperada**: saída do teste e paths de artefatos gerados.
+
+---
+
+## Mês 2 — Prompt 6 — Documentação do MVP + script de demo
+
+**Contexto**: cole o bloco padrão.
+
+**Objetivo**: atualizar `README.md` com instruções de uso do MVP, e criar `demo/run_demo.sh` que popula DB e executa um exemplo de UI + gera PDF.
+
+**Entregáveis**:
+
+- `README.md` com screenshots/texto.
+- `demo/run_demo.sh` (ou `.ps1`) para Windows.
+
+**Critério de aceite**:
+
+- Um novo desenvolvedor consegue rodar o demo com 3 comandos.
+
+**Resposta esperada**: conteúdo do README e lista dos 3 comandos principais.
+
+---
+
+# MÊS 3 — Empacotamento, instalação, polimento e entrega
+
+## Mês 3 — Prompt 1 — Preparar build `.exe` com PyInstaller (Windows)
+
+**Contexto**: cole o bloco padrão.
+
+**Objetivo**: gerar um executável `.exe` single-file (ou one-folder, conforme necessidade) para Windows usando `pyinstaller`. Incluir DB inicial, assets (templates, icons).
+
+**Entregáveis**:
+
+- `build/build.spec` (ou instruções).
+- Comando(s) exatos a rodar e script `scripts/build_windows.bat` ou `build/build_windows.yml` (para CI).
+
+**Comandos sugeridos** (exemplo):
+
+```bash
+# Ativar venv no Windows
+.venv\Scripts\Activate.ps1
+
+# Exemplo PyInstaller (onefile, sem console)
+pyinstaller --noconfirm --onefile --windowed --name "TecloCalc" \
+  --add-data "data;data" \
+  --add-data "ui;ui" \
+  main.py
+
+```
+
+(Observação: ajustar `--add-data` conforme path do Windows `src;dest`).
+
+**Passos**:
+
+1. Criar spec para incluir assets.
+2. Testar o exe em máquina Windows limpa (ou runner GitHub Actions windows-latest).
+3. Validar que o exe consegue abrir DB local e gravar histórico no `%APPDATA%` ou pasta local (especificar local de dados).
+
+**Critério de aceite**:
+
+- `.exe` inicia, roda cálculo e salva histórico; gerar log de teste com prints.
+
+**Resposta esperada**: artefato `.exe` path e instruções para baixar/rodar; logs de execução.
+
+---
+
+## Mês 3 — Prompt 2 — Criar instalador (Inno Setup / NSIS) e release
+
+**Contexto**: cole o bloco padrão.
+
+**Objetivo**: gerar instalador .msi/.exe com Inno Setup (script template) que:
+
+- instala `.exe` do app,
+- configura atalho no menu Iniciar,
+- cria pasta de dados em `%APPDATA%/TecloCalc` e migra DB se necessário.
+
+**Entregáveis**:
+
+- `install/teclocalc.iss` (exemplo Inno Setup script)
+- Instruções para rodar Inno Setup Compiler ou usar GitHub Actions.
+
+**Critério de aceite**:
+
+- Instalador instala o app e abre sem erros no sistema alvo.
+
+**Resposta esperada**: arquivo .iss e passos para compilar o instalador.
+
+---
+
+## Mês 3 — Prompt 3 — Backup em nuvem (opcional, manual) — Supabase/Postgres
+
+**Contexto**: cole o bloco padrão.
+
+**Objetivo**: fornecer scripts `backup/upload_to_supabase.py` e `backup/restore_from_supabase.py` que:
+
+- exportam `CalculationHistory` e `Model` do SQLite para uma tabela remota (Postgres/Supabase) via REST API,
+- funcionem com chave Supabase (env var `SUPABASE_URL`, `SUPABASE_KEY`),
+- modo manual (usuário clica “Enviar backup” na UI).
+
+**Entregáveis**:
+
+- scripts de upload/restore com instruções de env vars.
+- botão na UI que chama o script (mas executa manualmente).
+
+**Critério de aceite**:
+
+- backup de teste é enviado e pode ser restaurado.
+
+**Resposta esperada**: instrucoes para configurar Supabase e comandos de teste.
+
+---
+
+## Mês 3 — Prompt 4 — Testes finais, checklist de release e entrega ao cliente
+
+**Contexto**: cole o bloco padrão.
+
+**Objetivo**: executar checklist final e gerar artifacts de entrega:
+
+- Rodar suíte completa de testes.
+- Gerar PDF do escopo final e manual do usuário.
+- Criar release no GitHub com binários (exe/installer) e changelog.
+
+**Checklist (executar e relatar)**:
+
+- [ ]  Todos os testes passam (`pytest`).
+- [ ]  Build `.exe` gerado.
+- [ ]  Instalador gerado.
+- [ ]  PDF do relatório de exemplo gerado.
+- [ ]  Documentação (README + Manual de Instalação) concluída.
+- [ ]  Instruções de rollback/restore prontas.
+
+**Resposta esperada**: um artefato (zip) com: `TecloCalc.exe` (ou installer), `manual.pdf`, `CHANGELOG.md`, `README.md`. Listar actions para reproduzir.
+
+---
+
+## Mês 3 — Prompt 5 — Handover e plano de manutenção curto
+
+**Contexto**: cole o bloco padrão.
+
+**Objetivo**: preparar `HANDOVER.md` com:
+
+- Como rodar localmente (3 comandos)
+- Como gerar build (pyinstaller commands)
+- Como aplicar patch rápido (branch/PR flow)
+- Lista de pontos futuros (backup automático, dashboard, multi-user)
+
+**Entregáveis**:
+
+- `HANDOVER.md` e `CHANGELOG.md`.
+
+**Resposta esperada**: arquivo `HANDOVER.md` criado e sumário do plano de manutenção.
+
+---
+
+# Instrução final para o agent (colocar no fim de cada prompt)
+
+No final de cada prompt peça ao agent que responda **exatamente** com:
+
+1. `STATUS: COMPLETED` ou `STATUS: BLOCKED` (se bloqueado, listar blockers técnicos e sugestões para resolver).
+2. Lista de arquivos criados/alterados (path + resumo, 1 linha cada).
+3. Comandos executados (stdout/stderr resumido).
+4. Test results (`pytest` output).
+5. Próximos passos recomendados (2–3 itens).

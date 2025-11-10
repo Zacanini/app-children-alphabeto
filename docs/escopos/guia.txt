@@ -1,0 +1,117 @@
+---
+
+## Fluxo Real Descrito pelo Cliente
+
+### 1. Estimativa inicial (pré-catálogo)
+
+- **Chega a peça de referência** (ex.: vestido).
+- O responsável (Paulo) faz uma **estimativa mental de consumo por peça** (ex.: 72 cm por peça).
+- Caso haja dúvida, compara com outra peça semelhante.
+- Essa estimativa inicial é considerada um **“chute”**.
+
+### 2. Validação no catálogo
+
+- A peça é levada para o setor de catálogo.
+- Ali, fazem um corte real e medem o consumo.
+- Exemplo: estimativa foi 72 cm, catálogo mediu 75 cm.
+- Diferença aceitável: até ~3–6 cm. Diferenças muito grandes (>10 cm) precisam de revisão.
+- O catálogo gera o **“risco”** (moldes/cortes base) para cálculo de consumo real.
+
+### 3. Aprovação da diretoria
+
+- O consumo validado (ex.: 75 cm) é analisado junto com outros custos (bordado, silk, mão de obra).
+- Caso aprovado, o modelo passa para o **comercial**.
+
+### 4. Comercial
+
+- O comercial recebe a peça validada e a vende com base em uma **média de preço definida**.
+- Após as vendas, o comercial informa por e-mail **quantas peças foram vendidas**.
+
+### 5. Cálculo definitivo para compra de tecido
+
+- Com o risco pronto, calcula-se o consumo real:
+    - Exemplo: risco atualizado deu 79 cm/peça.
+- O responsável (ex.: Emerson) monta a **planilha de compras**.
+- Fórmula: nº de peças vendidas × consumo médio (cm/peça).
+    - Exemplo: 1000 peças × 0,79 m = 790 m de tecido.
+
+### 6. Compra do tecido
+
+- O pedido de tecido é feito com base no cálculo (ex.: 790 m).
+- Fornecedores trabalham com **variação de 10%** (pode vir a mais ou a menos).
+    - Exemplo: 790 m ± 10% → entre 711 m e 870 m.
+- Às vezes o fornecedor só vende rolos fixos (ex.: 1000 m ou 2000 m).
+    - Se comprar 1000 m, pode haver sobra de tecido (decisão: usar ou estocar).
+
+### 7. Ajuste de produção conforme metragem entregue
+
+- Caso o tecido venha **a mais** (ex.: 1000 m em vez de 790 m):
+    - Produzir mais peças, ou só a quantidade necessária, deixando sobra.
+- Caso venha **a menos** (ex.: 500 m em vez de 790 m):
+    - Recalcula-se quantas peças podem ser feitas.
+    - Exemplo: 500 m / 0,79 m ≈ 632 peças.
+    - Isso gera déficit (368 peças a menos do planejado).
+
+### 8. Ajustes por rolo de tecido
+
+- Cada rolo perde **1 m** (defeito inicial).
+- Exemplo: 500 m divididos em 5 rolos de 100 m → descontar 5 m → 495 m úteis.
+
+### 9. Distribuição por tamanhos
+
+- As peças precisam ser distribuídas **por grade/tamanho**.
+- Exemplo: idades de 2 a 12 anos, ou bebê (3m, 6m, 9m, 12m).
+- O sistema deve aplicar a **porcentagem definida para cada tamanho** ao total de peças possíveis.
+
+---
+
+## Saídas Esperadas
+
+- **Consumo por peça** validado.
+- **Metragem total necessária** para a produção.
+- **Margem de variação (±10%)** do fornecedor.
+- **Simulações**:
+    - Quantas peças podem ser feitas se o tecido vier a mais.
+    - Quantas peças podem ser feitas se o tecido vier a menos.
+- **Distribuição de peças por grade/tamanho**.
+- **Controle de sobras** (quando se compra rolo maior do que o necessário).
+
+---
+
+## Regras Identificadas
+
+1. Estimativa inicial pode diferir do risco, mas deve ser próxima.
+2. Aprovação da diretoria é obrigatória antes da venda.
+3. O cálculo oficial é feito **somente após a venda**.
+4. O consumo final pode mudar se houver **adição de detalhes** (ex.: viés).
+5. Fornecedores sempre trabalham com **±10% de variação** ou **rolos fixos**.
+6. Deve-se considerar **perdas por rolo (1 m cada)**.
+7. A grade/tamanho precisa ser respeitada conforme definido para o modelo.
+
+---
+
+## Pontos para o Sistema Implementar
+
+- Campo para **estimativa inicial**.
+- Campo para **consumo validado no catálogo**.
+- Registro de **consumo oficial após venda**.
+- Cálculo automático da metragem necessária.
+- Simulação de cenários (tecido a mais / a menos).
+- Aplicar desconto por rolo (1 m cada).
+- Distribuir peças por grade proporcional.
+- Relatório consolidado para diretoria, comercial e compras.
+
+---
+
+## Exemplo Numérico
+
+- Estimativa inicial: 72 cm.
+- Catálogo validou: 75 cm.
+- Risco final: 79 cm.
+- Pedido: 1000 peças.
+- Tecido necessário: 1000 × 0,79 = 790 m.
+- Compra feita: 1000 m (rolo fixo).
+- Peças possíveis: 1000 m ÷ 0,79 ≈ 1265 peças.
+- Se viessem apenas 500 m: 500 ÷ 0,79 ≈ 632 peças.
+
+---

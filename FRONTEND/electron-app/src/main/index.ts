@@ -2,6 +2,73 @@ import { app, shell, BrowserWindow, ipcMain } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
+import { spawn, ChildProcess } from 'child_process'
+import { existsSync } from 'fs'
+
+// Variável global para manter referência ao processo do backend
+let backendProcess: ChildProcess | null = null;
+
+// Esta função iniciará o backend. Ela escolhe o executável correto
+// para dev/produção e inicia como um processo filho sem janela.
+function startBackend(): void {
+  // Em produção, o backend está em: <pasta-do-exe>/resources/app.asar.unpacked/resources/backend/
+  // Em desenvolvimento, está em: electron-app/resources/backend/
+  const resourcesPath = app.isPackaged
+    ? join(process.resourcesPath, 'resources', 'backend')
+    : join(__dirname, '../../resources/backend');
+
+  const backendExe = join(
+    resourcesPath,
+    process.platform === 'win32' ? 'alphabeto_backend.exe' : 'alphabeto_backend'
+  );
+
+  // Logs para debug
+  console.log('=== INICIANDO BACKEND ===');
+  console.log('app.isPackaged:', app.isPackaged);
+  console.log('process.resourcesPath:', process.resourcesPath);
+  console.log('__dirname:', __dirname);
+  console.log('resourcesPath calculado:', resourcesPath);
+  console.log('backendExe:', backendExe);
+
+  // Verificar se o arquivo existe
+  if (!existsSync(backendExe)) {
+    console.error('ERRO: Executável do backend não encontrado em:', backendExe);
+    return;
+  }
+  console.log('✓ Executável encontrado!');
+
+  try {
+    backendProcess = spawn(backendExe, [], {
+      windowsHide: true,
+      cwd: resourcesPath // Define o diretório de trabalho para encontrar o .env
+    });
+
+    console.log('✓ Processo spawn iniciado com PID:', backendProcess.pid);
+
+    backendProcess.on('error', (err) => {
+      console.error('❌ Falha ao iniciar o backend:', err);
+    });
+
+    backendProcess.on('spawn', () => {
+      console.log('✓ Backend spawned com sucesso!');
+    });
+
+    backendProcess.on('exit', (code, signal) => {
+      console.log(`Backend encerrado - code: ${code}, signal: ${signal}`);
+    });
+
+    backendProcess.stdout?.on('data', (data) => {
+      console.log(`[Backend STDOUT]: ${data}`);
+    });
+
+    backendProcess.stderr?.on('data', (data) => {
+      console.error(`[Backend STDERR]: ${data}`);
+    });
+
+  } catch (err) {
+    console.error('❌ Erro ao tentar executar o backend:', err);
+  }
+}
 
 function createWindow(): void {
   // Create the browser window.
@@ -52,6 +119,9 @@ app.whenReady().then(() => {
   // IPC test
   ipcMain.on('ping', () => console.log('pong'))
 
+  // INICIE O BACKEND AQUI antes de criar a janela
+  startBackend();
+
   createWindow()
 
   app.on('activate', function () {
@@ -69,6 +139,19 @@ app.on('window-all-closed', () => {
     app.quit()
   }
 })
+
+// GARANTA QUE O BACKEND SEJA ENCERRADO AO FECHAR O APP
+app.on('will-quit', () => {
+  if (backendProcess) {
+    console.log('Encerrando processo do backend...');
+    try {
+      backendProcess.kill();
+    } catch (err) {
+      console.error('Erro ao encerrar o backend:', err);
+    }
+    backendProcess = null;
+  }
+});
 
 // In this file you can include the rest of your app's specific main process
 // code. You can also put them in separate files and require them here.
