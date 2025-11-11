@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import PdfUpload from './PdfUpload'
+import Calculos from './Calculos'
 import ThemeToggle from './ThemeToggle'
 import logoSvg from '../assets/logo.svg'
 import '../styles/components/Dashboard.css'
@@ -50,6 +51,14 @@ function Dashboard(): React.JSX.Element {
             >
               <span className="sidebar-nav-icon">📄</span>
               <span className="sidebar-nav-text">Upload PDF</span>
+            </div>
+
+            <div
+              className={`sidebar-nav-item ${activeView === 'calculos' ? 'active' : ''}`}
+              onClick={() => setActiveView('calculos')}
+            >
+              <span className="sidebar-nav-icon">📐</span>
+              <span className="sidebar-nav-text">Cálculos</span>
             </div>
 
             <div
@@ -111,6 +120,7 @@ function Dashboard(): React.JSX.Element {
               <h1 className="toolbar-title">
                 {activeView === 'dashboard' && 'Dashboard'}
                 {activeView === 'upload' && 'Upload de Documentos'}
+                {activeView === 'calculos' && 'Cálculos de Produção'}
                 {activeView === 'activities' && 'Atividades'}
                 {activeView === 'progress' && 'Progresso'}
                 {activeView === 'settings' && 'Configurações'}
@@ -202,6 +212,9 @@ function Dashboard(): React.JSX.Element {
 
             {/* View: Upload */}
             {activeView === 'upload' && <PdfUpload />}
+
+            {/* View: Calculos */}
+            {activeView === 'calculos' && <Calculos />}
 
             {/* View: Activities */}
             {activeView === 'activities' && (
