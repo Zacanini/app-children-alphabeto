@@ -120,7 +120,13 @@ app.whenReady().then(() => {
   ipcMain.on('ping', () => console.log('pong'))
 
   // INICIE O BACKEND AQUI antes de criar a janela
-  startBackend();
+  // Use SKIP_BACKEND=true para desenvolvimento com backend manual
+  if (process.env.SKIP_BACKEND !== 'true') {
+    startBackend();
+  } else {
+    console.log('⚠️ Backend automático desabilitado (SKIP_BACKEND=true)');
+    console.log('💡 Certifique-se de rodar o backend manualmente na porta 8000');
+  }
 
   createWindow()
 

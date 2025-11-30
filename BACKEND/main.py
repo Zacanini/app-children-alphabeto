@@ -3,12 +3,14 @@ from fastapi.middleware.cors import CORSMiddleware
 import fitz  # Importa o PyMuPDF
 import io      # Usado para ler o arquivo em memória
 from fastapi.responses import StreamingResponse
+from datetime import datetime
 
 from services.export_service import export_to_pdf, export_to_docx
 
 from routes.routes import setup_routes
 from middlewares.auth_middleware import get_current_user
 from models.user import TokenData
+# from repository.pdf_repository import PdfExtractionRepository  # TODO: Implementar repositório
 from utils.pdf_processor import PDFProcessor
 from utils.text_parser import TextParser
 
@@ -18,15 +20,19 @@ app = FastAPI(
     version="1.0.0"
 )
 
-# --- Configuração de CORS (continua igual) ---
+# --- Configuração de CORS ---
+# Permitir origens do Vite (dev) e Electron (file:// protocol)
 origins = [
     "http://localhost:5173",
     "http://localhost:5174",
+    "http://localhost:8000",  # Backend próprio
+    "http://127.0.0.1:8000",  # Backend em 127.0.0.1
 ]
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
+    allow_origin_regex=r"^(http://localhost:\d+|file://.*|capacitor://localhost|ionic://localhost)$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -35,6 +41,8 @@ app.add_middleware(
 
 # Configurar todas as rotas
 setup_routes(app)
+
+# pdf_repository = PdfExtractionRepository()  # TODO: Implementar repositório
 
 
 @app.get("/")
@@ -119,10 +127,23 @@ async def create_upload_file(
         # 5.2. Parsear array de código para extrair estrutura M/L/A/NTP
         codigo_array = TextParser.parse_codigo_array(codigo_array)
 
-        # 6. Fechar o documento
+        # 6. Persistir os dados estruturados
+        # TODO: Implementar persistência quando pdf_repository estiver disponível
+        # extraction_summary = pdf_repository.salvar_extracao(
+        #     filename=file.filename,
+        #     page_count=page_count,
+        #     codigo_array=codigo_array,
+        #     titulo_array=titulo_array,
+        #     quantidade_array=quantidade_array,
+        #     created_by=current_user.user_id,
+        # )
+        extraction_id = "temp_id"
+        saved_at = datetime.now().isoformat()
+
+        # 7. Fechar o documento
         pdf_document.close()
         
-        # 7. Retornar os dados extraídos de todas as páginas (mantemos 'pages' para compatibilidade)
+        # 8. Retornar os dados extraídos de todas as páginas
         return {
             "filename": file.filename,
             "page_count": page_count,
@@ -151,6 +172,13 @@ async def create_upload_file(
                 "codigo": codigo_array,
                 "titulo": titulo_array,
                 "quantidade_metragem": quantidade_array
+            },
+            "extraction_id": extraction_id,
+            "saved_at": saved_at,
+            "extraction_metadata": {
+                "id": extraction_id,
+                "filename": file.filename,
+                "created_at": saved_at
             }
         }
 

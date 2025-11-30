@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
+import { RiscoCorteProvider } from '../contexts/RiscoCorteContext'
 import PdfUpload from './PdfUpload'
 import Calculos from './Calculos'
+import CalculoMedioPeca from './CalculoMedioPeca'
+import HistoricoRiscos from './HistoricoRiscos'
 import ThemeToggle from './ThemeToggle'
 import logoSvg from '../assets/logo.svg'
 import '../styles/components/Dashboard.css'
@@ -12,7 +15,8 @@ function Dashboard(): React.JSX.Element {
   const [activeView, setActiveView] = useState('dashboard')
 
   return (
-    <div className="desktop-layout">
+    <RiscoCorteProvider>
+      <div className="desktop-layout">
       {/* Titlebar estilo Windows/Mac */}
       <div className="titlebar">
         <div className="titlebar-left">
@@ -54,27 +58,27 @@ function Dashboard(): React.JSX.Element {
             </div>
 
             <div
-              className={`sidebar-nav-item ${activeView === 'calculos' ? 'active' : ''}`}
-              onClick={() => setActiveView('calculos')}
+              className={`sidebar-nav-item ${activeView === 'calculo-medio' ? 'active' : ''}`}
+              onClick={() => setActiveView('calculo-medio')}
             >
-              <span className="sidebar-nav-icon">📐</span>
-              <span className="sidebar-nav-text">Cálculos</span>
+              <span className="sidebar-nav-icon">📊</span>
+              <span className="sidebar-nav-text">Cálculo Médio/Peça</span>
             </div>
 
             <div
-              className={`sidebar-nav-item ${activeView === 'activities' ? 'active' : ''}`}
-              onClick={() => setActiveView('activities')}
+              className={`sidebar-nav-item ${activeView === 'historico' ? 'active' : ''}`}
+              onClick={() => setActiveView('historico')}
             >
-              <span className="sidebar-nav-icon">🎮</span>
-              <span className="sidebar-nav-text">Atividades</span>
+              <span className="sidebar-nav-icon">📋</span>
+              <span className="sidebar-nav-text">Histórico de Riscos</span>
             </div>
 
             <div
-              className={`sidebar-nav-item ${activeView === 'progress' ? 'active' : ''}`}
-              onClick={() => setActiveView('progress')}
+              className="sidebar-nav-item disabled"
+              title="Em breve: Distribuição por Tamanho"
             >
-              <span className="sidebar-nav-icon">📈</span>
-              <span className="sidebar-nav-text">Progresso</span>
+              <span className="sidebar-nav-icon">📦</span>
+              <span className="sidebar-nav-text">Distribuição (Em breve)</span>
             </div>
 
             <div
@@ -120,9 +124,8 @@ function Dashboard(): React.JSX.Element {
               <h1 className="toolbar-title">
                 {activeView === 'dashboard' && 'Dashboard'}
                 {activeView === 'upload' && 'Upload de Documentos'}
-                {activeView === 'calculos' && 'Cálculos de Produção'}
-                {activeView === 'activities' && 'Atividades'}
-                {activeView === 'progress' && 'Progresso'}
+                {activeView === 'calculo-medio' && 'Cálculo de Peso Médio por Peça'}
+                {activeView === 'historico' && 'Histórico de Riscos de Corte'}
                 {activeView === 'settings' && 'Configurações'}
               </h1>
             </div>
@@ -213,32 +216,11 @@ function Dashboard(): React.JSX.Element {
             {/* View: Upload */}
             {activeView === 'upload' && <PdfUpload />}
 
-            {/* View: Calculos */}
-            {activeView === 'calculos' && <Calculos />}
+            {/* View: Cálculo Médio por Peça */}
+            {activeView === 'calculo-medio' && <CalculoMedioPeca />}
 
-            {/* View: Activities */}
-            {activeView === 'activities' && (
-              <div className="card">
-                <div className="card-header">
-                  <h3 className="card-title">Atividades de Alfabetização</h3>
-                </div>
-                <div className="card-body">
-                  <p>Módulo de atividades em desenvolvimento...</p>
-                </div>
-              </div>
-            )}
-
-            {/* View: Progress */}
-            {activeView === 'progress' && (
-              <div className="card">
-                <div className="card-header">
-                  <h3 className="card-title">Acompanhamento de Progresso</h3>
-                </div>
-                <div className="card-body">
-                  <p>Módulo de progresso em desenvolvimento...</p>
-                </div>
-              </div>
-            )}
+            {/* View: Histórico de Riscos */}
+            {activeView === 'historico' && <HistoricoRiscos />}
 
             {/* View: Settings */}
             {activeView === 'settings' && (
@@ -255,6 +237,7 @@ function Dashboard(): React.JSX.Element {
         </main>
       </div>
     </div>
+    </RiscoCorteProvider>
   )
 }
 

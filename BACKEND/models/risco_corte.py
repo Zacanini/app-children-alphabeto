@@ -1,0 +1,91 @@
+from pydantic import BaseModel, Field, validator
+from typing import Optional, Dict, List, Any
+from datetime import datetime
+
+
+class MedidaPagina(BaseModel):
+    """Representação das medidas extraídas de uma página do PDF"""
+    pagina: int = Field(..., description="Número da página")
+    M: str = Field(..., description="Código do modelo")
+    COMPRIMENTO: float = Field(..., gt=0, description="Comprimento do risco (cm)")
+    LARGURA: float = Field(..., gt=0, description="Largura do risco (cm)")
+    N: int = Field(..., gt=0, description="Quantidade de itens no risco")
+    T: str = Field(..., description="Tamanho da peça")
+    P: int = Field(..., gt=0, description="Quantidade de peças deste tamanho")
+    largura_arredondada: float = Field(..., description="Largura arredondada (ceil) + 3cm")
+
+
+class DistribuicaoTamanho(BaseModel):
+    """Distribuição de tamanhos com quantidades"""
+    tamanho: str = Field(..., description="Tamanho da peça (ex: P, M, G, 2, 4, 6)")
+    quantidade: int = Field(..., gt=0, description="Quantidade total de peças deste tamanho")
+    percentual: float = Field(..., ge=0, le=100, description="Percentual deste tamanho no total")
+
+
+class CalculoIntermediario(BaseModel):
+    """Informações intermediárias do cálculo para transparência"""
+    largura_total_cm: float = Field(..., description="Soma de todas as larguras arredondadas + 3cm")
+    peso_total_kg: float = Field(..., description="Peso total em kg (largura_total / gramatura)")
+    quantidade_total_pecas: int = Field(..., gt=0, description="Total de peças produzidas")
+    peso_medio_sem_seguranca: float = Field(..., description="Peso médio antes de adicionar 1g")
+    peso_medio_final: int = Field(..., description="Peso médio final em gramas (arredondado + 1g)")
+
+
+class RiscoCorteCreate(BaseModel):
+    """Model para criação de novo cálculo de risco de corte"""
+    nome_arquivo: str = Field(..., min_length=1, max_length=255, description="Nome do arquivo PDF original")
+    gramatura_metro: float = Field(..., gt=0, description="Gramatura do tecido em g/m")
+    medidas_por_pagina: List[MedidaPagina] = Field(..., min_length=1, description="Lista de medidas extraídas de cada página")
+    distribuicao_tamanhos: List[DistribuicaoTamanho] = Field(..., min_length=1, description="Distribuição agregada de tamanhos")
+    
+    @validator('distribuicao_tamanhos')
+    def validar_soma_percentuais(cls, v):
+        """Valida se a soma dos percentuais é aproximadamente 100%"""
+        total = sum(dist.percentual for dist in v)
+        if abs(total - 100.0) > 0.1:  # Tolerância de 0.1% para erros de arredondamento
+            raise ValueError(f'A soma dos percentuais deve ser 100%, mas é {total:.2f}%')
+        return v
+    
+    @validator('medidas_por_pagina')
+    def validar_consistencia_quantidades(cls, v, values):
+        """Valida se as quantidades nas medidas batem com a distribuição"""
+        if 'distribuicao_tamanhos' in values:
+            # Somar quantidades por tamanho das páginas
+            quantidades_paginas: Dict[str, int] = {}
+            for medida in v:
+                quantidades_paginas[medida.T] = quantidades_paginas.get(medida.T, 0) + medida.P
+            
+            # Comparar com distribuição
+            quantidades_distribuicao = {dist.tamanho: dist.quantidade for dist in values['distribuicao_tamanhos']}
+            
+            if quantidades_paginas != quantidades_distribuicao:
+                raise ValueError('As quantidades nas páginas não batem com a distribuição de tamanhos')
+        
+        return v
+
+
+class RiscoCorteResponse(RiscoCorteCreate):
+    """Model de resposta com dados calculados e metadados"""
+    id: int = Field(..., description="ID único do registro")
+    data_criacao: datetime = Field(default_factory=datetime.now, description="Data e hora da criação")
+    largura_total_cm: float = Field(..., description="Largura total somada em cm")
+    peso_total_kg: float = Field(..., description="Peso total em kg")
+    quantidade_total_pecas: int = Field(..., description="Quantidade total de peças")
+    peso_medio_gramas_peca: int = Field(..., description="Peso médio por peça em gramas")
+    calculos_intermediarios: CalculoIntermediario = Field(..., description="Detalhes dos cálculos intermediários")
+    
+    class Config:
+        from_attributes = True
+
+
+class RiscoCorteListItem(BaseModel):
+    """Model simplificado para listagem de riscos"""
+    id: int
+    nome_arquivo: str
+    data_criacao: datetime
+    gramatura_metro: float
+    quantidade_total_pecas: int
+    peso_medio_gramas_peca: int
+    
+    class Config:
+        from_attributes = True

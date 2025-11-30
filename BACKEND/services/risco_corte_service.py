@@ -1,0 +1,216 @@
+"""
+Serviço de Cálculos para Riscos de Corte
+Implementa a lógica de negócio para cálculo de peso médio por peça
+"""
+
+import math
+from typing import List, Dict, Tuple, Optional
+from models.risco_corte import (
+    RiscoCorteCreate,
+    RiscoCorteResponse,
+    MedidaPagina,
+    DistribuicaoTamanho,
+    CalculoIntermediario
+)
+from repository.risco_corte_repository import RiscoCorteRepository
+
+
+class RiscoCorteService:
+    """Serviço para processamento de riscos de corte e cálculo de peso médio"""
+    
+    def __init__(self, repository: Optional[RiscoCorteRepository] = None):
+        """
+        Inicializa o serviço
+        
+        Args:
+            repository: Instância do repositório (se None, cria uma nova)
+        """
+        self.repository = repository or RiscoCorteRepository()
+    
+    def calcular_peso_medio(
+        self,
+        nome_arquivo: str,
+        gramatura_metro: float,
+        medidas_por_pagina: List[MedidaPagina]
+    ) -> RiscoCorteResponse:
+        """
+        Calcula o peso médio por peça a partir das medidas extraídas do PDF.
+        
+        Fórmula:
+        1. Para cada página: largura_arredondada = ceil(LARGURA) + 3
+        2. largura_total_cm = Σ(largura_arredondada)
+        3. peso_total_kg = largura_total_cm / gramatura_metro
+        4. peso_medio_gramas = (peso_total_kg * 1000) / quantidade_total_pecas
+        5. peso_medio_final = round(peso_medio_gramas, 2) + 1
+        
+        Args:
+            nome_arquivo: Nome do arquivo PDF
+            gramatura_metro: Gramatura do tecido em g/m
+            medidas_por_pagina: Lista de medidas extraídas de cada página do PDF
+        
+        Returns:
+            RiscoCorteResponse com todos os cálculos realizados
+        
+        Raises:
+            ValueError: Se gramatura_metro <= 0 ou lista vazia
+        """
+        # Validações
+        if gramatura_metro <= 0:
+            raise ValueError("Gramatura deve ser maior que zero")
+        
+        if not medidas_por_pagina:
+            raise ValueError("Lista de medidas não pode estar vazia")
+        
+        # 1. Calcular larguras arredondadas e total
+        largura_total_cm = 0.0
+        medidas_processadas: List[MedidaPagina] = []
+        
+        for medida in medidas_por_pagina:
+            largura_arredondada = math.ceil(medida.LARGURA) + 3
+            
+            # Criar nova medida com largura arredondada
+            medida_processada = MedidaPagina(
+                pagina=medida.pagina,
+                M=medida.M,
+                COMPRIMENTO=medida.COMPRIMENTO,
+                LARGURA=medida.LARGURA,
+                N=medida.N,
+                T=medida.T,
+                P=medida.P,
+                largura_arredondada=largura_arredondada
+            )
+            medidas_processadas.append(medida_processada)
+            largura_total_cm += largura_arredondada
+        
+        # 2. Calcular peso total em kg
+        peso_total_kg = largura_total_cm / gramatura_metro
+        
+        # 3. Calcular quantidade total de peças
+        quantidade_total_pecas = sum(m.P for m in medidas_processadas)
+        
+        if quantidade_total_pecas == 0:
+            raise ValueError("Quantidade total de peças não pode ser zero")
+        
+        # 4. Calcular peso médio em gramas
+        peso_medio_gramas = (peso_total_kg * 1000) / quantidade_total_pecas
+        
+        # 5. Arredondar para 2 casas decimais e adicionar 1g de segurança
+        peso_medio_sem_seguranca = round(peso_medio_gramas, 2)
+        peso_medio_final = int(peso_medio_sem_seguranca + 1)
+        
+        # 6. Calcular distribuição de tamanhos
+        distribuicao = self._calcular_distribuicao_tamanhos(medidas_processadas, quantidade_total_pecas)
+        
+        # 7. Criar objeto de cálculos intermediários
+        calculos = CalculoIntermediario(
+            largura_total_cm=largura_total_cm,
+            peso_total_kg=peso_total_kg,
+            quantidade_total_pecas=quantidade_total_pecas,
+            peso_medio_sem_seguranca=peso_medio_sem_seguranca,
+            peso_medio_final=peso_medio_final
+        )
+        
+        # 8. Criar objeto de request
+        risco_create = RiscoCorteCreate(
+            nome_arquivo=nome_arquivo,
+            gramatura_metro=gramatura_metro,
+            medidas_por_pagina=medidas_processadas,
+            distribuicao_tamanhos=distribuicao
+        )
+        
+        # 9. Salvar no banco de dados
+        risco_response = self.repository.criar(risco_create, calculos)
+        
+        return risco_response
+    
+    def _calcular_distribuicao_tamanhos(
+        self,
+        medidas: List[MedidaPagina],
+        quantidade_total: int
+    ) -> List[DistribuicaoTamanho]:
+        """
+        Calcula a distribuição agregada de tamanhos a partir das medidas.
+        
+        Args:
+            medidas: Lista de medidas processadas
+            quantidade_total: Total de peças
+        
+        Returns:
+            Lista de DistribuicaoTamanho ordenada
+        """
+        # Agregar quantidades por tamanho
+        distribuicao_dict: Dict[str, int] = {}
+        
+        for medida in medidas:
+            tamanho = medida.T
+            quantidade = medida.P
+            distribuicao_dict[tamanho] = distribuicao_dict.get(tamanho, 0) + quantidade
+        
+        # Converter para lista de DistribuicaoTamanho com percentuais
+        distribuicao: List[DistribuicaoTamanho] = []
+        
+        for tamanho, quantidade in distribuicao_dict.items():
+            percentual = (quantidade / quantidade_total) * 100
+            
+            distribuicao.append(DistribuicaoTamanho(
+                tamanho=tamanho,
+                quantidade=quantidade,
+                percentual=round(percentual, 2)
+            ))
+        
+        # Ordenar: números primeiro (ordem crescente), depois letras (alfabética)
+        def sort_key(dist: DistribuicaoTamanho) -> Tuple:
+            try:
+                return (0, int(dist.tamanho))  # Tamanho numérico
+            except ValueError:
+                return (1, dist.tamanho)  # Tamanho alfabético
+        
+        distribuicao.sort(key=sort_key)
+        
+        return distribuicao
+    
+    def buscar_historico(self, limite: int = 100, offset: int = 0):
+        """
+        Busca histórico de riscos de corte calculados
+        
+        Args:
+            limite: Número máximo de registros
+            offset: Offset para paginação
+        
+        Returns:
+            Lista de RiscoCorteListItem
+        """
+        return self.repository.listar_todos(limite, offset)
+    
+    def buscar_por_id(self, risco_id: int):
+        """
+        Busca um risco de corte específico por ID
+        
+        Args:
+            risco_id: ID do risco
+        
+        Returns:
+            RiscoCorteResponse ou None
+        """
+        return self.repository.buscar_por_id(risco_id)
+    
+    def deletar(self, risco_id: int) -> bool:
+        """
+        Deleta um risco de corte
+        
+        Args:
+            risco_id: ID do risco
+        
+        Returns:
+            True se deletado com sucesso
+        """
+        return self.repository.deletar(risco_id)
+    
+    def contar_total(self) -> int:
+        """
+        Retorna o total de riscos salvos
+        
+        Returns:
+            Quantidade de registros
+        """
+        return self.repository.contar_total()

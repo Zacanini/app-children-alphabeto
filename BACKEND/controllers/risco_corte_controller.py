@@ -1,0 +1,192 @@
+"""
+Controller para Riscos de Corte
+Gerencia endpoints relacionados ao cálculo de peso médio por peça
+"""
+
+from fastapi import APIRouter, HTTPException, Depends, status
+from typing import List
+
+from models.risco_corte import (
+    RiscoCorteResponse,
+    RiscoCorteListItem,
+    MedidaPagina
+)
+from services.risco_corte_service import RiscoCorteService
+from middlewares.auth_middleware import get_current_user
+from models.user import TokenData
+from pydantic import BaseModel, Field
+
+
+# Request models
+class CalcularPesoMedioRequest(BaseModel):
+    """Request para cálculo de peso médio"""
+    nome_arquivo: str = Field(..., min_length=1, max_length=255, description="Nome do arquivo PDF")
+    gramatura_metro: float = Field(..., gt=0, description="Gramatura do tecido em g/m")
+    medidas_por_pagina: List[MedidaPagina] = Field(..., min_length=1, description="Medidas extraídas do PDF")
+
+
+# Router
+router = APIRouter(
+    prefix="/api/riscos-corte",
+    tags=["Riscos de Corte"],
+    dependencies=[Depends(get_current_user)]  # Todas as rotas requerem autenticação
+)
+
+# Instância do serviço
+risco_corte_service = RiscoCorteService()
+
+
+@router.post("/calcular", response_model=RiscoCorteResponse, status_code=status.HTTP_201_CREATED)
+async def calcular_peso_medio(
+    request: CalcularPesoMedioRequest,
+    current_user: TokenData = Depends(get_current_user)
+):
+    """
+    Calcula o peso médio por peça a partir das medidas extraídas do PDF.
+    
+    **Fórmula:**
+    1. Para cada página: largura_arredondada = ceil(LARGURA) + 3cm
+    2. largura_total = Σ(largura_arredondada)
+    3. peso_total_kg = largura_total / gramatura
+    4. peso_medio = (peso_total_kg × 1000) / quantidade_total_peças
+    5. peso_final = round(peso_medio, 2) + 1g
+    
+    **Retorna:**
+    - Dados completos do cálculo incluindo intermediários
+    - Distribuição de tamanhos agregada
+    - Registro salvo no banco de dados
+    """
+    try:
+        resultado = risco_corte_service.calcular_peso_medio(
+            nome_arquivo=request.nome_arquivo,
+            gramatura_metro=request.gramatura_metro,
+            medidas_por_pagina=request.medidas_por_pagina
+        )
+        return resultado
+    
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
+    
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Erro ao calcular peso médio: {str(e)}"
+        )
+
+
+@router.get("/historico", response_model=List[RiscoCorteListItem])
+async def listar_historico(
+    limite: int = 100,
+    offset: int = 0,
+    current_user: TokenData = Depends(get_current_user)
+):
+    """
+    Lista o histórico de riscos de corte calculados.
+    
+    **Parâmetros:**
+    - limite: Número máximo de registros (default: 100)
+    - offset: Offset para paginação (default: 0)
+    
+    **Retorna:**
+    - Lista simplificada com informações principais de cada risco
+    - Ordenada por data de criação (mais recente primeiro)
+    """
+    try:
+        historico = risco_corte_service.buscar_historico(limite, offset)
+        return historico
+    
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Erro ao buscar histórico: {str(e)}"
+        )
+
+
+@router.get("/{risco_id}", response_model=RiscoCorteResponse)
+async def buscar_risco_por_id(
+    risco_id: int,
+    current_user: TokenData = Depends(get_current_user)
+):
+    """
+    Busca um risco de corte específico por ID.
+    
+    **Retorna:**
+    - Dados completos do risco incluindo todas as medidas e cálculos
+    - 404 se o risco não for encontrado
+    """
+    try:
+        risco = risco_corte_service.buscar_por_id(risco_id)
+        
+        if not risco:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Risco de corte com ID {risco_id} não encontrado"
+            )
+        
+        return risco
+    
+    except HTTPException:
+        raise
+    
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Erro ao buscar risco: {str(e)}"
+        )
+
+
+@router.delete("/{risco_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def deletar_risco(
+    risco_id: int,
+    current_user: TokenData = Depends(get_current_user)
+):
+    """
+    Deleta um risco de corte do histórico.
+    
+    **Retorna:**
+    - 204 No Content se deletado com sucesso
+    - 404 se o risco não for encontrado
+    """
+    try:
+        deletado = risco_corte_service.deletar(risco_id)
+        
+        if not deletado:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Risco de corte com ID {risco_id} não encontrado"
+            )
+        
+        return None
+    
+    except HTTPException:
+        raise
+    
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Erro ao deletar risco: {str(e)}"
+        )
+
+
+@router.get("/estatisticas/total", response_model=dict)
+async def obter_estatisticas(
+    current_user: TokenData = Depends(get_current_user)
+):
+    """
+    Retorna estatísticas básicas sobre os riscos de corte.
+    
+    **Retorna:**
+    - total: Número total de riscos salvos
+    """
+    try:
+        total = risco_corte_service.contar_total()
+        return {"total": total}
+    
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Erro ao obter estatísticas: {str(e)}"
+        )

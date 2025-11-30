@@ -26,18 +26,25 @@ export function AuthProvider({ children }: AuthProviderProps): React.JSX.Element
 
   const checkAuth = async (): Promise<void> => {
     try {
+      console.log('🔍 [Auth] Verificando autenticação...')
       if (authService.isAuthenticated()) {
+        console.log('🔑 [Auth] Token encontrado, verificando validade...')
         const isValid = await authService.verifyToken()
         
         if (isValid) {
+          console.log('✅ [Auth] Token válido, buscando dados do usuário...')
           const userData = await authService.getCurrentUser()
           setUser(userData)
+          console.log('✅ [Auth] Usuário autenticado:', userData.username)
         } else {
+          console.log('❌ [Auth] Token inválido, fazendo logout...')
           authService.logout()
         }
+      } else {
+        console.log('ℹ️ [Auth] Nenhum token encontrado')
       }
     } catch (error) {
-      console.error('Erro ao verificar autenticação:', error)
+      console.error('❌ [Auth] Erro ao verificar autenticação:', error)
       authService.logout()
     } finally {
       setIsLoading(false)
@@ -46,10 +53,14 @@ export function AuthProvider({ children }: AuthProviderProps): React.JSX.Element
 
   const login = async (credentials: LoginCredentials): Promise<void> => {
     try {
+      console.log('🔐 [Auth] Tentando fazer login...', credentials.username)
       await authService.login(credentials)
+      console.log('✅ [Auth] Login bem-sucedido, buscando dados do usuário...')
       const userData = await authService.getCurrentUser()
       setUser(userData)
+      console.log('✅ [Auth] Usuário logado:', userData.username)
     } catch (error) {
+      console.error('❌ [Auth] Erro no login:', error)
       throw error
     }
   }

@@ -156,6 +156,12 @@
   color: var(--color-primary);
 }
 
+.sidebar-nav-item.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
 .sidebar-nav-icon {
   width: 20px;
   height: 20px;

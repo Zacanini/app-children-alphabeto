@@ -1,0 +1,297 @@
+/**
+ * Componente para visualizar o histórico de riscos de corte calculados
+ */
+
+import React, { useState, useEffect } from 'react'
+import { isAxiosError } from 'axios'
+import api from '../services/api.service'
+import { RiscoCorteListItem, RiscoCorteResponse } from '../contexts/RiscoCorteContext'
+import '../styles/components/HistoricoRiscos.css'
+
+function HistoricoRiscos(): React.JSX.Element {
+  const [historico, setHistorico] = useState<RiscoCorteListItem[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [selectedRisco, setSelectedRisco] = useState<RiscoCorteResponse | null>(null)
+  const [showModal, setShowModal] = useState(false)
+  const [loadingDetalhes, setLoadingDetalhes] = useState(false)
+
+  // Carregar histórico ao montar componente
+  useEffect(() => {
+    carregarHistorico()
+  }, [])
+
+  const carregarHistorico = async (): Promise<void> => {
+    setLoading(true)
+    setError('')
+
+    try {
+      const response = await api.get<RiscoCorteListItem[]>('/api/riscos-corte/historico')
+      setHistorico(response.data)
+    } catch (err) {
+      if (isAxiosError(err)) {
+        setError(err.response?.data?.detail || 'Erro ao carregar histórico')
+      } else {
+        setError('Erro desconhecido ao carregar histórico')
+      }
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const abrirDetalhes = async (id: number): Promise<void> => {
+    setLoadingDetalhes(true)
+    setError('')
+
+    try {
+      const response = await api.get<RiscoCorteResponse>(`/api/riscos-corte/${id}`)
+      setSelectedRisco(response.data)
+      setShowModal(true)
+    } catch (err) {
+      if (isAxiosError(err)) {
+        setError(err.response?.data?.detail || 'Erro ao carregar detalhes')
+      } else {
+        setError('Erro desconhecido ao carregar detalhes')
+      }
+    } finally {
+      setLoadingDetalhes(false)
+    }
+  }
+
+  const fecharModal = (): void => {
+    setShowModal(false)
+    setSelectedRisco(null)
+  }
+
+  const deletarRisco = async (id: number): Promise<void> => {
+    if (!confirm('Tem certeza que deseja deletar este risco?')) {
+      return
+    }
+
+    try {
+      await api.delete(`/api/riscos-corte/${id}`)
+      alert('Risco deletado com sucesso')
+      
+      // Atualizar lista
+      setHistorico(historico.filter(r => r.id !== id))
+      
+      // Fechar modal se estiver aberto
+      if (selectedRisco?.id === id) {
+        fecharModal()
+      }
+    } catch (err) {
+      if (isAxiosError(err)) {
+        alert(err.response?.data?.detail || 'Erro ao deletar risco')
+      } else {
+        alert('Erro desconhecido ao deletar risco')
+      }
+    }
+  }
+
+  const formatarData = (dataISO: string): string => {
+    const data = new Date(dataISO)
+    return data.toLocaleString('pt-BR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    })
+  }
+
+  return (
+    <div className="historico-riscos">
+      <div className="historico-header">
+        <h2>Histórico de Riscos de Corte</h2>
+        <button onClick={carregarHistorico} className="btn-refresh" disabled={loading}>
+          {loading ? 'Carregando...' : 'Atualizar'}
+        </button>
+      </div>
+
+      {error && (
+        <div className="error-message">
+          {error}
+        </div>
+      )}
+
+      {loading && !historico.length ? (
+        <div className="loading-state">
+          <p>Carregando histórico...</p>
+        </div>
+      ) : historico.length === 0 ? (
+        <div className="empty-state">
+          <p>Nenhum risco de corte calculado ainda.</p>
+          <p>Use o "Cálculo Médio por Peça" para criar seu primeiro registro.</p>
+        </div>
+      ) : (
+        <div className="historico-table-container">
+          <table className="historico-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Arquivo</th>
+                <th>Data</th>
+                <th>Gramatura (g/m)</th>
+                <th>Qtd Peças</th>
+                <th>Peso Médio (g)</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              {historico.map((risco) => (
+                <tr key={risco.id}>
+                  <td>{risco.id}</td>
+                  <td className="arquivo-cell">{risco.nome_arquivo}</td>
+                  <td>{formatarData(risco.data_criacao)}</td>
+                  <td>{risco.gramatura_metro}</td>
+                  <td>{risco.quantidade_total_pecas}</td>
+                  <td className="peso-cell">{risco.peso_medio_gramas_peca}g</td>
+                  <td className="acoes-cell">
+                    <button
+                      onClick={() => abrirDetalhes(risco.id)}
+                      className="btn-ver"
+                      disabled={loadingDetalhes}
+                    >
+                      Ver
+                    </button>
+                    <button
+                      onClick={() => deletarRisco(risco.id)}
+                      className="btn-deletar"
+                    >
+                      Deletar
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Modal de Detalhes */}
+      {showModal && selectedRisco && (
+        <div className="modal-overlay" onClick={fecharModal}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3>Detalhes do Risco #{selectedRisco.id}</h3>
+              <button onClick={fecharModal} className="btn-close">✕</button>
+            </div>
+
+            <div className="modal-body">
+              {/* Informações Principais */}
+              <section className="modal-section">
+                <h4>Informações Gerais</h4>
+                <div className="info-grid">
+                  <div className="info-item">
+                    <span className="info-label">Arquivo:</span>
+                    <span className="info-value">{selectedRisco.nome_arquivo}</span>
+                  </div>
+                  <div className="info-item">
+                    <span className="info-label">Data:</span>
+                    <span className="info-value">{formatarData(selectedRisco.data_criacao)}</span>
+                  </div>
+                  <div className="info-item">
+                    <span className="info-label">Gramatura:</span>
+                    <span className="info-value">{selectedRisco.gramatura_metro} g/m</span>
+                  </div>
+                  <div className="info-item">
+                    <span className="info-label">Páginas:</span>
+                    <span className="info-value">{selectedRisco.medidas_por_pagina.length}</span>
+                  </div>
+                </div>
+              </section>
+
+              {/* Resultado Destaque */}
+              <section className="modal-section destaque">
+                <div className="resultado-principal">
+                  <h4>Peso Médio por Peça</h4>
+                  <div className="peso-grande">{selectedRisco.peso_medio_gramas_peca}g</div>
+                </div>
+              </section>
+
+              {/* Cálculos Intermediários */}
+              <section className="modal-section">
+                <h4>Detalhes do Cálculo</h4>
+                <div className="info-grid">
+                  <div className="info-item">
+                    <span className="info-label">Largura Total:</span>
+                    <span className="info-value">{selectedRisco.largura_total_cm.toFixed(2)} cm</span>
+                  </div>
+                  <div className="info-item">
+                    <span className="info-label">Peso Total:</span>
+                    <span className="info-value">{selectedRisco.peso_total_kg.toFixed(3)} kg</span>
+                  </div>
+                  <div className="info-item">
+                    <span className="info-label">Quantidade Total:</span>
+                    <span className="info-value">{selectedRisco.quantidade_total_pecas} peças</span>
+                  </div>
+                  <div className="info-item">
+                    <span className="info-label">Peso Médio Sem Segurança:</span>
+                    <span className="info-value">
+                      {selectedRisco.calculos_intermediarios.peso_medio_sem_seguranca.toFixed(2)}g
+                    </span>
+                  </div>
+                </div>
+              </section>
+
+              {/* Distribuição de Tamanhos */}
+              <section className="modal-section">
+                <h4>Distribuição de Tamanhos</h4>
+                <div className="tamanhos-lista">
+                  {selectedRisco.distribuicao_tamanhos.map((dist) => (
+                    <div key={dist.tamanho} className="tamanho-badge">
+                      <span className="tamanho-nome">{dist.tamanho}</span>
+                      <span className="tamanho-info">
+                        {dist.quantidade} peças ({dist.percentual}%)
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              {/* Medidas por Página */}
+              <section className="modal-section">
+                <h4>Medidas por Página</h4>
+                <div className="medidas-lista">
+                  {selectedRisco.medidas_por_pagina.map((medida) => (
+                    <div key={medida.pagina} className="medida-card">
+                      <div className="medida-header">
+                        <strong>Página {medida.pagina}</strong>
+                        <span className="medida-codigo">{medida.M}</span>
+                      </div>
+                      <div className="medida-body">
+                        <span>Largura: {medida.LARGURA}cm</span>
+                        <span>Comprimento: {medida.COMPRIMENTO}cm</span>
+                        <span>Tamanho: {medida.T}</span>
+                        <span>Peças: {medida.P}</span>
+                      </div>
+                      {medida.largura_arredondada && (
+                        <div className="medida-footer">
+                          <small>Largura arredondada: {medida.largura_arredondada}cm</small>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </div>
+
+            <div className="modal-footer">
+              <button onClick={fecharModal} className="btn-secondary">
+                Fechar
+              </button>
+              <button
+                onClick={() => deletarRisco(selectedRisco.id)}
+                className="btn-danger"
+              >
+                Deletar Risco
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default HistoricoRiscos
