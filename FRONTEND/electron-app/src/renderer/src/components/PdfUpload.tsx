@@ -58,12 +58,12 @@ interface BackendResponse {
       used_fallback: boolean
       parsed?: {
         M?: string
-        L?: string
-        A?: string
+        COMPRIMENTO?: string
+        LARGURA?: string
         NTP?: string
         N?: string
-        TAMANHO?: string
-        QUANTIDADE?: string
+        T?: string
+        P?: string
         raw?: string
       } | null
     }>
@@ -162,6 +162,38 @@ function PdfUpload(): React.JSX.Element {
     }
 
     return result
+  }, [deferredResponse])
+
+  // Calcular resumo por tamanhos (agrupar T e somar P)
+  const resumoPorTamanho = useMemo(() => {
+    const codigoArr = deferredResponse?.arrays?.codigo ?? []
+    const agrupamento: Record<string, number> = {}
+    
+    codigoArr.forEach(item => {
+      if (item.parsed?.T && item.parsed?.P) {
+        const tamanho = item.parsed.T
+        const quantidade = parseInt(item.parsed.P) || 0
+        
+        if (agrupamento[tamanho]) {
+          agrupamento[tamanho] += quantidade
+        } else {
+          agrupamento[tamanho] = quantidade
+        }
+      }
+    })
+    
+    // Converter para array e ordenar por tamanho
+    return Object.entries(agrupamento)
+      .map(([tamanho, total]) => ({ tamanho, total }))
+      .sort((a, b) => {
+        // Tentar ordenar numericamente, se falhar ordenar alfabeticamente
+        const numA = parseInt(a.tamanho)
+        const numB = parseInt(b.tamanho)
+        if (!isNaN(numA) && !isNaN(numB)) {
+          return numA - numB
+        }
+        return a.tamanho.localeCompare(b.tamanho)
+      })
   }, [deferredResponse])
 
   return (
@@ -295,6 +327,72 @@ function PdfUpload(): React.JSX.Element {
                   </table>
                 </div>
               </div>
+
+              {/* Resumo por Tamanhos */}
+              {resumoPorTamanho.length > 0 && (
+                <div className="pdf-result-field">
+                  <strong className="pdf-result-label">📊 Resumo por Tamanhos</strong>
+                  <p style={{ fontSize: 'var(--font-size-xs)', color: 'var(--text-tertiary)', marginBottom: 'var(--spacing-sm)' }}>
+                    Total de peças agrupadas por tamanho
+                  </p>
+                  <div style={{ 
+                    display: 'grid', 
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))',
+                    gap: 'var(--spacing-sm)',
+                    marginTop: 'var(--spacing-sm)'
+                  }}>
+                    {resumoPorTamanho.map(({ tamanho, total }) => (
+                      <div 
+                        key={tamanho}
+                        style={{
+                          background: 'var(--bg-elevated)',
+                          border: '1px solid var(--border-color)',
+                          borderRadius: 'var(--border-radius-sm)',
+                          padding: 'var(--spacing-md)',
+                          textAlign: 'center',
+                          transition: 'transform 0.2s',
+                        }}
+                        onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.05)'}
+                        onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                      >
+                        <div style={{
+                          fontSize: 'var(--font-size-2xl)',
+                          fontWeight: 700,
+                          color: 'var(--primary-color)',
+                          marginBottom: 'var(--spacing-xs)'
+                        }}>
+                          {tamanho}
+                        </div>
+                        <div style={{
+                          fontSize: 'var(--font-size-sm)',
+                          color: 'var(--text-secondary)',
+                          marginBottom: '2px'
+                        }}>
+                          Tamanho
+                        </div>
+                        <div style={{
+                          fontSize: 'var(--font-size-lg)',
+                          fontWeight: 600,
+                          color: 'var(--text-primary)'
+                        }}>
+                          {total} peças
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div style={{
+                    marginTop: 'var(--spacing-md)',
+                    padding: 'var(--spacing-sm)',
+                    background: 'rgba(var(--primary-color-rgb), 0.1)',
+                    borderRadius: 'var(--border-radius-sm)',
+                    textAlign: 'center'
+                  }}>
+                    <strong style={{ color: 'var(--text-primary)' }}>
+                      Total Geral: {resumoPorTamanho.reduce((sum, item) => sum + item.total, 0)} peças
+                    </strong>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>

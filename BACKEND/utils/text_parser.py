@@ -10,14 +10,18 @@ class TextParser:
         """
         Parse da string NTP para extrair os 3 valores individuais.
         
-        Formato esperado: "numero1 tamanho* quantidade"
-        Exemplo: "18 2* 2" -> N=18, TAMANHO=2 (M/P/G/GG), QUANTIDADE=2
+        Formato esperado: "N T* P" onde:
+        - N = Quantidade de itens no risco
+        - T = Tamanho da peça riscada (ex: 2, 4, 6, P, M, G, GG)
+        - P = Quantidade de peças
+        
+        Exemplo: "18 2* 2" -> N=18, T=2, P=2 (18 itens, tamanho 2, 2 peças)
         
         Retorna:
         {
             "N": "18",
-            "TAMANHO": "2",
-            "QUANTIDADE": "2"
+            "T": "2",
+            "P": "2"
         }
         
         Se não corresponder ao padrão, retorna None.
@@ -25,17 +29,17 @@ class TextParser:
         if not ntp_string or not isinstance(ntp_string, str):
             return None
         
-        # Pattern que captura: numero1 numero2* numero3
+        # Pattern que captura: N T* P
         # Aceita espaços variáveis e asterisco opcional
-        ntp_pattern = r'(?P<N>\d+)\s+(?P<TAMANHO>\d+)\*?\s*(?P<QUANTIDADE>\d+)'
+        ntp_pattern = r'(?P<N>\d+)\s+(?P<T>\d+)\*?\s*(?P<P>\d+)'
         
         match = re.search(ntp_pattern, ntp_string)
         
         if match:
             return {
                 "N": match.group('N').strip(),
-                "TAMANHO": match.group('TAMANHO').strip(),
-                "QUANTIDADE": match.group('QUANTIDADE').strip()
+                "T": match.group('T').strip(),
+                "P": match.group('P').strip()
             }
         
         return None
@@ -44,7 +48,16 @@ class TextParser:
     def parse_codigo_line(text: str) -> Optional[Dict[str, Any]]:
         """
         Parse de uma linha de código com formato:
-        M: {codigo} L:{largura} A:{altura} NTP: {numeros}
+        M: {codigo} L:{comprimento} A:{largura} NTP: {N T* P}
+        
+        Legenda:
+        - M = Código/Modelo
+        - L = Comprimento do risco (cm)
+        - A = Largura do risco (cm)
+        - NTP:
+          * N = Quantidade de itens no risco
+          * T = Tamanho da peça riscada
+          * P = Quantidade de peças
         
         Exemplo:
         "M: B62969BER.R01 L:133.48 A:155.00 NTP: 18 2* 2"
@@ -52,12 +65,12 @@ class TextParser:
         Retorna:
         {
             "M": "B62969BER.R01",
-            "L": "133.48",
-            "A": "155.00",
+            "COMPRIMENTO": "133.48",
+            "LARGURA": "155.00",
             "NTP": "18 2* 2",
             "N": "18",
-            "TAMANHO": "2",
-            "QUANTIDADE": "2",
+            "T": "2",
+            "P": "2",
             "raw": "M: B62969BER.R01 L:133.48 A:155.00 NTP: 18 2* 2"
         }
         
@@ -76,13 +89,13 @@ class TextParser:
             ntp_raw = match.group('NTP').strip()
             result = {
                 "M": match.group('M').strip(),
-                "L": match.group('L').strip(),
-                "A": match.group('A').strip(),
+                "COMPRIMENTO": match.group('L').strip(),
+                "LARGURA": match.group('A').strip(),
                 "NTP": ntp_raw,
                 "raw": text.strip()
             }
             
-            # Tentar parsear NTP para extrair N, TAMANHO, QUANTIDADE
+            # Tentar parsear NTP para extrair N, T, P
             ntp_parsed = TextParser.parse_ntp_values(ntp_raw)
             if ntp_parsed:
                 result.update(ntp_parsed)
@@ -129,10 +142,10 @@ class TextParser:
         Valida se dados parseados têm estrutura completa esperada.
         
         Returns:
-            True se todos os campos obrigatórios (M, L, A, N, TAMANHO, QUANTIDADE) estão presentes
+            True se todos os campos obrigatórios (M, COMPRIMENTO, LARGURA, N, T, P) estão presentes
         """
         if not parsed or not isinstance(parsed, dict):
             return False
         
-        required_fields = ['M', 'L', 'A', 'N', 'TAMANHO', 'QUANTIDADE']
+        required_fields = ['M', 'COMPRIMENTO', 'LARGURA', 'N', 'T', 'P']
         return all(field in parsed for field in required_fields)

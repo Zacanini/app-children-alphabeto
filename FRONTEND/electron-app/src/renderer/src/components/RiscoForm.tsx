@@ -2,8 +2,9 @@
  * Formulário Completo para Criação e Edição de Riscos
  */
 
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { useCalculo } from '../contexts/CalculoContext'
+import { usePdfData } from '../contexts/PdfDataContext'
 import type { GradeTamanho } from '../services/calculo.service'
 import '../styles/components/RiscoForm.css'
 
@@ -18,6 +19,7 @@ interface GradeItem extends GradeTamanho {
 
 export default function RiscoForm({ onSuccess, onCancel }: RiscoFormProps): React.JSX.Element {
   const { criarRisco, isLoading, error } = useCalculo()
+  const { pdfData, clearPdfData } = usePdfData()
 
   // Estados do formulário
   const [nomeModelo, setNomeModelo] = useState('')
@@ -34,6 +36,44 @@ export default function RiscoForm({ onSuccess, onCancel }: RiscoFormProps): Reac
     { id: '3', tamanho: 'G', proporcao_percentual: 30 },
     { id: '4', tamanho: 'GG', proporcao_percentual: 20 }
   ])
+
+  // Preencher dados do PDF se disponíveis
+  useEffect(() => {
+    if (pdfData) {
+      // Nome do modelo a partir do código M
+      if (pdfData.M) {
+        setNomeModelo(pdfData.M)
+      }
+      
+      // Se tiver comprimento como estimativa de consumo (em cm)
+      if (pdfData.COMPRIMENTO) {
+        setEstimativaConsumo(pdfData.COMPRIMENTO)
+      }
+      
+      // Observações com todas as medidas
+      const obs: string[] = []
+      if (pdfData.M) obs.push(`Código: ${pdfData.M}`)
+      if (pdfData.COMPRIMENTO) obs.push(`Comprimento do Risco: ${pdfData.COMPRIMENTO}cm`)
+      if (pdfData.LARGURA) obs.push(`Largura do Risco: ${pdfData.LARGURA}cm`)
+      if (pdfData.N) obs.push(`Qtd Itens no Risco: ${pdfData.N}`)
+      if (pdfData.raw) obs.push(`Dados originais: ${pdfData.raw}`)
+      setObservacoes(obs.join(' | '))
+      
+      // Se tiver T (tamanho) e P (quantidade de peças), criar grade
+      if (pdfData.T && pdfData.P) {
+        const novaGrade: GradeItem[] = [{
+          id: Date.now().toString(),
+          tamanho: pdfData.T,
+          proporcao_percentual: 100  // 100% para um único tamanho
+        }]
+        
+        setGradeTamanhos(novaGrade)
+      }
+      
+      // Limpar dados do PDF após uso
+      clearPdfData()
+    }
+  }, [pdfData, clearPdfData])
 
   // Erros de validação
   const [erros, setErros] = useState<Record<string, string>>({})

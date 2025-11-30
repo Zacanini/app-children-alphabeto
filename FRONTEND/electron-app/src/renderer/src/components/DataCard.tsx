@@ -3,12 +3,12 @@ import '../styles/components/DataCard.css'
 
 interface ParsedData {
   M?: string
-  L?: string
-  A?: string
+  COMPRIMENTO?: string
+  LARGURA?: string
   NTP?: string
   N?: string
-  TAMANHO?: string
-  QUANTIDADE?: string
+  T?: string
+  P?: string
   raw?: string
 }
 
@@ -28,11 +28,11 @@ export default function DataCard({ data, fallback }: DataCardProps): React.JSX.E
 
   const fields = [
     { key: 'M', label: 'Código', },
-    { key: 'L', label: 'Largura', },
-    { key: 'A', label: 'Altura', },
-    { key: 'N', label: 'N', },
-    { key: 'TAMANHO', label: 'Tamanho da Peça', },
-    { key: 'QUANTIDADE', label: 'Quantidade', }
+    { key: 'COMPRIMENTO', label: 'Comprimento do Risco', },
+    { key: 'LARGURA', label: 'Largura do Risco', },
+    { key: 'N', label: 'Qtd Itens no Risco', },
+    { key: 'T', label: 'Tamanho da Peça', },
+    { key: 'P', label: 'Qtd de Peças', }
   ]
 
   return (
