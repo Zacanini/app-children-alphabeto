@@ -150,7 +150,8 @@ class RiscoCorteRepository:
         with self._get_connection() as conn:
             rows = conn.execute("""
                 SELECT id, nome_arquivo, data_criacao, gramatura_metro,
-                       quantidade_total_pecas, peso_medio_gramas_peca
+                       quantidade_total_pecas, peso_medio_gramas_peca,
+                       medidas_por_pagina
                 FROM riscos_corte
                 ORDER BY data_criacao DESC
                 LIMIT ? OFFSET ?
@@ -195,6 +196,10 @@ class RiscoCorteRepository:
         distribuicao = [DistribuicaoTamanho(**d) for d in json.loads(row['distribuicao_tamanhos'])]
         calculos = CalculoIntermediario(**json.loads(row['calculos_intermediarios']))
         
+        # NOVO: Identificar páginas duplas
+        paginas_duplas = [m.pagina for m in medidas if m.tem_distribuicao_dupla]
+        total_paginas = len(medidas)
+        
         return RiscoCorteResponse(
             id=row['id'],
             nome_arquivo=row['nome_arquivo'],
@@ -206,11 +211,18 @@ class RiscoCorteRepository:
             peso_medio_gramas_peca=row['peso_medio_gramas_peca'],
             medidas_por_pagina=medidas,
             distribuicao_tamanhos=distribuicao,
-            calculos_intermediarios=calculos
+            calculos_intermediarios=calculos,
+            paginas_duplas=paginas_duplas,
+            total_paginas=total_paginas
         )
     
     def _row_to_list_item(self, row: sqlite3.Row) -> RiscoCorteListItem:
         """Converte um registro do banco para RiscoCorteListItem (versão simplificada)"""
+        
+        # Desserializar medidas para calcular total_paginas e paginas_duplas
+        medidas = [MedidaPagina(**m) for m in json.loads(row['medidas_por_pagina'])]
+        paginas_duplas = [m.pagina for m in medidas if m.tem_distribuicao_dupla]
+        total_paginas = len(medidas)
         
         return RiscoCorteListItem(
             id=row['id'],
@@ -218,5 +230,7 @@ class RiscoCorteRepository:
             data_criacao=datetime.fromisoformat(row['data_criacao']),
             gramatura_metro=row['gramatura_metro'],
             quantidade_total_pecas=row['quantidade_total_pecas'],
-            peso_medio_gramas_peca=row['peso_medio_gramas_peca']
+            peso_medio_gramas_peca=row['peso_medio_gramas_peca'],
+            total_paginas=total_paginas,
+            paginas_duplas=paginas_duplas
         )

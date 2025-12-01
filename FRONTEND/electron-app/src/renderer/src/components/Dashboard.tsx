@@ -5,6 +5,7 @@ import PdfUpload from './PdfUpload'
 import Calculos from './Calculos'
 import CalculoMedioPeca from './CalculoMedioPeca'
 import HistoricoRiscos from './HistoricoRiscos'
+import Distribuicao from './Distribuicao'
 import ThemeToggle from './ThemeToggle'
 import logoSvg from '../assets/logo.svg'
 import '../styles/components/Dashboard.css'
@@ -74,11 +75,11 @@ function Dashboard(): React.JSX.Element {
             </div>
 
             <div
-              className="sidebar-nav-item disabled"
-              title="Em breve: Distribuição por Tamanho"
+              className={`sidebar-nav-item ${activeView === 'distribuicao' ? 'active' : ''}`}
+              onClick={() => setActiveView('distribuicao')}
             >
               <span className="sidebar-nav-icon">📦</span>
-              <span className="sidebar-nav-text">Distribuição (Em breve)</span>
+              <span className="sidebar-nav-text">Distribuição de Tecido</span>
             </div>
 
             <div
@@ -126,6 +127,7 @@ function Dashboard(): React.JSX.Element {
                 {activeView === 'upload' && 'Upload de Documentos'}
                 {activeView === 'calculo-medio' && 'Cálculo de Peso Médio por Peça'}
                 {activeView === 'historico' && 'Histórico de Riscos de Corte'}
+                {activeView === 'distribuicao' && 'Distribuição de Tecido'}
                 {activeView === 'settings' && 'Configurações'}
               </h1>
             </div>
@@ -221,6 +223,9 @@ function Dashboard(): React.JSX.Element {
 
             {/* View: Histórico de Riscos */}
             {activeView === 'historico' && <HistoricoRiscos />}
+
+            {/* View: Distribuição de Tecido */}
+            {activeView === 'distribuicao' && <Distribuicao />}
 
             {/* View: Settings */}
             {activeView === 'settings' && (

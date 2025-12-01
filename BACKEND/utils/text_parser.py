@@ -1,5 +1,5 @@
 import re
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, Tuple
 
 
 class TextParser:
@@ -43,6 +43,55 @@ class TextParser:
             }
         
         return None
+    
+    @staticmethod
+    def parse_ntp_distribuicao(ntp_string: str) -> Tuple[bool, Dict[str, int]]:
+        """
+        Parse da string NTP para identificar distribuição de tamanhos por chapa.
+        Detecta se há múltiplos tamanhos na mesma página (distribuição dupla).
+        
+        Formatos esperados:
+        - "NTP: 26 8*2" -> Um tamanho: {"8": 2}
+        - "NTP: 27 2*1 6*2" -> Múltiplos tamanhos: {"2": 1, "6": 2}
+        - "NTP: 30 4*3 10*1" -> Múltiplos tamanhos: {"4": 3, "10": 1}
+        
+        Args:
+            ntp_string: String NTP completa extraída do PDF
+        
+        Returns:
+            Tuple (tem_distribuicao_dupla, tamanhos_dict)
+            - tem_distribuicao_dupla: True se tem 2+ tamanhos na mesma página
+            - tamanhos_dict: Dicionário {tamanho: quantidade_por_chapa}
+        
+        Exemplos:
+            "NTP: 26 8*2" -> (False, {"8": 2})
+            "NTP: 27 2*1 6*2" -> (True, {"2": 1, "6": 2})
+        """
+        if not ntp_string or not isinstance(ntp_string, str):
+            return False, {}
+        
+        # Remove "NTP:" prefix se existir
+        ntp_clean = re.sub(r'^NTP:\s*', '', ntp_string, flags=re.IGNORECASE).strip()
+        
+        # Pattern para capturar pares de tamanho*quantidade
+        # Formato: TAMANHO*QUANTIDADE
+        # Exemplos: "2*1", "6*2", "10*3"
+        pattern = r'(\d+)\*\s*(\d+)'
+        
+        matches = re.findall(pattern, ntp_clean)
+        
+        if not matches:
+            return False, {}
+        
+        # Construir dicionário de tamanhos
+        tamanhos_dict = {}
+        for tamanho, quantidade in matches:
+            tamanhos_dict[tamanho.strip()] = int(quantidade.strip())
+        
+        # Tem distribuição dupla se encontrou 2 ou mais pares
+        tem_distribuicao_dupla = len(tamanhos_dict) >= 2
+        
+        return tem_distribuicao_dupla, tamanhos_dict
     
     @staticmethod
     def parse_codigo_line(text: str) -> Optional[Dict[str, Any]]:

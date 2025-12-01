@@ -13,6 +13,20 @@ class MedidaPagina(BaseModel):
     T: str = Field(..., description="Tamanho da peça")
     P: int = Field(..., gt=0, description="Quantidade de peças deste tamanho")
     largura_arredondada: float = Field(..., description="Largura arredondada (ceil) + 3cm")
+    
+    # NOVO: Identificação de distribuição dupla (múltiplos tamanhos na mesma página)
+    tem_distribuicao_dupla: bool = Field(
+        default=False,
+        description="Se esta página tem 2 ou mais tamanhos riscados"
+    )
+    tamanhos_na_pagina: Dict[str, int] = Field(
+        default_factory=dict,
+        description="Tamanhos e quantidades por chapa. Ex: {'6': 2, '2': 1}"
+    )
+    ntp_original: Optional[str] = Field(
+        None,
+        description="String NTP original para referência"
+    )
 
 
 class DistribuicaoTamanho(BaseModel):
@@ -74,6 +88,16 @@ class RiscoCorteResponse(RiscoCorteCreate):
     peso_medio_gramas_peca: int = Field(..., description="Peso médio por peça em gramas")
     calculos_intermediarios: CalculoIntermediario = Field(..., description="Detalhes dos cálculos intermediários")
     
+    # NOVO: Para facilitar distribuição
+    paginas_duplas: List[int] = Field(
+        default_factory=list,
+        description="Índices das páginas com 2 ou mais tamanhos riscados"
+    )
+    total_paginas: int = Field(
+        default=0,
+        description="Total de páginas no risco"
+    )
+    
     class Config:
         from_attributes = True
 
@@ -86,6 +110,8 @@ class RiscoCorteListItem(BaseModel):
     gramatura_metro: float
     quantidade_total_pecas: int
     peso_medio_gramas_peca: int
+    total_paginas: int
+    paginas_duplas: List[int] = Field(default_factory=list)
     
     class Config:
         from_attributes = True

@@ -13,6 +13,7 @@ from models.risco_corte import (
     CalculoIntermediario
 )
 from repository.risco_corte_repository import RiscoCorteRepository
+from utils.text_parser import TextParser
 
 
 class RiscoCorteService:
@@ -64,11 +65,28 @@ class RiscoCorteService:
         # 1. Calcular larguras arredondadas e total
         largura_total_cm = 0.0
         medidas_processadas: List[MedidaPagina] = []
+        paginas_duplas: List[int] = []
         
         for medida in medidas_por_pagina:
             largura_arredondada = math.ceil(medida.LARGURA) + 3
             
-            # Criar nova medida com largura arredondada
+            # NOVO: Analisar NTP para identificar distribuição dupla
+            tem_distribuicao_dupla = False
+            tamanhos_na_pagina = {}
+            ntp_original = None
+            
+            # Se a medida tem um campo NTP ou similar, analisar
+            if hasattr(medida, 'NTP') and medida.NTP:
+                ntp_original = medida.NTP
+                tem_dupla, tamanhos_dict = TextParser.parse_ntp_distribuicao(medida.NTP)
+                tem_distribuicao_dupla = tem_dupla
+                tamanhos_na_pagina = tamanhos_dict
+                
+                # Adicionar à lista de páginas duplas
+                if tem_distribuicao_dupla:
+                    paginas_duplas.append(medida.pagina)
+            
+            # Criar nova medida com largura arredondada e info de distribuição
             medida_processada = MedidaPagina(
                 pagina=medida.pagina,
                 M=medida.M,
@@ -77,7 +95,10 @@ class RiscoCorteService:
                 N=medida.N,
                 T=medida.T,
                 P=medida.P,
-                largura_arredondada=largura_arredondada
+                largura_arredondada=largura_arredondada,
+                tem_distribuicao_dupla=tem_distribuicao_dupla,
+                tamanhos_na_pagina=tamanhos_na_pagina,
+                ntp_original=ntp_original
             )
             medidas_processadas.append(medida_processada)
             largura_total_cm += largura_arredondada

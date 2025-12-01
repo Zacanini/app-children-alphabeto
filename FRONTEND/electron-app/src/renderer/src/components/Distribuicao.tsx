@@ -1,0 +1,821 @@
+/**
+ * Wizard de 3 etapas para Distribuição de Tecido
+ * 
+ * Etapas:
+ * 1. Seleção do risco de corte + entrada de kg disponível
+ * 2. Entrada da demanda por tamanho
+ * 3. Resultado do cálculo com visualização detalhada
+ */
+
+import React, { useState, useEffect } from 'react'
+import distribuicaoService from '../services/distribuicao.service'
+import type {
+  RiscoCorteOption,
+  DistribuicaoRequest,
+  DistribuicaoResponse,
+  DistribuicaoStep
+} from '../types/distribuicao.types'
+import '../styles/components/Distribuicao.css'
+
+function Distribuicao(): React.JSX.Element {
+  // Estado do wizard
+  const [currentStep, setCurrentStep] = useState<DistribuicaoStep>('selecao-risco')
+  
+  // Dados do formulário
+  const [riscosDisponiveis, setRiscosDisponiveis] = useState<RiscoCorteOption[]>([])
+  const [riscoSelecionado, setRiscoSelecionado] = useState<RiscoCorteOption | null>(null)
+  const [kgDisponivel, setKgDisponivel] = useState<string>('')
+  const [demandaTamanhos, setDemandaTamanhos] = useState<Record<string, string>>({})
+  const [tamanhos, setTamanhos] = useState<string[]>([])
+  
+  // Resultado e estados
+  const [resultado, setResultado] = useState<DistribuicaoResponse | null>(null)
+  const [isLoading, setIsLoading] = useState(false)
+  const [isCalculating, setIsCalculating] = useState(false)
+  const [errorMessage, setErrorMessage] = useState('')
+  const [showHelp, setShowHelp] = useState(false)
+  const [kgTouched, setKgTouched] = useState(false)
+  const [successMessage, setSuccessMessage] = useState('')
+
+  // Carregar riscos ao montar componente
+  useEffect(() => {
+    carregarRiscos()
+  }, [])
+
+  // Carregar tamanhos quando selecionar risco
+  useEffect(() => {
+    if (riscoSelecionado) {
+      carregarTamanhosDoRisco()
+    }
+  }, [riscoSelecionado])
+
+  // ============================================
+  // FUNÇÕES DE CARREGAMENTO
+  // ============================================
+
+  const carregarRiscos = async (): Promise<void> => {
+    setIsLoading(true)
+    setErrorMessage('')
+    
+    try {
+      const riscos = await distribuicaoService.buscarRiscosCorte()
+      setRiscosDisponiveis(riscos)
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Erro ao carregar riscos de corte')
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const carregarTamanhosDoRisco = async (): Promise<void> => {
+    if (!riscoSelecionado) return
+    
+    try {
+      const detalhes = await distribuicaoService.buscarRiscoCorteDetalhes(riscoSelecionado.id)
+      
+      // Extrair tamanhos únicos das páginas (campo correto: medidas_por_pagina)
+      const tamanhosSet = new Set<string>()
+      detalhes.medidas_por_pagina?.forEach((medida: any) => {
+        // Adicionar o tamanho T da medida
+        if (medida.T) {
+          tamanhosSet.add(medida.T)
+        }
+        // Também verificar tamanhos_na_pagina se existir
+        if (medida.tamanhos_na_pagina) {
+          Object.keys(medida.tamanhos_na_pagina).forEach((tamanho) => {
+            tamanhosSet.add(tamanho)
+          })
+        }
+      })
+      
+      const tamanhosArray = Array.from(tamanhosSet).sort((a, b) => parseInt(a) - parseInt(b))
+      setTamanhos(tamanhosArray)
+      
+      // Inicializar demanda com zeros
+      const demandaInicial: Record<string, string> = {}
+      tamanhosArray.forEach((tamanho) => {
+        demandaInicial[tamanho] = '0'
+      })
+      setDemandaTamanhos(demandaInicial)
+      
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Erro ao carregar tamanhos do risco')
+    }
+  }
+
+  // ============================================
+  // NAVEGAÇÃO DO WIZARD
+  // ============================================
+
+  const handleProximoEtapa1 = (): void => {
+    setErrorMessage('')
+    
+    // Validações
+    if (!riscoSelecionado) {
+      setErrorMessage('Selecione um risco de corte')
+      return
+    }
+    
+    const kg = parseFloat(kgDisponivel)
+    if (isNaN(kg) || kg <= 0) {
+      setErrorMessage('Informe uma quantidade válida de kg disponível')
+      return
+    }
+    
+    setCurrentStep('entrada-dados')
+  }
+
+  const handleProximoEtapa2 = async (): Promise<void> => {
+    setErrorMessage('')
+    
+    // Validar demanda
+    const demandaNumeros: Record<string, number> = {}
+    let temDemanda = false
+    
+    for (const [tamanho, qtdStr] of Object.entries(demandaTamanhos)) {
+      const qtd = parseInt(qtdStr)
+      if (isNaN(qtd) || qtd < 0) {
+        setErrorMessage(`Quantidade inválida para tamanho ${tamanho}`)
+        return
+      }
+      demandaNumeros[tamanho] = qtd
+      if (qtd > 0) temDemanda = true
+    }
+    
+    if (!temDemanda) {
+      setErrorMessage('Informe a demanda para pelo menos um tamanho')
+      return
+    }
+    
+    // Executar cálculo
+    setIsCalculating(true)
+    
+    try {
+      const request: DistribuicaoRequest = {
+        risco_corte_id: riscoSelecionado!.id,
+        kg_disponivel: parseFloat(kgDisponivel),
+        demanda_tamanhos: demandaNumeros
+      }
+      
+      const resp = await distribuicaoService.calcularDistribuicao(request)
+      setResultado(resp)
+      setCurrentStep('resultado')
+      
+      // Mensagem de sucesso
+      if (resp.viavel) {
+        setSuccessMessage('✅ Distribuição calculada com sucesso! A produção é viável.')
+      } else {
+        setSuccessMessage('⚠️ Cálculo concluído. Tecido insuficiente - redistribuição aplicada.')
+      }
+      
+      // Limpar mensagem após 5 segundos
+      setTimeout(() => setSuccessMessage(''), 5000)
+      
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Erro ao calcular distribuição')
+    } finally {
+      setIsCalculating(false)
+    }
+  }
+
+  const handleVoltar = (): void => {
+    if (currentStep === 'entrada-dados') {
+      setCurrentStep('selecao-risco')
+    } else if (currentStep === 'resultado') {
+      setCurrentStep('entrada-dados')
+    }
+    setErrorMessage('')
+  }
+
+  const handleNovoCalculo = (): void => {
+    setCurrentStep('selecao-risco')
+    setRiscoSelecionado(null)
+    setKgDisponivel('')
+    setDemandaTamanhos({})
+    setTamanhos([])
+    setResultado(null)
+    setErrorMessage('')
+    setSuccessMessage('')
+    setKgTouched(false)
+  }
+
+  // ============================================
+  // MODAL DE AJUDA
+  // ============================================
+
+  const renderModalAjuda = (): React.JSX.Element | null => {
+    if (!showHelp) return null
+
+    return (
+      <div className="modal-overlay" onClick={() => setShowHelp(false)}>
+        <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+          <div className="modal-header">
+            <h3>📖 Guia Rápido - Distribuição de Tecido</h3>
+            <button className="modal-close" onClick={() => setShowHelp(false)}>
+              ✕
+            </button>
+          </div>
+          <div className="modal-body">
+            <div className="help-section">
+              <h4>🎯 Objetivo</h4>
+              <p>
+                Este módulo calcula se há tecido suficiente para produzir a demanda desejada
+                e otimiza a distribuição para maximizar o aproveitamento.
+              </p>
+            </div>
+
+            <div className="help-section">
+              <h4>📋 Como usar</h4>
+              <ol>
+                <li>
+                  <strong>Etapa 1:</strong> Selecione um risco de corte validado e informe a
+                  quantidade de tecido disponível em kg
+                </li>
+                <li>
+                  <strong>Etapa 2:</strong> Informe a quantidade desejada para cada tamanho
+                </li>
+                <li>
+                  <strong>Etapa 3:</strong> Visualize o resultado e decida se prossegue com a
+                  produção
+                </li>
+              </ol>
+            </div>
+
+            <div className="help-section">
+              <h4>💡 Dicas</h4>
+              <ul>
+                <li>
+                  <strong>Perda de tecido:</strong> É calculada automaticamente usando a fórmula
+                  (kg/18) × gramatura
+                </li>
+                <li>
+                  <strong>Páginas duplas:</strong> São priorizadas na otimização por serem mais
+                  eficientes
+                </li>
+                <li>
+                  <strong>Tecido insuficiente:</strong> O sistema redistribui proporcionalmente
+                  quando não há tecido para toda demanda
+                </li>
+                <li>
+                  <strong>Utilização acima de 90%:</strong> Indica que o tecido está no limite -
+                  considere adicionar margem de segurança
+                </li>
+              </ul>
+            </div>
+
+            <div className="help-section">
+              <h4>⚙️ Regras de Cálculo</h4>
+              <ul>
+                <li>Perda sempre arredondada: &lt; 0.5kg = 0.5kg, ≥ 0.5kg = 1.0kg</li>
+                <li>Prioridade: Páginas com distribuição dupla &gt; Tamanhos maiores</li>
+                <li>
+                  Redistribuição: Mantém proporções originais quando tecido insuficiente
+                </li>
+              </ul>
+            </div>
+          </div>
+          <div className="modal-footer">
+            <button className="btn btn-primary" onClick={() => setShowHelp(false)}>
+              Entendi
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  // ============================================
+  // HANDLERS DE INPUT
+  // ============================================
+
+  const handleSelecionarRisco = (riscoId: number): void => {
+    const risco = riscosDisponiveis.find((r) => r.id === riscoId)
+    setRiscoSelecionado(risco || null)
+    setErrorMessage('')
+  }
+
+  const handleAlterarKg = (value: string): void => {
+    // Permitir apenas números e ponto decimal
+    if (value === '' || /^\d*\.?\d*$/.test(value)) {
+      setKgDisponivel(value)
+      setKgTouched(true)
+      setErrorMessage('')
+    }
+  }
+
+  const handleAlterarDemanda = (tamanho: string, value: string): void => {
+    // Permitir apenas números inteiros
+    if (value === '' || /^\d+$/.test(value)) {
+      setDemandaTamanhos({
+        ...demandaTamanhos,
+        [tamanho]: value
+      })
+      setErrorMessage('')
+    }
+  }
+
+  // ============================================
+  // VALIDAÇÕES EM TEMPO REAL
+  // ============================================
+
+  const validarKg = (): { isValid: boolean; message: string } => {
+    if (!kgTouched) return { isValid: true, message: '' }
+    
+    const kg = parseFloat(kgDisponivel)
+    if (!kgDisponivel) {
+      return { isValid: false, message: 'Campo obrigatório' }
+    }
+    if (isNaN(kg) || kg <= 0) {
+      return { isValid: false, message: 'Valor deve ser maior que zero' }
+    }
+    if (kg > 10000) {
+      return { isValid: false, message: 'Valor muito alto (máx: 10000 kg)' }
+    }
+    return { isValid: true, message: 'Quantidade válida' }
+  }
+
+  const calcularTotalDemanda = (): number => {
+    return Object.values(demandaTamanhos).reduce(
+      (sum, qtd) => sum + (parseInt(qtd) || 0),
+      0
+    )
+  }
+
+  const kgValidation = validarKg()
+
+  // ============================================
+  // RENDERIZAÇÃO DAS ETAPAS
+  // ============================================
+
+  const renderEtapa1 = (): React.JSX.Element => (
+    <div className="distribuicao-etapa fade-in">
+      <div className="etapa-header">
+        <h2>Etapa 1: Seleção do Risco e Quantidade</h2>
+        <p className="etapa-description">
+          Selecione o risco de corte validado e informe a quantidade de tecido disponível
+        </p>
+      </div>
+      
+      {isLoading && (
+        <div className="loading-spinner">
+          <div className="spinner"></div>
+          <p>Carregando riscos...</p>
+        </div>
+      )}
+      
+      {!isLoading && (
+        <>
+          {/* Seleção do Risco */}
+          <div className="form-group">
+            <label htmlFor="risco-select" className="form-label-required">
+              Selecione o Risco de Corte:
+              <span className="tooltip-icon" title="Escolha o risco que será utilizado na produção">
+                ℹ️
+              </span>
+            </label>
+            <select
+              id="risco-select"
+              value={riscoSelecionado?.id || ''}
+              onChange={(e) => handleSelecionarRisco(parseInt(e.target.value))}
+              className="form-control"
+            >
+              <option value="">-- Selecione um risco --</option>
+              {riscosDisponiveis.map((risco) => (
+                <option key={risco.id} value={risco.id}>
+                  {risco.nome} - {risco.gramatura_metro}g/m - {risco.paginas_count} páginas
+                  {risco.tem_distribuicao_dupla && ' ⭐'}
+                </option>
+              ))}
+            </select>
+            <small className="form-hint">
+              ⭐ = Possui distribuição dupla (mais eficiente)
+            </small>
+          </div>
+
+          {/* Info do risco selecionado */}
+          {riscoSelecionado && (
+            <div className="risco-info slide-down">
+              <div className="info-badge success">✓ Risco Selecionado</div>
+              <div className="info-grid">
+                <div className="info-item">
+                  <span className="info-label">Nome:</span>
+                  <span className="info-value">{riscoSelecionado.nome}</span>
+                </div>
+                <div className="info-item">
+                  <span className="info-label">Gramatura:</span>
+                  <span className="info-value">{riscoSelecionado.gramatura_metro} g/m</span>
+                </div>
+                <div className="info-item">
+                  <span className="info-label">Páginas:</span>
+                  <span className="info-value">{riscoSelecionado.paginas_count}</span>
+                </div>
+                <div className="info-item">
+                  <span className="info-label">Distribuição Dupla:</span>
+                  <span className="info-value">
+                    {riscoSelecionado.tem_distribuicao_dupla ? '✓ Sim' : '✗ Não'}
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Entrada de Kg */}
+          <div className="form-group">
+            <label htmlFor="kg-input" className="form-label-required">
+              Kg de Tecido Disponível:
+              <span className="tooltip-icon" title="Quantidade total de tecido em estoque para esta produção">
+                ℹ️
+              </span>
+            </label>
+            <div className="input-with-validation">
+              <input
+                id="kg-input"
+                type="text"
+                value={kgDisponivel}
+                onChange={(e) => handleAlterarKg(e.target.value)}
+                onBlur={() => setKgTouched(true)}
+                placeholder="Ex: 50.5"
+                className={`form-control ${
+                  kgTouched
+                    ? kgValidation.isValid
+                      ? 'is-valid'
+                      : 'is-invalid'
+                    : ''
+                }`}
+              />
+              {kgTouched && !kgValidation.isValid && (
+                <span className="validation-error">{kgValidation.message}</span>
+              )}
+              {kgTouched && kgValidation.isValid && kgDisponivel && (
+                <span className="validation-success">✓ {kgValidation.message}</span>
+              )}
+            </div>
+            <small className="form-hint">
+              💡 Informe a quantidade total disponível. A perda será calculada automaticamente.
+            </small>
+          </div>
+
+          {/* Preview da Perda */}
+          {riscoSelecionado && kgValidation.isValid && parseFloat(kgDisponivel) > 0 && (
+            <div className="preview-card slide-down">
+              <h4>📊 Preview do Cálculo</h4>
+              <div className="preview-item">
+                <span>Perda estimada:</span>
+                <span className="preview-value">
+                  {parseFloat(kgDisponivel) < 0.5 ? '0.5' : '1.0'} kg
+                </span>
+              </div>
+              <div className="preview-item">
+                <span>Tecido após perda:</span>
+                <span className="preview-value highlight">
+                  {(parseFloat(kgDisponivel) - (parseFloat(kgDisponivel) < 0.5 ? 0.5 : 1.0)).toFixed(2)} kg
+                </span>
+              </div>
+              <small className="preview-note">
+                * Valores finais podem variar após o cálculo completo
+              </small>
+            </div>
+          )}
+
+          {/* Botões */}
+          <div className="button-group">
+            <button
+              onClick={handleProximoEtapa1}
+              disabled={!riscoSelecionado || !kgValidation.isValid}
+              className="btn btn-primary btn-large"
+            >
+              Próximo: Definir Demanda →
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  )
+
+  const renderEtapa2 = (): React.JSX.Element => {
+    const totalPecas = calcularTotalDemanda()
+
+    return (
+      <div className="distribuicao-etapa fade-in">
+        <div className="etapa-header">
+          <h2>Etapa 2: Demanda por Tamanho</h2>
+          <p className="etapa-description">
+            Informe a quantidade desejada de peças para cada tamanho disponível
+          </p>
+        </div>
+        
+        <div className="demanda-summary">
+          <div className="summary-item">
+            <span className="summary-label">Risco:</span>
+            <span className="summary-value">{riscoSelecionado?.nome}</span>
+          </div>
+          <div className="summary-item">
+            <span className="summary-label">Tecido Disponível:</span>
+            <span className="summary-value highlight">{kgDisponivel} kg</span>
+          </div>
+          <div className="summary-item">
+            <span className="summary-label">Gramatura:</span>
+            <span className="summary-value">{riscoSelecionado?.gramatura_metro} g/m</span>
+          </div>
+        </div>
+
+        <div className="form-group">
+          <label className="form-label-required">
+            Demanda por Tamanho:
+            <span className="tooltip-icon" title="Quantidade de peças que você deseja produzir em cada tamanho">
+              ℹ️
+            </span>
+          </label>
+          
+          <div className="tamanhos-grid">
+            {tamanhos.map((tamanho) => {
+              const qtd = parseInt(demandaTamanhos[tamanho] || '0')
+              return (
+                <div key={tamanho} className="tamanho-input-card">
+                  <label htmlFor={`tamanho-${tamanho}`} className="tamanho-label">
+                    Tamanho {tamanho}
+                  </label>
+                  <input
+                    id={`tamanho-${tamanho}`}
+                    type="text"
+                    value={demandaTamanhos[tamanho] || '0'}
+                    onChange={(e) => handleAlterarDemanda(tamanho, e.target.value)}
+                    className={`form-control ${qtd > 0 ? 'has-value' : ''}`}
+                    placeholder="0"
+                  />
+                  {qtd > 0 && (
+                    <span className="tamanho-badge">{qtd} pç{qtd !== 1 ? 's' : ''}</span>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+
+          {totalPecas === 0 && (
+            <div className="alert-warning">
+              ⚠️ Informe a quantidade para pelo menos um tamanho
+            </div>
+          )}
+
+          {totalPecas > 0 && (
+            <div className="alert-info">
+              ℹ️ Atalho: Use Tab para navegar entre os campos rapidamente
+            </div>
+          )}
+        </div>
+
+        <div className={`total-counter ${totalPecas > 0 ? 'active' : ''}`}>
+          <div className="counter-icon">📦</div>
+          <div className="counter-content">
+            <span className="counter-label">Total de Peças</span>
+            <span className="counter-value">{totalPecas.toLocaleString('pt-BR')}</span>
+          </div>
+        </div>
+
+        {/* Botões */}
+        <div className="button-group">
+          <button onClick={handleVoltar} className="btn btn-secondary">
+            ← Voltar
+          </button>
+          <button
+            onClick={handleProximoEtapa2}
+            disabled={isCalculating || totalPecas === 0}
+            className="btn btn-primary btn-large"
+          >
+            {isCalculating ? (
+              <>
+                <span className="spinner-small"></span>
+                Calculando...
+              </>
+            ) : (
+              'Calcular Distribuição →'
+            )}
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  const renderEtapa3 = (): React.JSX.Element => {
+    if (!resultado) return <div>Nenhum resultado disponível</div>
+
+    const percentualUtilizado = distribuicaoService.calcularPercentualViabilidade(
+      resultado.kg_gasto,
+      resultado.kg_ajustado
+    )
+
+    const isApertado = distribuicaoService.isDistribuicaoApertada(
+      resultado.kg_gasto,
+      resultado.kg_ajustado
+    )
+
+    return (
+      <div className="distribuicao-etapa">
+        <h2>Etapa 3: Resultado da Distribuição</h2>
+
+        {/* Status de Viabilidade */}
+        <div className={`viabilidade-status ${resultado.viavel ? 'viavel' : 'inviavel'}`}>
+          <h3>{resultado.viavel ? '✅ Produção Viável' : '❌ Tecido Insuficiente'}</h3>
+          <p>
+            {resultado.viavel
+              ? 'Há tecido suficiente para produzir a demanda completa'
+              : 'Não há tecido suficiente - redistribuição proporcional aplicada'}
+          </p>
+        </div>
+
+        {/* Resumo de Tecido */}
+        <div className="resumo-tecido">
+          <h4>Resumo de Consumo:</h4>
+          <ul>
+            <li>
+              <strong>Kg Disponível Inicial:</strong>{' '}
+              {distribuicaoService.formatKg(resultado.kg_disponivel_inicial)}
+            </li>
+            <li>
+              <strong>Perda de Tecido:</strong>{' '}
+              {distribuicaoService.formatKg(resultado.perda_tecido)}
+            </li>
+            <li>
+              <strong>Kg Ajustado (após perda):</strong>{' '}
+              {distribuicaoService.formatKg(resultado.kg_ajustado)}
+            </li>
+            <li>
+              <strong>Kg Efetivamente Gasto:</strong>{' '}
+              {distribuicaoService.formatKg(resultado.kg_gasto)}
+            </li>
+            <li>
+              <strong>Kg Sobrando:</strong>{' '}
+              {distribuicaoService.formatKg(resultado.kg_sobrando)}
+            </li>
+            <li>
+              <strong>Total de Chapas:</strong> {resultado.total_chapas}
+            </li>
+            <li>
+              <strong>Utilização:</strong> {percentualUtilizado}%
+              {isApertado && ' ⚠️ (Muito próximo do limite!)'}
+            </li>
+          </ul>
+        </div>
+
+        {/* Comparação Demanda vs Produção */}
+        <div className="comparacao-producao">
+          <h4>Demanda vs Produção:</h4>
+          <table className="resultado-table">
+            <thead>
+              <tr>
+                <th>Tamanho</th>
+                <th>Demandado</th>
+                <th>Produzido</th>
+                <th>Diferença</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Object.keys(resultado.demanda_original).map((tamanho) => {
+                const demandado = resultado.demanda_original[tamanho]
+                const produzido = resultado.distribuicao_final[tamanho] || 0
+                const diferenca = produzido - demandado
+                
+                return (
+                  <tr key={tamanho}>
+                    <td>{tamanho}</td>
+                    <td>{demandado}</td>
+                    <td className={produzido < demandado ? 'text-warning' : ''}>
+                      {produzido}
+                    </td>
+                    <td className={diferenca < 0 ? 'text-danger' : 'text-success'}>
+                      {diferenca >= 0 ? '+' : ''}{diferenca}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Detalhes dos Riscos Utilizados */}
+        <div className="riscos-detalhes">
+          <h4>Riscos Utilizados:</h4>
+          {resultado.riscos_utilizados.map((risco, index) => (
+            <div key={index} className="risco-card">
+              <h5>
+                Página {risco.numero_pagina}
+                {risco.eh_distribuicao_dupla && ' 🔄 (Distribuição Dupla)'}
+              </h5>
+              <ul>
+                <li><strong>Chapas:</strong> {risco.quantidade_chapas}</li>
+                <li>
+                  <strong>Tamanhos:</strong>{' '}
+                  {Object.entries(risco.tamanhos_na_pagina)
+                    .map(([t, q]) => `${t} (${q}x)`)
+                    .join(', ')}
+                </li>
+                <li>
+                  <strong>Produção:</strong>{' '}
+                  {Object.entries(risco.distribuicao_produzida)
+                    .map(([t, q]) => `${t}: ${q}`)
+                    .join(', ')}
+                </li>
+                <li>
+                  <strong>Kg Utilizado:</strong>{' '}
+                  {distribuicaoService.formatKg(risco.kg_utilizado)}
+                </li>
+                <li>
+                  <strong>Gramatura Real:</strong> {risco.gramatura_real.toFixed(2)} g/m
+                </li>
+              </ul>
+            </div>
+          ))}
+        </div>
+
+        {/* Botões */}
+        <div className="button-group">
+          <button onClick={handleNovoCalculo} className="btn btn-primary">
+            Novo Cálculo
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  // ============================================
+  // RENDER PRINCIPAL
+  // ============================================
+
+  return (
+    <div className="distribuicao-container">
+      <div className="distribuicao-header">
+        <div className="header-content">
+          <h1>📦 Distribuição de Tecido</h1>
+          <p className="subtitle">
+            Calcule se há tecido suficiente e otimize a distribuição para produção
+          </p>
+        </div>
+        <button
+          className="btn-help"
+          onClick={() => setShowHelp(true)}
+          title="Abrir guia de ajuda"
+        >
+          ❓ Ajuda
+        </button>
+      </div>
+
+      {/* Indicador de Progresso */}
+      <div className="progress-indicator">
+        <div className={`step ${currentStep === 'selecao-risco' ? 'active' : 'completed'}`}>
+          <div className="step-number">1</div>
+          <div className="step-label">Seleção</div>
+        </div>
+        <div className="progress-line">
+          <div
+            className={`progress-fill ${
+              currentStep === 'entrada-dados' || currentStep === 'resultado' ? 'active' : ''
+            }`}
+          ></div>
+        </div>
+        <div
+          className={`step ${
+            currentStep === 'entrada-dados'
+              ? 'active'
+              : currentStep === 'resultado'
+              ? 'completed'
+              : ''
+          }`}
+        >
+          <div className="step-number">2</div>
+          <div className="step-label">Demanda</div>
+        </div>
+        <div className="progress-line">
+          <div className={`progress-fill ${currentStep === 'resultado' ? 'active' : ''}`}></div>
+        </div>
+        <div className={`step ${currentStep === 'resultado' ? 'active' : ''}`}>
+          <div className="step-number">3</div>
+          <div className="step-label">Resultado</div>
+        </div>
+      </div>
+
+      {/* Mensagem de Sucesso */}
+      {successMessage && (
+        <div className="success-message fade-in">
+          {successMessage}
+        </div>
+      )}
+
+      {/* Mensagem de Erro */}
+      {errorMessage && (
+        <div className="error-message shake">
+          <strong>⚠️ Erro:</strong> {errorMessage}
+        </div>
+      )}
+
+      {/* Renderizar Etapa Atual */}
+      {currentStep === 'selecao-risco' && renderEtapa1()}
+      {currentStep === 'entrada-dados' && renderEtapa2()}
+      {currentStep === 'resultado' && renderEtapa3()}
+
+      {/* Modal de Ajuda */}
+      {renderModalAjuda()}
+    </div>
+  )
+}
+
+export default Distribuicao

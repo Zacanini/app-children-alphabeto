@@ -1,0 +1,148 @@
+/**
+ * Serviço de Distribuição de Tecido
+ * Interface com a API de distribuição para cálculos de viabilidade e otimização
+ */
+
+import api from './api.service'
+import type { AxiosError } from 'axios'
+import type {
+  DistribuicaoRequest,
+  DistribuicaoResponse,
+  RiscoCorteOption
+} from '../types/distribuicao.types'
+
+// ============================================
+// API SERVICE
+// ============================================
+
+class DistribuicaoService {
+  /**
+   * Calcula a distribuição otimizada de tecido
+   */
+  async calcularDistribuicao(request: DistribuicaoRequest): Promise<DistribuicaoResponse> {
+    try {
+      const response = await api.post<DistribuicaoResponse>('/distribuicao/calcular', request)
+      return response.data
+    } catch (error) {
+      if (this.isAxiosError(error)) {
+        const errorMessage =
+          error.response?.data?.detail || 'Erro ao calcular distribuição de tecido'
+        throw new Error(errorMessage)
+      }
+      throw new Error('Erro desconhecido ao calcular distribuição')
+    }
+  }
+
+  /**
+   * Obtém informações sobre o módulo de distribuição
+   */
+  async obterInformacoes(): Promise<any> {
+    try {
+      const response = await api.get('/distribuicao/info')
+      return response.data
+    } catch (error) {
+      if (this.isAxiosError(error)) {
+        const errorMessage =
+          error.response?.data?.detail || 'Erro ao obter informações de distribuição'
+        throw new Error(errorMessage)
+      }
+      throw new Error('Erro desconhecido ao obter informações')
+    }
+  }
+
+  /**
+   * Busca riscos de corte disponíveis para seleção
+   * (utiliza endpoint de riscos de corte existente)
+   */
+  async buscarRiscosCorte(): Promise<RiscoCorteOption[]> {
+    try {
+      const response = await api.get('/api/riscos-corte')
+      
+      // Mapear para o formato esperado pelo componente
+      return response.data.map((risco: any) => ({
+        id: risco.id,
+        nome: risco.nome_arquivo,
+        gramatura_metro: risco.gramatura_metro,
+        paginas_count: risco.total_paginas || 0,
+        tem_distribuicao_dupla: risco.paginas_duplas?.length > 0 || false
+      }))
+    } catch (error) {
+      if (this.isAxiosError(error)) {
+        const errorMessage =
+          error.response?.data?.detail || 'Erro ao buscar riscos de corte'
+        throw new Error(errorMessage)
+      }
+      throw new Error('Erro desconhecido ao buscar riscos de corte')
+    }
+  }
+
+  /**
+   * Busca detalhes de um risco de corte específico
+   */
+  async buscarRiscoCorteDetalhes(riscoId: number): Promise<any> {
+    try {
+      const response = await api.get(`/api/riscos-corte/${riscoId}`)
+      return response.data
+    } catch (error) {
+      if (this.isAxiosError(error)) {
+        const errorMessage =
+          error.response?.data?.detail || 'Erro ao buscar detalhes do risco de corte'
+        throw new Error(errorMessage)
+      }
+      throw new Error('Erro desconhecido ao buscar detalhes do risco')
+    }
+  }
+
+  // ============================================
+  // UTILITIES
+  // ============================================
+
+  /**
+   * Type guard para AxiosError
+   */
+  private isAxiosError(error: unknown): error is AxiosError<{ detail: string }> {
+    return (error as AxiosError).isAxiosError !== undefined
+  }
+
+  /**
+   * Formata kg para exibição (2 casas decimais)
+   */
+  formatKg(kg: number): string {
+    return kg.toFixed(2) + ' kg'
+  }
+
+  /**
+   * Calcula percentual de viabilidade
+   */
+  calcularPercentualViabilidade(kgGasto: number, kgAjustado: number): number {
+    if (kgAjustado === 0) return 0
+    return Math.round((kgGasto / kgAjustado) * 100)
+  }
+
+  /**
+   * Verifica se a distribuição está próxima do limite
+   * (mais de 90% do tecido utilizado)
+   */
+  isDistribuicaoApertada(kgGasto: number, kgAjustado: number): boolean {
+    return this.calcularPercentualViabilidade(kgGasto, kgAjustado) >= 90
+  }
+
+  /**
+   * Formata a demanda de tamanhos para exibição
+   */
+  formatarDemanda(demanda: Record<string, number>): string {
+    return Object.entries(demanda)
+      .map(([tamanho, qtd]) => `${tamanho}: ${qtd}`)
+      .join(', ')
+  }
+
+  /**
+   * Calcula total de peças na demanda
+   */
+  calcularTotalPecas(demanda: Record<string, number>): number {
+    return Object.values(demanda).reduce((sum, qtd) => sum + qtd, 0)
+  }
+}
+
+// Exportar instância singleton
+export default new DistribuicaoService()

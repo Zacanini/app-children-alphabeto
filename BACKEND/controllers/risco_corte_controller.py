@@ -105,6 +105,26 @@ async def listar_historico(
         )
 
 
+@router.get("/", response_model=List[RiscoCorteListItem])
+async def listar_riscos(
+    limite: int = 100,
+    offset: int = 0,
+    current_user: TokenData = Depends(get_current_user)
+):
+    """
+    Lista todos os riscos de corte disponíveis (alias para /historico).
+    
+    **Parâmetros:**
+    - limite: Número máximo de registros (default: 100)
+    - offset: Offset para paginação (default: 0)
+    
+    **Retorna:**
+    - Lista simplificada com informações principais de cada risco
+    - Ordenada por data de criação (mais recente primeiro)
+    """
+    return await listar_historico(limite, offset, current_user)
+
+
 @router.get("/{risco_id}", response_model=RiscoCorteResponse)
 async def buscar_risco_por_id(
     risco_id: int,
