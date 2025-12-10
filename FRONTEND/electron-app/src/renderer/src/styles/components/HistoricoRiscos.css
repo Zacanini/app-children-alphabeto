@@ -21,23 +21,26 @@
 
 .btn-refresh {
   padding: 0.75rem 1.5rem;
-  background-color: var(--primary-color);
+  background-color: #0d6efd;
   color: white;
   border: none;
   border-radius: 8px;
   cursor: pointer;
   font-weight: 600;
   transition: all 0.3s ease;
+  box-shadow: 0 2px 4px rgba(13, 110, 253, 0.3);
 }
 
 .btn-refresh:hover:not(:disabled) {
-  background-color: #0056b3;
+  background-color: #0b5ed7;
   transform: translateY(-2px);
+  box-shadow: 0 4px 8px rgba(13, 110, 253, 0.4);
 }
 
 .btn-refresh:disabled {
-  background-color: #ccc;
+  background-color: #6c757d;
   cursor: not-allowed;
+  opacity: 0.65;
 }
 
 /* Estados */
@@ -494,4 +497,137 @@
   .medidas-lista {
     grid-template-columns: 1fr;
   }
+}
+
+/* ============================================
+   DARK MODE
+   ============================================ */
+
+[data-theme='dark'] .modal-overlay {
+  background-color: rgba(0, 0, 0, 0.85);
+}
+
+[data-theme='dark'] .modal-content {
+  background-color: #1e1e1e;
+  border: 1px solid #3a3a3a;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+}
+
+[data-theme='dark'] .modal-header {
+  background-color: #2d2d2d;
+  border-bottom-color: #3a3a3a;
+}
+
+[data-theme='dark'] .modal-header h3 {
+  color: #ffffff;
+}
+
+[data-theme='dark'] .modal-body {
+  background-color: #1e1e1e;
+}
+
+[data-theme='dark'] .modal-section h4 {
+  color: #ffffff;
+  border-bottom-color: #3a3a3a;
+}
+
+[data-theme='dark'] .info-grid {
+  background-color: #2d2d2d;
+}
+
+[data-theme='dark'] .info-item {
+  background-color: transparent;
+}
+
+[data-theme='dark'] .info-label {
+  color: #b0b0b0;
+}
+
+[data-theme='dark'] .info-value {
+  color: #ffffff;
+}
+
+[data-theme='dark'] .peso-grande-container {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+[data-theme='dark'] .peso-grande {
+  color: #ffffff;
+}
+
+[data-theme='dark'] .detalhes-calculo {
+  background-color: #2d2d2d;
+  border-color: #3a3a3a;
+}
+
+[data-theme='dark'] .detalhes-calculo h4 {
+  color: #ffffff;
+}
+
+[data-theme='dark'] .detalhes-calculo p {
+  color: #b0b0b0;
+}
+
+[data-theme='dark'] .detalhes-calculo strong {
+  color: #ffffff;
+}
+
+[data-theme='dark'] .distribuicao-grid .dist-item {
+  background-color: #2d2d2d;
+  border-color: #3a3a3a;
+}
+
+[data-theme='dark'] .dist-item span {
+  color: #b0b0b0;
+}
+
+[data-theme='dark'] .medidas-lista {
+  background-color: #1e1e1e;
+}
+
+[data-theme='dark'] .medida-card {
+  background-color: #2d2d2d;
+  border-color: #3a3a3a;
+}
+
+[data-theme='dark'] .medida-card h5 {
+  color: #ffffff;
+  border-bottom-color: #3a3a3a;
+}
+
+[data-theme='dark'] .medida-card p {
+  color: #b0b0b0;
+}
+
+[data-theme='dark'] .medida-card strong {
+  color: #ffffff;
+}
+
+[data-theme='dark'] .modal-footer {
+  background-color: #2d2d2d;
+  border-top-color: #3a3a3a;
+}
+
+[data-theme='dark'] .btn-close {
+  color: #b0b0b0;
+}
+
+[data-theme='dark'] .btn-close:hover {
+  background-color: #3a3a3a;
+  color: #ffffff;
+}
+
+[data-theme='dark'] .historico-table th {
+  background-color: #2d2d2d;
+  color: #ffffff;
+}
+
+[data-theme='dark'] .historico-table td {
+  background-color: #1e1e1e;
+  border-color: #3a3a3a;
+  color: #e0e0e0;
+}
+
+[data-theme='dark'] .historico-table tr:hover td {
+  background-color: #2d2d2d;
 }

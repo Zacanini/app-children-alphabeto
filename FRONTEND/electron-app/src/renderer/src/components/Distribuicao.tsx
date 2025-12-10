@@ -7,7 +7,7 @@
  * 3. Resultado do cálculo com visualização detalhada
  */
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo, useCallback } from 'react'
 import distribuicaoService from '../services/distribuicao.service'
 import type {
   RiscoCorteOption,
@@ -294,31 +294,31 @@ function Distribuicao(): React.JSX.Element {
     setErrorMessage('')
   }
 
-  const handleAlterarKg = (value: string): void => {
-    // Permitir apenas números e ponto decimal
+  const handleAlterarKg = useCallback((value: string): void => {
+    // Permitir apenas números e ponto decimal - validação simples e rápida
     if (value === '' || /^\d*\.?\d*$/.test(value)) {
       setKgDisponivel(value)
       setKgTouched(true)
       setErrorMessage('')
     }
-  }
+  }, [])
 
-  const handleAlterarDemanda = (tamanho: string, value: string): void => {
+  const handleAlterarDemanda = useCallback((tamanho: string, value: string): void => {
     // Permitir apenas números inteiros
     if (value === '' || /^\d+$/.test(value)) {
-      setDemandaTamanhos({
-        ...demandaTamanhos,
+      setDemandaTamanhos(prev => ({
+        ...prev,
         [tamanho]: value
-      })
+      }))
       setErrorMessage('')
     }
-  }
+  }, [])
 
   // ============================================
-  // VALIDAÇÕES EM TEMPO REAL
+  // VALIDAÇÕES EM TEMPO REAL (Memoizadas para performance)
   // ============================================
 
-  const validarKg = (): { isValid: boolean; message: string } => {
+  const kgValidation = useMemo(() => {
     if (!kgTouched) return { isValid: true, message: '' }
     
     const kg = parseFloat(kgDisponivel)
@@ -332,16 +332,14 @@ function Distribuicao(): React.JSX.Element {
       return { isValid: false, message: 'Valor muito alto (máx: 10000 kg)' }
     }
     return { isValid: true, message: 'Quantidade válida' }
-  }
+  }, [kgDisponivel, kgTouched])
 
-  const calcularTotalDemanda = (): number => {
+  const calcularTotalDemanda = useCallback((): number => {
     return Object.values(demandaTamanhos).reduce(
       (sum, qtd) => sum + (parseInt(qtd) || 0),
       0
     )
-  }
-
-  const kgValidation = validarKg()
+  }, [demandaTamanhos])
 
   // ============================================
   // RENDERIZAÇÃO DAS ETAPAS

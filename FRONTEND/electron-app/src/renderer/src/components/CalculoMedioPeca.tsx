@@ -488,9 +488,9 @@ function CalculoMedioPeca(): React.JSX.Element {
               </div>
               
               <div className="summary-card">
-                <h4>Medidas por Página (primeiras 5)</h4>
-                <div className="medidas-preview">
-                  {medidasPorPagina.slice(0, 5).map((medida) => (
+                <h4>Medidas por Página</h4>
+                <div className="medidas-preview medidas-scrollable">
+                  {medidasPorPagina.map((medida) => (
                     <div key={medida.pagina} className="medida-item">
                       <span>Pág {medida.pagina}:</span>
                       <span>L={medida.LARGURA}cm</span>
@@ -499,9 +499,6 @@ function CalculoMedioPeca(): React.JSX.Element {
                       <span>P={medida.P}</span>
                     </div>
                   ))}
-                  {medidasPorPagina.length > 5 && (
-                    <p className="mais-itens">... e mais {medidasPorPagina.length - 5} páginas</p>
-                  )}
                 </div>
               </div>
             </div>
