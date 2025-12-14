@@ -136,8 +136,10 @@ class TextParser:
         
         if match:
             ntp_raw = match.group('NTP').strip()
+            codigo_modelo = match.group('M').strip()
             result = {
-                "M": match.group('M').strip(),
+                "M": codigo_modelo,
+                "modelo_base": TextParser.extrair_nome_modelo_base(codigo_modelo),
                 "COMPRIMENTO": match.group('L').strip(),
                 "LARGURA": match.group('A').strip(),
                 "NTP": ntp_raw,
@@ -198,3 +200,124 @@ class TextParser:
         
         required_fields = ['M', 'COMPRIMENTO', 'LARGURA', 'N', 'T', 'P']
         return all(field in parsed for field in required_fields)
+
+    @staticmethod
+    def extrair_nome_modelo_base(codigo_modelo: str) -> str:
+        """
+        Extrai o nome base do modelo, considerando apenas a parte antes do ponto.
+        
+        Exemplos:
+            "B62969BER.R06" -> "B62969BER"
+            "B62969BER.R08" -> "B62969BER"
+            "C12345XYZ.R01" -> "C12345XYZ"
+            "MODELO_SEM_PONTO" -> "MODELO_SEM_PONTO"
+        
+        Args:
+            codigo_modelo: Código completo do modelo (ex: B62969BER.R06)
+        
+        Returns:
+            Nome base do modelo (parte antes do ponto)
+        """
+        if not codigo_modelo or not isinstance(codigo_modelo, str):
+            return codigo_modelo or ""
+        
+        # Se tem ponto, pegar apenas a parte antes
+        if '.' in codigo_modelo:
+            return codigo_modelo.split('.')[0].strip()
+        
+        return codigo_modelo.strip()
+    
+    @staticmethod
+    def parse_multiple_codigo_lines(text: str) -> list:
+        """
+        Parse de múltiplas linhas de código em um único bloco de texto.
+        Útil quando uma página pode ter mais de um modelo/risco.
+        
+        Formato de cada linha:
+        M: {codigo} L:{comprimento} A:{largura} NTP: {N T* P}
+        
+        Args:
+            text: Texto completo que pode conter múltiplas linhas M:
+        
+        Returns:
+            Lista de dicts parseados, cada um com M, COMPRIMENTO, LARGURA, NTP, N, T, P, modelo_base
+        
+        Exemplo:
+            Input: "M: B62969BER.R06 L:140.17 A:155.00 NTP: 26 12* 2\\nM: B62969EBEREN.R01 L:29.18 A:85.50 NTP: 9 2* 3"
+            Output: [
+                {M: "B62969BER.R06", modelo_base: "B62969BER", ...},
+                {M: "B62969EBEREN.R01", modelo_base: "B62969EBEREN", ...}
+            ]
+        """
+        if not text or not isinstance(text, str):
+            return []
+        
+        results = []
+        
+        # Pattern para encontrar TODAS as ocorrências de M: ... NTP: ...
+        # Cada match é uma entrada completa
+        pattern = r'M:\s*([^\s]+)\s+L:\s*([\d.]+)\s+A:\s*([\d.]+)\s+NTP:\s*(\d+\s+\d+\*?\s*\d+)'
+        
+        matches = re.finditer(pattern, text, re.IGNORECASE)
+        
+        for match in matches:
+            codigo_completo = match.group(1).strip()
+            comprimento = match.group(2).strip()
+            largura = match.group(3).strip()
+            ntp_raw = match.group(4).strip()
+            
+            result = {
+                "M": codigo_completo,
+                "modelo_base": TextParser.extrair_nome_modelo_base(codigo_completo),
+                "COMPRIMENTO": comprimento,
+                "LARGURA": largura,
+                "NTP": ntp_raw,
+                "raw": match.group(0).strip()
+            }
+            
+            # Tentar parsear NTP para extrair N, T, P
+            ntp_parsed = TextParser.parse_ntp_values(ntp_raw)
+            if ntp_parsed:
+                result.update(ntp_parsed)
+            
+            results.append(result)
+        
+        return results
+    
+    @staticmethod
+    def agrupar_por_modelo_base(parsed_items: list) -> Dict[str, list]:
+        """
+        Agrupa itens parseados pelo modelo_base.
+        
+        Args:
+            parsed_items: Lista de dicts com campo 'modelo_base'
+        
+        Returns:
+            Dict onde chave é modelo_base e valor é lista de itens desse modelo
+        
+        Exemplo:
+            Input: [
+                {modelo_base: "B62969BER", pagina: 1, ...},
+                {modelo_base: "B62969BER", pagina: 2, ...},
+                {modelo_base: "C12345XYZ", pagina: 3, ...}
+            ]
+            Output: {
+                "B62969BER": [{pagina: 1, ...}, {pagina: 2, ...}],
+                "C12345XYZ": [{pagina: 3, ...}]
+            }
+        """
+        agrupado: Dict[str, list] = {}
+        
+        for item in parsed_items:
+            modelo_base = item.get('modelo_base', '')
+            if not modelo_base:
+                # Se não tem modelo_base, tentar extrair do M
+                m = item.get('M', '')
+                modelo_base = TextParser.extrair_nome_modelo_base(m) if m else 'DESCONHECIDO'
+            
+            if modelo_base not in agrupado:
+                agrupado[modelo_base] = []
+            
+            agrupado[modelo_base].append(item)
+        
+        return agrupado

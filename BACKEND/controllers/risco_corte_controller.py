@@ -9,7 +9,9 @@ from typing import List
 from models.risco_corte import (
     RiscoCorteResponse,
     RiscoCorteListItem,
-    MedidaPagina
+    MedidaPagina,
+    ModeloGrupo,
+    RiscoCorteMultiplosResponse
 )
 from services.risco_corte_service import RiscoCorteService
 from middlewares.auth_middleware import get_current_user
@@ -23,6 +25,13 @@ class CalcularPesoMedioRequest(BaseModel):
     nome_arquivo: str = Field(..., min_length=1, max_length=255, description="Nome do arquivo PDF")
     gramatura_metro: float = Field(..., gt=0, description="Gramatura do tecido em g/m")
     medidas_por_pagina: List[MedidaPagina] = Field(..., min_length=1, description="Medidas extraídas do PDF")
+
+
+class CalcularPesoMedioMultiplosRequest(BaseModel):
+    """Request para cálculo de peso médio de múltiplos modelos"""
+    nome_arquivo: str = Field(..., min_length=1, max_length=255, description="Nome do arquivo PDF original")
+    gramatura_metro: float = Field(..., gt=0, description="Gramatura do tecido em g/m")
+    modelos: List[ModeloGrupo] = Field(..., min_length=1, description="Lista de grupos de modelos com suas medidas")
 
 
 # Router
@@ -74,6 +83,52 @@ async def calcular_peso_medio(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Erro ao calcular peso médio: {str(e)}"
+        )
+
+
+@router.post("/calcular-multiplos", response_model=RiscoCorteMultiplosResponse, status_code=status.HTTP_201_CREATED)
+async def calcular_peso_medio_multiplos_modelos(
+    request: CalcularPesoMedioMultiplosRequest,
+    current_user: TokenData = Depends(get_current_user)
+):
+    """
+    Calcula o peso médio por peça para múltiplos modelos em um único PDF.
+    Cada modelo gera um registro separado no banco de dados.
+    
+    **Uso:**
+    Quando um PDF contém múltiplos modelos (identificados pelo código antes do ponto),
+    este endpoint processa cada modelo separadamente e retorna os resultados agrupados.
+    
+    **Fórmula (aplicada para cada modelo):**
+    1. Para cada página do modelo: largura_arredondada = ceil(LARGURA) + 3cm
+    2. largura_total = Σ(largura_arredondada)
+    3. peso_total_kg = largura_total / gramatura
+    4. peso_medio = (peso_total_kg × 1000) / quantidade_total_peças
+    5. peso_final = round(peso_medio, 2) + 1g
+    
+    **Retorna:**
+    - Resultados individuais para cada modelo
+    - Cada modelo é salvo como um registro separado com nome: "{arquivo} - {modelo}"
+    - Resumo geral do processamento
+    """
+    try:
+        resultado = risco_corte_service.calcular_peso_medio_multiplos_modelos(
+            nome_arquivo=request.nome_arquivo,
+            gramatura_metro=request.gramatura_metro,
+            modelos=request.modelos
+        )
+        return resultado
+    
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
+    
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Erro ao calcular peso médio para múltiplos modelos: {str(e)}"
         )
 
 

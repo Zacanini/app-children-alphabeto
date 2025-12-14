@@ -11,11 +11,19 @@
 import React, { useState, useEffect } from 'react'
 import { isAxiosError } from 'axios'
 import api from '../services/api.service'
-import { useRiscoCorte, MedidaPagina, DistribuicaoTamanho } from '../contexts/RiscoCorteContext'
+import { 
+  useRiscoCorte, 
+  MedidaPagina, 
+  DistribuicaoTamanho, 
+  ModeloGrupo, 
+  ModelosInfo,
+  RiscoCorteMultiplosResponse
+} from '../contexts/RiscoCorteContext'
 import '../styles/components/CalculoMedioPeca.css'
 
 interface BackendParsedData {
   M?: string
+  modelo_base?: string
   COMPRIMENTO?: string
   LARGURA?: string
   NTP?: string
@@ -37,6 +45,7 @@ interface BackendUploadResponse {
       parsed?: BackendParsedData | null
     }>
   }
+  modelos_info?: ModelosInfo
 }
 
 function CalculoMedioPeca(): React.JSX.Element {
@@ -55,7 +64,16 @@ function CalculoMedioPeca(): React.JSX.Element {
     setResultado,
     resetWizard,
     goToNextStep,
-    goToPreviousStep
+    goToPreviousStep,
+    // Novos para múltiplos modelos
+    modelosInfo,
+    setModelosInfo,
+    modelosAgrupados,
+    setModelosAgrupados,
+    resultadoMultiplos,
+    setResultadoMultiplos,
+    modeloAtivo,
+    setModeloAtivo
   } = useRiscoCorte()
 
   // Estados locais para cada etapa
@@ -64,6 +82,32 @@ function CalculoMedioPeca(): React.JSX.Element {
   const [isCalculating, setIsCalculating] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
   const [gramaturaInput, setGramaturaInput] = useState('')
+
+  // Variáveis derivadas para múltiplos modelos (facilitam uso na UI)
+  const temMultiplosModelos = modelosInfo?.tem_multiplos_modelos ?? false
+  const modelosDetectados = modelosAgrupados.map(g => ({
+    modelo_base: g.modelo_base,
+    quantidade_paginas: g.quantidade_paginas
+  }))
+  const modeloSelecionado = modeloAtivo
+  const setModeloSelecionado = setModeloAtivo
+  
+  // Mapa de medidas por modelo para acesso fácil
+  const medidasPorModelo: Record<string, MedidaPagina[]> = {}
+  for (const grupo of modelosAgrupados) {
+    medidasPorModelo[grupo.modelo_base] = grupo.medidas
+  }
+
+  // Resultados múltiplos como array para a UI
+  const resultadosMultiplos = resultadoMultiplos?.resultados?.map(r => ({
+    modelo_base: r.modelo_base,
+    resultado: {
+      peso_medio_gramas_peca: r.peso_medio_gramas_peca,
+      largura_total_cm: r.calculos_intermediarios?.largura_total_cm ?? 0,
+      peso_total_kg: r.calculos_intermediarios?.peso_total_kg ?? 0,
+      quantidade_total_pecas: r.quantidade_total_pecas
+    }
+  })) ?? []
 
   // Reset ao desmontar
   useEffect(() => {
@@ -133,6 +177,7 @@ function CalculoMedioPeca(): React.JSX.Element {
             const medida: MedidaPagina = {
               pagina: item.page_number,
               M: parsed.M,
+              modelo_base: parsed.modelo_base || parsed.M?.split('.')[0] || parsed.M,
               COMPRIMENTO: parseFloat(parsed.COMPRIMENTO),
               LARGURA: parseFloat(parsed.LARGURA),
               N: parseInt(parsed.N),
@@ -177,6 +222,23 @@ function CalculoMedioPeca(): React.JSX.Element {
       setNomeArquivo(selectedFile.name)
       setMedidasPorPagina(medidas)
       setDistribuicaoTamanhos(distribuicao)
+      
+      // NOVO: Salvar informações de modelos
+      if (data.modelos_info) {
+        setModelosInfo(data.modelos_info)
+        console.log('📊 [PDF] Modelos info:', data.modelos_info)
+        
+        // Se tem múltiplos modelos, agrupar medidas por modelo
+        if (data.modelos_info.tem_multiplos_modelos) {
+          const grupos = agruparMedidasPorModelo(medidas, data.modelos_info)
+          setModelosAgrupados(grupos)
+          // Definir primeiro modelo como ativo
+          if (data.modelos_info.modelos_unicos.length > 0) {
+            setModeloAtivo(data.modelos_info.modelos_unicos[0])
+          }
+          console.log('📊 [PDF] Múltiplos modelos detectados:', grupos)
+        }
+      }
 
       console.log('✅ [PDF] Dados salvos no contexto, avançando para gramatura')
 
@@ -231,29 +293,71 @@ function CalculoMedioPeca(): React.JSX.Element {
     setErrorMessage('')
 
     try {
-      // Adicionar largura_arredondada a cada medida (ceil(LARGURA) + 3)
-      const medidasComLarguraArredondada = medidasPorPagina.map(medida => ({
-        ...medida,
-        largura_arredondada: Math.ceil(medida.LARGURA) + 3
-      }))
+      // Verificar se tem múltiplos modelos
+      const temMultiplosModelos = modelosInfo?.tem_multiplos_modelos && modelosAgrupados.length > 1
 
-      console.log('📊 [Cálculo] Enviando dados:', {
-        nome_arquivo: nomeArquivo,
-        gramatura_metro: gramatura,
-        medidas_por_pagina: medidasComLarguraArredondada
-      })
+      if (temMultiplosModelos) {
+        // NOVO FLUXO: Múltiplos modelos
+        console.log('📊 [Cálculo] Processando MÚLTIPLOS modelos:', modelosAgrupados.length)
+        
+        // Preparar grupos com largura_arredondada
+        const gruposComLargura = modelosAgrupados.map(grupo => ({
+          modelo_base: grupo.modelo_base,
+          paginas: grupo.paginas,
+          quantidade_paginas: grupo.quantidade_paginas,
+          medidas: grupo.medidas.map(medida => ({
+            ...medida,
+            largura_arredondada: Math.ceil(medida.LARGURA) + 3
+          }))
+        }))
 
-      const payload = {
-        nome_arquivo: nomeArquivo,
-        gramatura_metro: gramatura,
-        medidas_por_pagina: medidasComLarguraArredondada
+        const payloadMultiplos = {
+          nome_arquivo: nomeArquivo,
+          gramatura_metro: gramatura,
+          modelos: gruposComLargura
+        }
+
+        console.log('📊 [Cálculo] Enviando para calcular-multiplos:', payloadMultiplos)
+
+        const response = await api.post<RiscoCorteMultiplosResponse>(
+          '/api/riscos-corte/calcular-multiplos', 
+          payloadMultiplos
+        )
+        
+        console.log('✅ [Cálculo] Resultados múltiplos recebidos:', response.data)
+        setResultadoMultiplos(response.data)
+        setResultado(null) // Limpar resultado único
+        setCurrentStep('resultado')
+
+      } else {
+        // FLUXO ORIGINAL: Modelo único
+        console.log('📊 [Cálculo] Processando modelo ÚNICO')
+        
+        // Adicionar largura_arredondada a cada medida (ceil(LARGURA) + 3)
+        const medidasComLarguraArredondada = medidasPorPagina.map(medida => ({
+          ...medida,
+          largura_arredondada: Math.ceil(medida.LARGURA) + 3
+        }))
+
+        console.log('📊 [Cálculo] Enviando dados:', {
+          nome_arquivo: nomeArquivo,
+          gramatura_metro: gramatura,
+          medidas_por_pagina: medidasComLarguraArredondada
+        })
+
+        const payload = {
+          nome_arquivo: nomeArquivo,
+          gramatura_metro: gramatura,
+          medidas_por_pagina: medidasComLarguraArredondada
+        }
+
+        const response = await api.post('/api/riscos-corte/calcular', payload)
+        
+        console.log('✅ [Cálculo] Resultado recebido:', response.data)
+        setResultado(response.data)
+        setResultadoMultiplos(null) // Limpar resultados múltiplos
+        setCurrentStep('resultado')
       }
-
-      const response = await api.post('/api/riscos-corte/calcular', payload)
-      
-      console.log('✅ [Cálculo] Resultado recebido:', response.data)
-      setResultado(response.data)
-      setCurrentStep('resultado')
       
     } catch (error) {
       console.error('❌ [Cálculo] Erro ao calcular:', error)
@@ -283,18 +387,27 @@ function CalculoMedioPeca(): React.JSX.Element {
   const handleSalvarResultado = (): void => {
     // Resultado já foi salvo no backend durante o cálculo
     // Apenas resetar wizard e voltar ao início
-    alert('Resultado salvo com sucesso!')
+    const qtdModelos = resultadoMultiplos ? resultadoMultiplos.quantidade_modelos : 1
+    alert(`${qtdModelos} registro(s) salvo(s) com sucesso!`)
     resetWizard()
     setSelectedFile(null)
     setGramaturaInput('')
   }
 
   const handleDescartarResultado = async (): Promise<void> => {
-    if (!resultado?.id) return
-
     try {
-      await api.delete(`/api/riscos-corte/${resultado.id}`)
-      alert('Resultado descartado')
+      // Se tem resultados múltiplos, deletar todos
+      if (resultadoMultiplos) {
+        for (const item of resultadoMultiplos.resultados) {
+          await api.delete(`/api/riscos-corte/${item.id}`)
+        }
+        alert(`${resultadoMultiplos.quantidade_modelos} registro(s) descartado(s)`)
+      } else if (resultado?.id) {
+        // Resultado único
+        await api.delete(`/api/riscos-corte/${resultado.id}`)
+        alert('Resultado descartado')
+      }
+      
       resetWizard()
       setSelectedFile(null)
       setGramaturaInput('')
@@ -339,6 +452,32 @@ function CalculoMedioPeca(): React.JSX.Element {
     })
 
     return distribuicao
+  }
+
+  // NOVO: Agrupar medidas por modelo base
+  const agruparMedidasPorModelo = (medidas: MedidaPagina[], info: ModelosInfo): ModeloGrupo[] => {
+    const grupos: ModeloGrupo[] = []
+    
+    for (const modeloBase of info.modelos_unicos) {
+      const medidasDoModelo = medidas.filter(m => m.modelo_base === modeloBase)
+      const paginasDoModelo = info.paginas_por_modelo[modeloBase] || []
+      
+      grupos.push({
+        modelo_base: modeloBase,
+        paginas: paginasDoModelo,
+        medidas: medidasDoModelo,
+        quantidade_paginas: medidasDoModelo.length
+      })
+    }
+    
+    return grupos
+  }
+
+  // NOVO: Obter distribuição de tamanhos para um modelo específico
+  const getDistribuicaoModelo = (modeloBase: string): DistribuicaoTamanho[] => {
+    const grupo = modelosAgrupados.find(g => g.modelo_base === modeloBase)
+    if (!grupo) return []
+    return calcularDistribuicao(grupo.medidas)
   }
 
   // ====================
@@ -465,6 +604,17 @@ function CalculoMedioPeca(): React.JSX.Element {
           <div className="step-content">
             <h3>3. Revise os dados antes de calcular</h3>
             
+            {/* Banner de múltiplos modelos */}
+            {temMultiplosModelos && modelosDetectados.length > 0 && (
+              <div className="multiplos-modelos-banner">
+                <div className="banner-icon">📦</div>
+                <div className="banner-content">
+                  <strong>{modelosDetectados.length} modelos detectados</strong>
+                  <p>O PDF contém peças de diferentes modelos. Serão calculados pesos médios separados para cada um.</p>
+                </div>
+              </div>
+            )}
+            
             <div className="revisao-summary">
               <div className="summary-card">
                 <h4>Informações Gerais</h4>
@@ -474,33 +624,81 @@ function CalculoMedioPeca(): React.JSX.Element {
                 <p><strong>Total de peças:</strong> {medidasPorPagina.reduce((acc, m) => acc + m.P, 0)}</p>
               </div>
               
-              <div className="summary-card">
-                <h4>Distribuição de Tamanhos</h4>
-                <div className="tamanhos-grid">
-                  {distribuicaoTamanhos.map((dist) => (
-                    <div key={dist.tamanho} className="tamanho-item">
-                      <span className="tamanho-label">{dist.tamanho}</span>
-                      <span className="tamanho-qtd">{dist.quantidade} peças</span>
-                      <span className="tamanho-perc">({dist.percentual}%)</span>
+              {/* Se tem múltiplos modelos, mostrar tabs/acordeões por modelo */}
+              {temMultiplosModelos && modelosDetectados.length > 0 ? (
+                <div className="modelos-tabs-container">
+                  {/* Tabs de seleção de modelo */}
+                  <div className="modelos-tabs">
+                    {modelosDetectados.map((modelo) => (
+                      <button
+                        key={modelo.modelo_base}
+                        className={`modelo-tab ${modeloSelecionado === modelo.modelo_base ? 'active' : ''}`}
+                        onClick={() => setModeloSelecionado(modelo.modelo_base)}
+                      >
+                        {modelo.modelo_base}
+                        <span className="tab-badge">{modelo.quantidade_paginas} pág</span>
+                      </button>
+                    ))}
+                  </div>
+                  
+                  {/* Conteúdo do modelo selecionado */}
+                  {modeloSelecionado && medidasPorModelo[modeloSelecionado] && (
+                    <div className="modelo-content">
+                      <div className="summary-card">
+                        <h4>📋 Modelo: {modeloSelecionado}</h4>
+                        <p><strong>Páginas:</strong> {medidasPorModelo[modeloSelecionado].length}</p>
+                        <p><strong>Total de peças:</strong> {medidasPorModelo[modeloSelecionado].reduce((acc, m) => acc + m.P, 0)}</p>
+                      </div>
+                      
+                      <div className="summary-card">
+                        <h4>Medidas por Página</h4>
+                        <div className="medidas-preview medidas-scrollable">
+                          {medidasPorModelo[modeloSelecionado].map((medida) => (
+                            <div key={medida.pagina} className="medida-item">
+                              <span>Pág {medida.pagina}:</span>
+                              <span>L={medida.LARGURA}cm</span>
+                              <span>C={medida.COMPRIMENTO}cm</span>
+                              <span>T={medida.T}</span>
+                              <span>P={medida.P}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
                     </div>
-                  ))}
+                  )}
                 </div>
-              </div>
-              
-              <div className="summary-card">
-                <h4>Medidas por Página</h4>
-                <div className="medidas-preview medidas-scrollable">
-                  {medidasPorPagina.map((medida) => (
-                    <div key={medida.pagina} className="medida-item">
-                      <span>Pág {medida.pagina}:</span>
-                      <span>L={medida.LARGURA}cm</span>
-                      <span>C={medida.COMPRIMENTO}cm</span>
-                      <span>T={medida.T}</span>
-                      <span>P={medida.P}</span>
+              ) : (
+                <>
+                  {/* Visualização padrão para modelo único */}
+                  <div className="summary-card">
+                    <h4>Distribuição de Tamanhos</h4>
+                    <div className="tamanhos-grid">
+                      {distribuicaoTamanhos.map((dist) => (
+                        <div key={dist.tamanho} className="tamanho-item">
+                          <span className="tamanho-label">{dist.tamanho}</span>
+                          <span className="tamanho-qtd">{dist.quantidade} peças</span>
+                          <span className="tamanho-perc">({dist.percentual}%)</span>
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
-              </div>
+                  </div>
+                  
+                  <div className="summary-card">
+                    <h4>Medidas por Página</h4>
+                    <div className="medidas-preview medidas-scrollable">
+                      {medidasPorPagina.map((medida) => (
+                        <div key={medida.pagina} className="medida-item">
+                          <span>Pág {medida.pagina}:</span>
+                          <span>L={medida.LARGURA}cm</span>
+                          <span>C={medida.COMPRIMENTO}cm</span>
+                          <span>T={medida.T}</span>
+                          <span>P={medida.P}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
             
             <div className="wizard-actions">
@@ -512,57 +710,98 @@ function CalculoMedioPeca(): React.JSX.Element {
                 disabled={isCalculating}
                 className="btn-primary"
               >
-                {isCalculating ? 'Calculando...' : 'Calcular Peso Médio'}
+                {isCalculating ? 'Calculando...' : temMultiplosModelos ? `Calcular ${modelosDetectados.length} Modelos` : 'Calcular Peso Médio'}
               </button>
             </div>
           </div>
         )}
 
         {/* ETAPA 4: RESULTADO */}
-        {currentStep === 'resultado' && resultado && (
+        {currentStep === 'resultado' && (resultado || resultadosMultiplos.length > 0) && (
           <div className="step-content">
             <h3>✅ Cálculo Concluído</h3>
             
-            <div className="resultado-destaque">
-              <div className="peso-medio-card">
-                <h4>Peso Médio por Peça</h4>
-                <div className="peso-valor">
-                  {resultado.peso_medio_gramas_peca} g
+            {/* Resultados para múltiplos modelos */}
+            {temMultiplosModelos && resultadosMultiplos.length > 0 ? (
+              <>
+                <div className="multiplos-resultados-header">
+                  <div className="header-icon">📊</div>
+                  <div className="header-content">
+                    <strong>{resultadosMultiplos.length} modelos calculados</strong>
+                    <p>Cada modelo terá seu peso médio salvo separadamente no histórico.</p>
+                  </div>
                 </div>
-                <p className="peso-descricao">
-                  Peso individual estimado para cada peça produzida
-                </p>
-              </div>
-            </div>
-            
-            <div className="resultado-detalhes">
-              <div className="detalhe-card">
-                <h5>Informações do Cálculo</h5>
-                <p><strong>Largura total:</strong> {resultado.largura_total_cm.toFixed(2)} cm</p>
-                <p><strong>Peso total:</strong> {resultado.peso_total_kg.toFixed(3)} kg</p>
-                <p><strong>Quantidade de peças:</strong> {resultado.quantidade_total_pecas}</p>
-                <p><strong>Gramatura utilizada:</strong> {resultado.gramatura_metro} g/m</p>
-              </div>
-              
-              <div className="detalhe-card">
-                <h5>Cálculos Intermediários</h5>
-                <p><strong>Peso médio sem segurança:</strong> {resultado.calculos_intermediarios.peso_medio_sem_seguranca.toFixed(2)} g</p>
-                <p><strong>Margem de segurança:</strong> +1g</p>
-                <p><strong>Peso final:</strong> {resultado.calculos_intermediarios.peso_medio_final} g</p>
-              </div>
-            </div>
+                
+                <div className="resultados-grid">
+                  {resultadosMultiplos.map((res) => (
+                    <div key={res.modelo_base} className="resultado-modelo-card">
+                      <div className="modelo-header">
+                        <span className="modelo-icon">📦</span>
+                        <h4>{res.modelo_base}</h4>
+                      </div>
+                      
+                      <div className="peso-medio-destaque">
+                        <div className="peso-valor">{res.resultado.peso_medio_gramas_peca} g</div>
+                        <p className="peso-label">peso médio/peça</p>
+                      </div>
+                      
+                      <div className="modelo-detalhes">
+                        <p><strong>Largura total:</strong> {res.resultado.largura_total_cm.toFixed(2)} cm</p>
+                        <p><strong>Peso total:</strong> {res.resultado.peso_total_kg.toFixed(3)} kg</p>
+                        <p><strong>Qtd peças:</strong> {res.resultado.quantidade_total_pecas}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
+            ) : resultado ? (
+              <>
+                {/* Resultado único (comportamento original) */}
+                <div className="resultado-destaque">
+                  <div className="peso-medio-card">
+                    <h4>Peso Médio por Peça</h4>
+                    <div className="peso-valor">
+                      {resultado.peso_medio_gramas_peca} g
+                    </div>
+                    <p className="peso-descricao">
+                      Peso individual estimado para cada peça produzida
+                    </p>
+                  </div>
+                </div>
+                
+                <div className="resultado-detalhes">
+                  <div className="detalhe-card">
+                    <h5>Informações do Cálculo</h5>
+                    <p><strong>Largura total:</strong> {resultado.largura_total_cm.toFixed(2)} cm</p>
+                    <p><strong>Peso total:</strong> {resultado.peso_total_kg.toFixed(3)} kg</p>
+                    <p><strong>Quantidade de peças:</strong> {resultado.quantidade_total_pecas}</p>
+                    <p><strong>Gramatura utilizada:</strong> {resultado.gramatura_metro} g/m</p>
+                  </div>
+                  
+                  <div className="detalhe-card">
+                    <h5>Cálculos Intermediários</h5>
+                    <p><strong>Peso médio sem segurança:</strong> {resultado.calculos_intermediarios.peso_medio_sem_seguranca.toFixed(2)} g</p>
+                    <p><strong>Margem de segurança:</strong> +1g</p>
+                    <p><strong>Peso final:</strong> {resultado.calculos_intermediarios.peso_medio_final} g</p>
+                  </div>
+                </div>
+              </>
+            ) : null}
             
             <div className="wizard-actions final">
               <button onClick={handleDescartarResultado} className="btn-danger">
-                Descartar
+                Descartar{temMultiplosModelos && resultadosMultiplos.length > 1 ? ' Todos' : ''}
               </button>
               <button onClick={handleSalvarResultado} className="btn-success">
-                Confirmar e Salvar
+                Confirmar e Salvar{temMultiplosModelos && resultadosMultiplos.length > 1 ? ` (${resultadosMultiplos.length} registros)` : ''}
               </button>
             </div>
             
             <p className="resultado-info">
-              O resultado foi automaticamente salvo no histórico. Você pode descartá-lo ou confirmá-lo para continuar.
+              {temMultiplosModelos && resultadosMultiplos.length > 0 
+                ? `Os ${resultadosMultiplos.length} resultados foram automaticamente salvos no histórico. Você pode descartá-los ou confirmá-los.`
+                : 'O resultado foi automaticamente salvo no histórico. Você pode descartá-lo ou confirmá-lo para continuar.'
+              }
             </p>
           </div>
         )}

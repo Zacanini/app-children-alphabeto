@@ -7,6 +7,7 @@ class MedidaPagina(BaseModel):
     """Representação das medidas extraídas de uma página do PDF"""
     pagina: int = Field(..., description="Número da página")
     M: str = Field(..., description="Código do modelo")
+    modelo_base: str = Field(default="", description="Nome base do modelo (antes do ponto)")
     COMPRIMENTO: float = Field(..., gt=0, description="Comprimento do risco (cm)")
     LARGURA: float = Field(..., gt=0, description="Largura do risco (cm)")
     N: int = Field(..., gt=0, description="Quantidade de itens no risco")
@@ -115,3 +116,51 @@ class RiscoCorteListItem(BaseModel):
     
     class Config:
         from_attributes = True
+
+
+# ============================================
+# MODELS PARA MÚLTIPLOS MODELOS POR PDF
+# ============================================
+
+class ModeloGrupo(BaseModel):
+    """Representa um grupo de medidas de um mesmo modelo"""
+    modelo_base: str = Field(..., description="Nome base do modelo (parte antes do ponto)")
+    paginas: List[int] = Field(..., description="Lista de páginas que contêm este modelo")
+    medidas: List[MedidaPagina] = Field(..., description="Medidas deste modelo")
+    quantidade_paginas: int = Field(..., description="Quantidade de páginas do modelo")
+
+
+class RiscoCorteMultiplosRequest(BaseModel):
+    """Request para calcular peso médio de múltiplos modelos em um único PDF"""
+    nome_arquivo: str = Field(..., min_length=1, max_length=255, description="Nome do arquivo PDF original")
+    gramatura_metro: float = Field(..., gt=0, description="Gramatura do tecido em g/m")
+    modelos: List[ModeloGrupo] = Field(..., min_length=1, description="Lista de grupos de modelos com suas medidas")
+    
+    @validator('modelos')
+    def validar_modelos_unicos(cls, v):
+        """Valida que não há modelos duplicados"""
+        modelos_base = [m.modelo_base for m in v]
+        if len(modelos_base) != len(set(modelos_base)):
+            raise ValueError('Modelos duplicados encontrados')
+        return v
+
+
+class RiscoCorteMultiplosItem(BaseModel):
+    """Resultado do cálculo de um modelo individual"""
+    modelo_base: str = Field(..., description="Nome base do modelo")
+    nome_arquivo_completo: str = Field(..., description="Nome do arquivo com identificador do modelo")
+    id: int = Field(..., description="ID do registro salvo")
+    peso_medio_gramas_peca: int = Field(..., description="Peso médio por peça em gramas")
+    quantidade_total_pecas: int = Field(..., description="Quantidade total de peças")
+    quantidade_paginas: int = Field(..., description="Quantidade de páginas usadas no cálculo")
+    distribuicao_tamanhos: List[DistribuicaoTamanho] = Field(..., description="Distribuição de tamanhos")
+    calculos_intermediarios: CalculoIntermediario = Field(..., description="Detalhes dos cálculos")
+
+
+class RiscoCorteMultiplosResponse(BaseModel):
+    """Response contendo resultados de múltiplos modelos calculados"""
+    nome_arquivo_original: str = Field(..., description="Nome do arquivo PDF original")
+    quantidade_modelos: int = Field(..., description="Quantidade de modelos processados")
+    modelos_processados: List[str] = Field(..., description="Lista de nomes base dos modelos")
+    resultados: List[RiscoCorteMultiplosItem] = Field(..., description="Resultados individuais por modelo")
+    resumo: Dict[str, Any] = Field(default_factory=dict, description="Resumo geral do processamento")

@@ -126,6 +126,20 @@ async def create_upload_file(
         
         # 5.2. Parsear array de código para extrair estrutura M/L/A/NTP
         codigo_array = TextParser.parse_codigo_array(codigo_array)
+        
+        # 5.3. Analisar modelos únicos (baseado na parte antes do ponto)
+        modelos_unicos = set()
+        modelos_por_pagina = {}  # {pagina: modelo_base}
+        
+        for item in codigo_array:
+            if item.get('parsed') and item['parsed'].get('modelo_base'):
+                modelo_base = item['parsed']['modelo_base']
+                pagina = item.get('page_number')
+                modelos_unicos.add(modelo_base)
+                modelos_por_pagina[pagina] = modelo_base
+        
+        modelos_unicos_lista = sorted(list(modelos_unicos))
+        tem_multiplos_modelos = len(modelos_unicos_lista) > 1
 
         # 6. Persistir os dados estruturados
         # TODO: Implementar persistência quando pdf_repository estiver disponível
@@ -172,6 +186,15 @@ async def create_upload_file(
                 "codigo": codigo_array,
                 "titulo": titulo_array,
                 "quantidade_metragem": quantidade_array
+            },
+            "modelos_info": {
+                "modelos_unicos": modelos_unicos_lista,
+                "tem_multiplos_modelos": tem_multiplos_modelos,
+                "quantidade_modelos": len(modelos_unicos_lista),
+                "paginas_por_modelo": {
+                    modelo: [pg for pg, m in modelos_por_pagina.items() if m == modelo]
+                    for modelo in modelos_unicos_lista
+                }
             },
             "extraction_id": extraction_id,
             "saved_at": saved_at,

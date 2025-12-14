@@ -8,6 +8,7 @@ import React, { createContext, useContext, useState, ReactNode } from 'react'
 export interface MedidaPagina {
   pagina: number
   M: string
+  modelo_base?: string
   COMPRIMENTO: number
   LARGURA: number
   N: number
@@ -53,6 +54,40 @@ export interface RiscoCorteListItem {
   peso_medio_gramas_peca: number
 }
 
+// Tipos para múltiplos modelos
+export interface ModeloGrupo {
+  modelo_base: string
+  paginas: number[]
+  medidas: MedidaPagina[]
+  quantidade_paginas: number
+}
+
+export interface ModelosInfo {
+  modelos_unicos: string[]
+  tem_multiplos_modelos: boolean
+  quantidade_modelos: number
+  paginas_por_modelo: Record<string, number[]>
+}
+
+export interface RiscoCorteMultiplosItem {
+  modelo_base: string
+  nome_arquivo_completo: string
+  id: number
+  peso_medio_gramas_peca: number
+  quantidade_total_pecas: number
+  quantidade_paginas: number
+  distribuicao_tamanhos: DistribuicaoTamanho[]
+  calculos_intermediarios: CalculoIntermediario
+}
+
+export interface RiscoCorteMultiplosResponse {
+  nome_arquivo_original: string
+  quantidade_modelos: number
+  modelos_processados: string[]
+  resultados: RiscoCorteMultiplosItem[]
+  resumo: Record<string, any>
+}
+
 // Estados do wizard (4 etapas)
 export type WizardStep = 'upload' | 'gramatura' | 'revisao' | 'resultado'
 
@@ -82,6 +117,19 @@ interface RiscoCorteContextType {
   historico: RiscoCorteListItem[]
   setHistorico: (historico: RiscoCorteListItem[]) => void
   
+  // NOVOS: Suporte a múltiplos modelos
+  modelosInfo: ModelosInfo | null
+  setModelosInfo: (info: ModelosInfo | null) => void
+  
+  modelosAgrupados: ModeloGrupo[]
+  setModelosAgrupados: (grupos: ModeloGrupo[]) => void
+  
+  resultadoMultiplos: RiscoCorteMultiplosResponse | null
+  setResultadoMultiplos: (resultado: RiscoCorteMultiplosResponse | null) => void
+  
+  modeloAtivo: string | null
+  setModeloAtivo: (modelo: string | null) => void
+  
   // Reset completo
   resetWizard: () => void
   
@@ -108,6 +156,12 @@ export function RiscoCorteProvider({ children }: { children: ReactNode }): React
   const [resultado, setResultado] = useState<RiscoCorteResponse | null>(null)
   const [historico, setHistorico] = useState<RiscoCorteListItem[]>([])
   
+  // NOVOS: Estados para múltiplos modelos
+  const [modelosInfo, setModelosInfo] = useState<ModelosInfo | null>(null)
+  const [modelosAgrupados, setModelosAgrupados] = useState<ModeloGrupo[]>([])
+  const [resultadoMultiplos, setResultadoMultiplos] = useState<RiscoCorteMultiplosResponse | null>(null)
+  const [modeloAtivo, setModeloAtivo] = useState<string | null>(null)
+  
   // Reset completo do wizard
   const resetWizard = (): void => {
     setCurrentStep('upload')
@@ -116,6 +170,11 @@ export function RiscoCorteProvider({ children }: { children: ReactNode }): React
     setGramatura(null)
     setDistribuicaoTamanhos([])
     setResultado(null)
+    // Reset de múltiplos modelos
+    setModelosInfo(null)
+    setModelosAgrupados([])
+    setResultadoMultiplos(null)
+    setModeloAtivo(null)
   }
   
   // Navegação
@@ -170,6 +229,15 @@ export function RiscoCorteProvider({ children }: { children: ReactNode }): React
         setResultado,
         historico,
         setHistorico,
+        // Novos estados para múltiplos modelos
+        modelosInfo,
+        setModelosInfo,
+        modelosAgrupados,
+        setModelosAgrupados,
+        resultadoMultiplos,
+        setResultadoMultiplos,
+        modeloAtivo,
+        setModeloAtivo,
         resetWizard,
         goToNextStep,
         goToPreviousStep,

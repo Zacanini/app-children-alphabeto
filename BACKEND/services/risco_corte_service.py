@@ -10,7 +10,11 @@ from models.risco_corte import (
     RiscoCorteResponse,
     MedidaPagina,
     DistribuicaoTamanho,
-    CalculoIntermediario
+    CalculoIntermediario,
+    ModeloGrupo,
+    RiscoCorteMultiplosRequest,
+    RiscoCorteMultiplosItem,
+    RiscoCorteMultiplosResponse
 )
 from repository.risco_corte_repository import RiscoCorteRepository
 from utils.text_parser import TextParser
@@ -235,3 +239,87 @@ class RiscoCorteService:
             Quantidade de registros
         """
         return self.repository.contar_total()
+    
+    def calcular_peso_medio_multiplos_modelos(
+        self,
+        nome_arquivo: str,
+        gramatura_metro: float,
+        modelos: List[ModeloGrupo]
+    ) -> RiscoCorteMultiplosResponse:
+        """
+        Calcula o peso médio por peça para múltiplos modelos em um único PDF.
+        Cada modelo gera um registro separado no banco de dados.
+        
+        Args:
+            nome_arquivo: Nome do arquivo PDF original
+            gramatura_metro: Gramatura do tecido em g/m
+            modelos: Lista de grupos de modelos com suas medidas
+        
+        Returns:
+            RiscoCorteMultiplosResponse com resultados de todos os modelos
+        
+        Raises:
+            ValueError: Se gramatura_metro <= 0 ou lista de modelos vazia
+        """
+        # Validações
+        if gramatura_metro <= 0:
+            raise ValueError("Gramatura deve ser maior que zero")
+        
+        if not modelos:
+            raise ValueError("Lista de modelos não pode estar vazia")
+        
+        resultados: List[RiscoCorteMultiplosItem] = []
+        modelos_processados: List[str] = []
+        total_pecas_geral = 0
+        total_paginas_geral = 0
+        
+        for modelo_grupo in modelos:
+            # Construir nome do arquivo com identificador do modelo
+            nome_arquivo_modelo = f"{nome_arquivo} - {modelo_grupo.modelo_base}"
+            
+            # Calcular peso médio para este modelo usando método existente
+            try:
+                risco_response = self.calcular_peso_medio(
+                    nome_arquivo=nome_arquivo_modelo,
+                    gramatura_metro=gramatura_metro,
+                    medidas_por_pagina=modelo_grupo.medidas
+                )
+                
+                # Criar item de resultado
+                resultado_item = RiscoCorteMultiplosItem(
+                    modelo_base=modelo_grupo.modelo_base,
+                    nome_arquivo_completo=nome_arquivo_modelo,
+                    id=risco_response.id,
+                    peso_medio_gramas_peca=risco_response.peso_medio_gramas_peca,
+                    quantidade_total_pecas=risco_response.quantidade_total_pecas,
+                    quantidade_paginas=modelo_grupo.quantidade_paginas,
+                    distribuicao_tamanhos=risco_response.distribuicao_tamanhos,
+                    calculos_intermediarios=risco_response.calculos_intermediarios
+                )
+                
+                resultados.append(resultado_item)
+                modelos_processados.append(modelo_grupo.modelo_base)
+                total_pecas_geral += risco_response.quantidade_total_pecas
+                total_paginas_geral += modelo_grupo.quantidade_paginas
+                
+            except Exception as e:
+                # Log do erro mas continua processando outros modelos
+                print(f"Erro ao processar modelo {modelo_grupo.modelo_base}: {str(e)}")
+                raise ValueError(f"Erro ao processar modelo {modelo_grupo.modelo_base}: {str(e)}")
+        
+        # Construir resumo geral
+        resumo = {
+            "total_modelos": len(modelos_processados),
+            "total_pecas_geral": total_pecas_geral,
+            "total_paginas_geral": total_paginas_geral,
+            "gramatura_utilizada": gramatura_metro,
+            "modelos": modelos_processados
+        }
+        
+        return RiscoCorteMultiplosResponse(
+            nome_arquivo_original=nome_arquivo,
+            quantidade_modelos=len(modelos_processados),
+            modelos_processados=modelos_processados,
+            resultados=resultados,
+            resumo=resumo
+        )
