@@ -4,11 +4,18 @@ Endpoints para cálculo de viabilidade e otimização de distribuição
 """
 
 from fastapi import APIRouter, HTTPException, status, Depends, Body
-from typing import Dict
+from typing import Dict, List
 
 from models.distribuicao import DistribuicaoRequest, DistribuicaoResponse
+from models.distribuicao_historico import (
+    DistribuicaoHistoricoCreate,
+    DistribuicaoHistoricoResponse,
+    DistribuicaoHistoricoListItem,
+    RiscoDetalhadoHistorico
+)
 from services.distribuicao_service import DistribuicaoService
 from repository.risco_corte_repository import RiscoCorteRepository
+from repository.distribuicao_historico_repository import DistribuicaoHistoricoRepository
 from middlewares.auth_middleware import get_current_user
 from models.user import TokenData
 
@@ -18,6 +25,7 @@ router = APIRouter(prefix="/distribuicao", tags=["Distribuição de Tecido"])
 # Instâncias dos serviços
 distribuicao_service = DistribuicaoService()
 risco_corte_repo = RiscoCorteRepository()
+distribuicao_historico_repo = DistribuicaoHistoricoRepository()
 
 
 # ============================================
@@ -155,3 +163,142 @@ async def obter_informacoes(
             "6. Redistribuir se necessário"
         ]
     }
+
+
+# ============================================
+# ENDPOINTS DE HISTÓRICO DE DISTRIBUIÇÃO
+# ============================================
+
+@router.post("/historico/salvar", response_model=DistribuicaoHistoricoResponse, status_code=status.HTTP_201_CREATED)
+async def salvar_distribuicao(
+    dados: DistribuicaoHistoricoCreate = Body(...),
+    current_user: TokenData = Depends(get_current_user)
+):
+    """
+    Salva uma distribuição calculada no histórico.
+    
+    **Parâmetros:**
+    - Todos os dados da distribuição calculada
+    
+    **Retorno:**
+    - Registro criado com ID e data de criação
+    """
+    try:
+        # Verificar se o risco de corte existe
+        risco = risco_corte_repo.buscar_por_id(dados.risco_corte_id)
+        if not risco:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Risco de corte com ID {dados.risco_corte_id} não encontrado"
+            )
+        
+        # Salvar no repositório
+        resultado = distribuicao_historico_repo.criar(dados)
+        
+        return resultado
+        
+    except HTTPException:
+        raise
+        
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Erro ao salvar distribuição: {str(e)}"
+        )
+
+
+@router.get("/historico", response_model=List[DistribuicaoHistoricoListItem], status_code=status.HTTP_200_OK)
+async def listar_historico(
+    limit: int = 100,
+    offset: int = 0,
+    current_user: TokenData = Depends(get_current_user)
+):
+    """
+    Lista o histórico de distribuições ordenado por data (mais recente primeiro).
+    
+    **Parâmetros:**
+    - `limit`: Quantidade máxima de registros (padrão: 100)
+    - `offset`: Offset para paginação (padrão: 0)
+    
+    **Retorno:**
+    - Lista resumida de distribuições
+    """
+    try:
+        historico = distribuicao_historico_repo.listar(limit=limit, offset=offset)
+        return historico
+        
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Erro ao listar histórico: {str(e)}"
+        )
+
+
+@router.get("/historico/{id}", response_model=DistribuicaoHistoricoResponse, status_code=status.HTTP_200_OK)
+async def buscar_historico_por_id(
+    id: int,
+    current_user: TokenData = Depends(get_current_user)
+):
+    """
+    Busca um registro de histórico pelo ID.
+    
+    **Parâmetros:**
+    - `id`: ID do registro
+    
+    **Retorno:**
+    - Registro completo com todos os detalhes
+    """
+    try:
+        registro = distribuicao_historico_repo.buscar_por_id(id)
+        
+        if not registro:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Registro de distribuição com ID {id} não encontrado"
+            )
+        
+        return registro
+        
+    except HTTPException:
+        raise
+        
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Erro ao buscar registro: {str(e)}"
+        )
+
+
+@router.delete("/historico/{id}", status_code=status.HTTP_200_OK)
+async def deletar_historico(
+    id: int,
+    current_user: TokenData = Depends(get_current_user)
+):
+    """
+    Deleta um registro de histórico pelo ID.
+    
+    **Parâmetros:**
+    - `id`: ID do registro a ser deletado
+    
+    **Retorno:**
+    - Mensagem de confirmação
+    """
+    try:
+        deletado = distribuicao_historico_repo.deletar(id)
+        
+        if not deletado:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Registro de distribuição com ID {id} não encontrado"
+            )
+        
+        return {"message": f"Registro {id} deletado com sucesso"}
+        
+    except HTTPException:
+        raise
+        
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Erro ao deletar registro: {str(e)}"
+        )

@@ -8,7 +8,10 @@ import type { AxiosError } from 'axios'
 import type {
   DistribuicaoRequest,
   DistribuicaoResponse,
-  RiscoCorteOption
+  RiscoCorteOption,
+  DistribuicaoHistoricoCreate,
+  DistribuicaoHistoricoResponse,
+  DistribuicaoHistoricoListItem
 } from '../types/distribuicao.types'
 
 // ============================================
@@ -90,6 +93,79 @@ class DistribuicaoService {
         throw new Error(errorMessage)
       }
       throw new Error('Erro desconhecido ao buscar detalhes do risco')
+    }
+  }
+
+  // ============================================
+  // HISTÓRICO API
+  // ============================================
+
+  /**
+   * Salva uma distribuição calculada no histórico
+   */
+  async salvarHistorico(dados: DistribuicaoHistoricoCreate): Promise<DistribuicaoHistoricoResponse> {
+    try {
+      const response = await api.post<DistribuicaoHistoricoResponse>('/distribuicao/historico/salvar', dados)
+      return response.data
+    } catch (error) {
+      if (this.isAxiosError(error)) {
+        const errorMessage =
+          error.response?.data?.detail || 'Erro ao salvar distribuição no histórico'
+        throw new Error(errorMessage)
+      }
+      throw new Error('Erro desconhecido ao salvar distribuição')
+    }
+  }
+
+  /**
+   * Lista o histórico de distribuições
+   */
+  async listarHistorico(limit: number = 100, offset: number = 0): Promise<DistribuicaoHistoricoListItem[]> {
+    try {
+      const response = await api.get<DistribuicaoHistoricoListItem[]>('/distribuicao/historico', {
+        params: { limit, offset }
+      })
+      return response.data
+    } catch (error) {
+      if (this.isAxiosError(error)) {
+        const errorMessage =
+          error.response?.data?.detail || 'Erro ao listar histórico de distribuições'
+        throw new Error(errorMessage)
+      }
+      throw new Error('Erro desconhecido ao listar histórico')
+    }
+  }
+
+  /**
+   * Busca um registro de histórico pelo ID
+   */
+  async buscarHistoricoPorId(id: number): Promise<DistribuicaoHistoricoResponse> {
+    try {
+      const response = await api.get<DistribuicaoHistoricoResponse>(`/distribuicao/historico/${id}`)
+      return response.data
+    } catch (error) {
+      if (this.isAxiosError(error)) {
+        const errorMessage =
+          error.response?.data?.detail || 'Erro ao buscar registro de histórico'
+        throw new Error(errorMessage)
+      }
+      throw new Error('Erro desconhecido ao buscar registro')
+    }
+  }
+
+  /**
+   * Deleta um registro de histórico pelo ID
+   */
+  async deletarHistorico(id: number): Promise<void> {
+    try {
+      await api.delete(`/distribuicao/historico/${id}`)
+    } catch (error) {
+      if (this.isAxiosError(error)) {
+        const errorMessage =
+          error.response?.data?.detail || 'Erro ao deletar registro de histórico'
+        throw new Error(errorMessage)
+      }
+      throw new Error('Erro desconhecido ao deletar registro')
     }
   }
 

@@ -3,6 +3,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { RiscoCorteProvider } from '../contexts/RiscoCorteContext'
 import CalculoMedioPeca from './CalculoMedioPeca'
 import HistoricoRiscos from './HistoricoRiscos'
+import HistoricoDistribuicao from './HistoricoDistribuicao'
 import Distribuicao from './Distribuicao'
 import ThemeToggle from './ThemeToggle'
 import logoSvg from '../assets/logo.svg'
@@ -73,6 +74,14 @@ function Dashboard(): React.JSX.Element {
             </div>
 
             <div
+              className={`sidebar-nav-item ${activeView === 'historico-distribuicao' ? 'active' : ''}`}
+              onClick={() => setActiveView('historico-distribuicao')}
+            >
+              <span className="sidebar-nav-icon">📋</span>
+              <span className="sidebar-nav-text">Histórico Distribuição</span>
+            </div>
+
+            <div
               className={`sidebar-nav-item ${activeView === 'settings' ? 'active' : ''}`}
               onClick={() => setActiveView('settings')}
             >
@@ -117,6 +126,7 @@ function Dashboard(): React.JSX.Element {
                 {activeView === 'calculo-medio' && 'Cálculo de Peso Médio por Peça'}
                 {activeView === 'historico' && 'Histórico de Riscos de Corte'}
                 {activeView === 'distribuicao' && 'Distribuição de Tecido'}
+                {activeView === 'historico-distribuicao' && 'Histórico de Distribuições'}
                 {activeView === 'settings' && 'Configurações'}
               </h1>
             </div>
@@ -212,6 +222,9 @@ function Dashboard(): React.JSX.Element {
 
             {/* View: Distribuição de Tecido */}
             {activeView === 'distribuicao' && <Distribuicao />}
+
+            {/* View: Histórico de Distribuições */}
+            {activeView === 'historico-distribuicao' && <HistoricoDistribuicao />}
 
             {/* View: Settings */}
             {activeView === 'settings' && (

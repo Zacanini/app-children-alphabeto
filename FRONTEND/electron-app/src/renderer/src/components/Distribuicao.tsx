@@ -13,7 +13,9 @@ import type {
   RiscoCorteOption,
   DistribuicaoRequest,
   DistribuicaoResponse,
-  DistribuicaoStep
+  DistribuicaoStep,
+  RiscoDetalhadoHistorico,
+  DistribuicaoHistoricoCreate
 } from '../types/distribuicao.types'
 import '../styles/components/Distribuicao.css'
 
@@ -32,6 +34,7 @@ function Distribuicao(): React.JSX.Element {
   const [resultado, setResultado] = useState<DistribuicaoResponse | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [isCalculating, setIsCalculating] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
   const [showHelp, setShowHelp] = useState(false)
   const [kgTouched, setKgTouched] = useState(false)
@@ -48,6 +51,16 @@ function Distribuicao(): React.JSX.Element {
       carregarTamanhosDoRisco()
     }
   }, [riscoSelecionado])
+
+  // Limpar mensagem de sucesso após 5 segundos
+  useEffect(() => {
+    if (successMessage) {
+      const timer = setTimeout(() => {
+        setSuccessMessage('')
+      }, 5000)
+      return () => clearTimeout(timer)
+    }
+  }, [successMessage])
 
   // ============================================
   // FUNÇÕES DE CARREGAMENTO
@@ -197,6 +210,67 @@ function Distribuicao(): React.JSX.Element {
     setErrorMessage('')
     setSuccessMessage('')
     setKgTouched(false)
+  }
+
+  // ============================================
+  // SALVAR DISTRIBUIÇÃO NO HISTÓRICO
+  // ============================================
+
+  const handleSalvarDistribuicao = async (): Promise<void> => {
+    if (!resultado || !riscoSelecionado) return
+
+    setIsSaving(true)
+    setErrorMessage('')
+    setSuccessMessage('')
+
+    try {
+      // Calcular percentual de utilização
+      const percentualUtilizado = distribuicaoService.calcularPercentualViabilidade(
+        resultado.kg_gasto,
+        resultado.kg_ajustado
+      )
+
+      // Converter riscos utilizados para formato de armazenamento
+      const riscosDetalhados: RiscoDetalhadoHistorico[] = resultado.riscos_utilizados.map(
+        (risco) => ({
+          numero_pagina: risco.numero_pagina,
+          quantidade_chapas: risco.quantidade_chapas,
+          tamanhos_str: Object.entries(risco.tamanhos_na_pagina)
+            .map(([t, q]) => `${t} (${q}x)`)
+            .join(', '),
+          producao_str: Object.entries(risco.distribuicao_produzida)
+            .map(([t, q]) => `${t}: ${q}`)
+            .join(', '),
+          kg_utilizado: risco.kg_utilizado,
+          gramatura_real: risco.gramatura_real,
+          eh_distribuicao_dupla: risco.eh_distribuicao_dupla
+        })
+      )
+
+      // Montar dados para salvar
+      const dadosHistorico: DistribuicaoHistoricoCreate = {
+        risco_corte_id: riscoSelecionado.id,
+        nome_arquivo_risco: riscoSelecionado.nome,
+        kg_disponivel_inicial: resultado.kg_disponivel_inicial,
+        perda_tecido: resultado.perda_tecido,
+        kg_ajustado: resultado.kg_ajustado,
+        kg_gasto: resultado.kg_gasto,
+        kg_sobrando: resultado.kg_sobrando,
+        total_chapas: resultado.total_chapas,
+        viabilidade: resultado.viavel,
+        percentual_utilizacao: percentualUtilizado,
+        demanda_tamanhos: resultado.demanda_original,
+        producao_tamanhos: resultado.distribuicao_final,
+        riscos_detalhados: riscosDetalhados
+      }
+
+      await distribuicaoService.salvarHistorico(dadosHistorico)
+      setSuccessMessage('✅ Distribuição salva com sucesso!')
+    } catch (error: any) {
+      setErrorMessage(error.message || 'Erro ao salvar distribuição')
+    } finally {
+      setIsSaving(false)
+    }
   }
 
   // ============================================
@@ -538,6 +612,7 @@ function Distribuicao(): React.JSX.Element {
                     type="text"
                     value={demandaTamanhos[tamanho] || '0'}
                     onChange={(e) => handleAlterarDemanda(tamanho, e.target.value)}
+                    onFocus={(e) => e.target.select()}
                     className={`form-control ${qtd > 0 ? 'has-value' : ''}`}
                     placeholder="0"
                   />
@@ -727,6 +802,20 @@ function Distribuicao(): React.JSX.Element {
 
         {/* Botões */}
         <div className="button-group">
+          <button
+            onClick={handleSalvarDistribuicao}
+            disabled={isSaving}
+            className="btn btn-success"
+          >
+            {isSaving ? (
+              <>
+                <span className="spinner-small"></span>
+                Salvando...
+              </>
+            ) : (
+              '💾 Salvar Distribuição'
+            )}
+          </button>
           <button onClick={handleNovoCalculo} className="btn btn-primary">
             Novo Cálculo
           </button>

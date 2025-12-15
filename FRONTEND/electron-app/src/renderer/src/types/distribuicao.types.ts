@@ -74,3 +74,64 @@ export interface DistribuicaoWizardState {
   isCalculating: boolean
   errorMessage: string
 }
+
+// ============================================
+// HISTÓRICO TYPES
+// ============================================
+
+export interface RiscoDetalhadoHistorico {
+  numero_pagina: number
+  quantidade_chapas: number
+  tamanhos_str: string // Ex: "P (2x), M (1x)"
+  producao_str: string // Ex: "P: 10, M: 5"
+  kg_utilizado: number
+  gramatura_real: number
+  eh_distribuicao_dupla: boolean
+}
+
+export interface DistribuicaoHistoricoCreate {
+  risco_corte_id: number
+  nome_arquivo_risco: string
+  kg_disponivel_inicial: number
+  perda_tecido: number
+  kg_ajustado: number
+  kg_gasto: number
+  kg_sobrando: number
+  total_chapas: number
+  viabilidade: boolean
+  percentual_utilizacao: number
+  demanda_tamanhos: Record<string, number>
+  producao_tamanhos: Record<string, number>
+  riscos_detalhados: RiscoDetalhadoHistorico[]
+}
+
+export interface DistribuicaoHistoricoResponse {
+  id: number
+  risco_corte_id: number
+  nome_arquivo_risco: string
+  kg_disponivel_inicial: number
+  perda_tecido: number
+  kg_ajustado: number
+  kg_gasto: number
+  kg_sobrando: number
+  total_chapas: number
+  viabilidade: boolean
+  percentual_utilizacao: number
+  demanda_tamanhos: Record<string, number>
+  producao_tamanhos: Record<string, number>
+  riscos_detalhados: RiscoDetalhadoHistorico[]
+  data_criacao: string
+}
+
+export interface DistribuicaoHistoricoListItem {
+  id: number
+  risco_corte_id: number
+  nome_arquivo_risco: string
+  kg_disponivel_inicial: number
+  kg_gasto: number
+  kg_sobrando: number
+  total_chapas: number
+  viabilidade: boolean
+  percentual_utilizacao: number
+  data_criacao: string
+}
