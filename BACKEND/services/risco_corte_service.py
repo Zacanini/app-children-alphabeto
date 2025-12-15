@@ -36,15 +36,16 @@ class RiscoCorteService:
         self,
         nome_arquivo: str,
         gramatura_metro: float,
-        medidas_por_pagina: List[MedidaPagina]
+        medidas_por_pagina: List[MedidaPagina],
+        pdf_base64: Optional[str] = None
     ) -> RiscoCorteResponse:
         """
         Calcula o peso médio por peça a partir das medidas extraídas do PDF.
         
         Fórmula:
-        1. Para cada página: largura_arredondada = ceil(LARGURA) + 3
-        2. largura_total_cm = Σ(largura_arredondada)
-        3. peso_total_kg = largura_total_cm / gramatura_metro
+        1. Para cada página: comprimento_arredondado = ceil(COMPRIMENTO) + 3
+        2. comprimento_total_cm = Σ(comprimento_arredondado)
+        3. peso_total_kg = comprimento_total_cm / gramatura_metro
         4. peso_medio_gramas = (peso_total_kg * 1000) / quantidade_total_pecas
         5. peso_medio_final = round(peso_medio_gramas, 2) + 1
         
@@ -66,13 +67,13 @@ class RiscoCorteService:
         if not medidas_por_pagina:
             raise ValueError("Lista de medidas não pode estar vazia")
         
-        # 1. Calcular larguras arredondadas e total
-        largura_total_cm = 0.0
+        # 1. Calcular comprimentos arredondados e total
+        comprimento_total_cm = 0.0
         medidas_processadas: List[MedidaPagina] = []
         paginas_duplas: List[int] = []
         
         for medida in medidas_por_pagina:
-            largura_arredondada = math.ceil(medida.LARGURA) + 3
+            largura_arredondada = math.ceil(medida.COMPRIMENTO) + 3
             
             # NOVO: Analisar NTP para identificar distribuição dupla
             tem_distribuicao_dupla = False
@@ -90,7 +91,7 @@ class RiscoCorteService:
                 if tem_distribuicao_dupla:
                     paginas_duplas.append(medida.pagina)
             
-            # Criar nova medida com largura arredondada e info de distribuição
+            # Criar nova medida com comprimento arredondado e info de distribuição
             medida_processada = MedidaPagina(
                 pagina=medida.pagina,
                 M=medida.M,
@@ -105,10 +106,10 @@ class RiscoCorteService:
                 ntp_original=ntp_original
             )
             medidas_processadas.append(medida_processada)
-            largura_total_cm += largura_arredondada
+            comprimento_total_cm += largura_arredondada
         
-        # 2. Calcular peso total em kg
-        peso_total_kg = largura_total_cm / gramatura_metro
+        # 2. Calcular peso total em kg (usando COMPRIMENTO como base)
+        peso_total_kg = comprimento_total_cm / gramatura_metro
         
         # 3. Calcular quantidade total de peças
         quantidade_total_pecas = sum(m.P for m in medidas_processadas)
@@ -128,7 +129,7 @@ class RiscoCorteService:
         
         # 7. Criar objeto de cálculos intermediários
         calculos = CalculoIntermediario(
-            largura_total_cm=largura_total_cm,
+            largura_total_cm=comprimento_total_cm,
             peso_total_kg=peso_total_kg,
             quantidade_total_pecas=quantidade_total_pecas,
             peso_medio_sem_seguranca=peso_medio_sem_seguranca,
@@ -140,7 +141,8 @@ class RiscoCorteService:
             nome_arquivo=nome_arquivo,
             gramatura_metro=gramatura_metro,
             medidas_por_pagina=medidas_processadas,
-            distribuicao_tamanhos=distribuicao
+            distribuicao_tamanhos=distribuicao,
+            pdf_base64=pdf_base64
         )
         
         # 9. Salvar no banco de dados
@@ -244,7 +246,8 @@ class RiscoCorteService:
         self,
         nome_arquivo: str,
         gramatura_metro: float,
-        modelos: List[ModeloGrupo]
+        modelos: List[ModeloGrupo],
+        pdf_base64: Optional[str] = None
     ) -> RiscoCorteMultiplosResponse:
         """
         Calcula o peso médio por peça para múltiplos modelos em um único PDF.
@@ -282,7 +285,8 @@ class RiscoCorteService:
                 risco_response = self.calcular_peso_medio(
                     nome_arquivo=nome_arquivo_modelo,
                     gramatura_metro=gramatura_metro,
-                    medidas_por_pagina=modelo_grupo.medidas
+                    medidas_por_pagina=modelo_grupo.medidas,
+                    pdf_base64=pdf_base64
                 )
                 
                 # Criar item de resultado
@@ -323,3 +327,7 @@ class RiscoCorteService:
             resultados=resultados,
             resumo=resumo
         )
+
+    def buscar_pdf_por_id(self, risco_id: int) -> Optional[str]:
+        """Retorna apenas o PDF em base64 para um risco"""
+        return self.repository.buscar_pdf_por_id(risco_id)

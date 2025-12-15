@@ -15,6 +15,9 @@ function HistoricoRiscos(): React.JSX.Element {
   const [selectedRisco, setSelectedRisco] = useState<RiscoCorteResponse | null>(null)
   const [showModal, setShowModal] = useState(false)
   const [loadingDetalhes, setLoadingDetalhes] = useState(false)
+  const [loadingPdf, setLoadingPdf] = useState(false)
+  const [pdfBase64, setPdfBase64] = useState<string | null>(null)
+  const [showPdfViewer, setShowPdfViewer] = useState(false)
 
   // Carregar histórico ao montar componente
   useEffect(() => {
@@ -42,6 +45,7 @@ function HistoricoRiscos(): React.JSX.Element {
   const abrirDetalhes = async (id: number): Promise<void> => {
     setLoadingDetalhes(true)
     setError('')
+    setPdfBase64(null)
 
     try {
       const response = await api.get<RiscoCorteResponse>(`/api/riscos-corte/${id}`)
@@ -58,9 +62,32 @@ function HistoricoRiscos(): React.JSX.Element {
     }
   }
 
+  const carregarPdf = async (id: number): Promise<void> => {
+    setLoadingPdf(true)
+    setError('')
+    try {
+      const response = await api.get<{ id: number, pdf_base64: string }>(`/api/riscos-corte/${id}/pdf`)
+      setPdfBase64(response.data.pdf_base64)
+      setShowPdfViewer(true)
+    } catch (err) {
+      if (isAxiosError(err)) {
+        setError(err.response?.data?.detail || 'Erro ao carregar PDF')
+      } else {
+        setError('Erro desconhecido ao carregar PDF')
+      }
+    } finally {
+      setLoadingPdf(false)
+    }
+  }
+
   const fecharModal = (): void => {
     setShowModal(false)
     setSelectedRisco(null)
+  }
+
+  const fecharPdf = (): void => {
+    setShowPdfViewer(false)
+    setPdfBase64(null)
   }
 
   const deletarRisco = async (id: number): Promise<void> => {
@@ -134,6 +161,7 @@ function HistoricoRiscos(): React.JSX.Element {
                 <th>Gramatura (g/m)</th>
                 <th>Qtd Peças</th>
                 <th>Peso Médio (g)</th>
+                <th>PDF</th>
                 <th>Ações</th>
               </tr>
             </thead>
@@ -146,6 +174,19 @@ function HistoricoRiscos(): React.JSX.Element {
                   <td>{risco.gramatura_metro}</td>
                   <td>{risco.quantidade_total_pecas}</td>
                   <td className="peso-cell">{risco.peso_medio_gramas_peca}g</td>
+                  <td className="pdf-cell">
+                    {risco.has_pdf ? (
+                      <button
+                        onClick={() => carregarPdf(risco.id)}
+                        className="btn-pdf"
+                        disabled={loadingPdf}
+                      >
+                        {loadingPdf ? 'Abrindo...' : 'PDF'}
+                      </button>
+                    ) : (
+                      <span className="pdf-missing">—</span>
+                    )}
+                  </td>
                   <td className="acoes-cell">
                     <button
                       onClick={() => abrirDetalhes(risco.id)}
@@ -214,7 +255,7 @@ function HistoricoRiscos(): React.JSX.Element {
                 <h4>Detalhes do Cálculo</h4>
                 <div className="info-grid">
                   <div className="info-item">
-                    <span className="info-label">Largura Total:</span>
+                    <span className="info-label">Comprimento Total:</span>
                     <span className="info-value">{selectedRisco.largura_total_cm.toFixed(2)} cm</span>
                   </div>
                   <div className="info-item">
@@ -267,7 +308,7 @@ function HistoricoRiscos(): React.JSX.Element {
                       </div>
                       {medida.largura_arredondada && (
                         <div className="medida-footer">
-                          <small>Largura arredondada: {medida.largura_arredondada}cm</small>
+                          <small>Comprimento arredondado: {medida.largura_arredondada}cm</small>
                         </div>
                       )}
                     </div>
@@ -280,12 +321,39 @@ function HistoricoRiscos(): React.JSX.Element {
               <button onClick={fecharModal} className="btn-secondary">
                 Fechar
               </button>
+              {selectedRisco.has_pdf && (
+                <button
+                  onClick={() => carregarPdf(selectedRisco.id)}
+                  className="btn-ver"
+                  disabled={loadingPdf}
+                >
+                  {loadingPdf ? 'Abrindo PDF...' : 'Abrir PDF'}
+                </button>
+              )}
               <button
                 onClick={() => deletarRisco(selectedRisco.id)}
                 className="btn-danger"
               >
                 Deletar Risco
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showPdfViewer && pdfBase64 && (
+        <div className="modal-overlay pdf-overlay" onClick={fecharPdf}>
+          <div className="modal-content modal-pdf" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3>PDF do Risco</h3>
+              <button onClick={fecharPdf} className="btn-close">✕</button>
+            </div>
+            <div className="modal-body pdf-body">
+              <embed
+                type="application/pdf"
+                src={`data:application/pdf;base64,${pdfBase64}#toolbar=1&navpanes=1&scrollbar=1&view=FitH`}
+                className="pdf-frame"
+              />
             </div>
           </div>
         </div>

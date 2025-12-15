@@ -25,6 +25,10 @@ class CalcularPesoMedioRequest(BaseModel):
     nome_arquivo: str = Field(..., min_length=1, max_length=255, description="Nome do arquivo PDF")
     gramatura_metro: float = Field(..., gt=0, description="Gramatura do tecido em g/m")
     medidas_por_pagina: List[MedidaPagina] = Field(..., min_length=1, description="Medidas extraídas do PDF")
+    pdf_base64: str | None = Field(
+        default=None,
+        description="PDF original em base64 para ser salvo junto ao cálculo"
+    )
 
 
 class CalcularPesoMedioMultiplosRequest(BaseModel):
@@ -32,6 +36,10 @@ class CalcularPesoMedioMultiplosRequest(BaseModel):
     nome_arquivo: str = Field(..., min_length=1, max_length=255, description="Nome do arquivo PDF original")
     gramatura_metro: float = Field(..., gt=0, description="Gramatura do tecido em g/m")
     modelos: List[ModeloGrupo] = Field(..., min_length=1, description="Lista de grupos de modelos com suas medidas")
+    pdf_base64: str | None = Field(
+        default=None,
+        description="PDF original em base64 para ser salvo junto a cada modelo"
+    )
 
 
 # Router
@@ -54,9 +62,9 @@ async def calcular_peso_medio(
     Calcula o peso médio por peça a partir das medidas extraídas do PDF.
     
     **Fórmula:**
-    1. Para cada página: largura_arredondada = ceil(LARGURA) + 3cm
-    2. largura_total = Σ(largura_arredondada)
-    3. peso_total_kg = largura_total / gramatura
+    1. Para cada página: comprimento_arredondado = ceil(COMPRIMENTO) + 3cm
+    2. comprimento_total = Σ(comprimento_arredondado)
+    3. peso_total_kg = comprimento_total / gramatura
     4. peso_medio = (peso_total_kg × 1000) / quantidade_total_peças
     5. peso_final = round(peso_medio, 2) + 1g
     
@@ -69,7 +77,8 @@ async def calcular_peso_medio(
         resultado = risco_corte_service.calcular_peso_medio(
             nome_arquivo=request.nome_arquivo,
             gramatura_metro=request.gramatura_metro,
-            medidas_por_pagina=request.medidas_por_pagina
+            medidas_por_pagina=request.medidas_por_pagina,
+            pdf_base64=request.pdf_base64
         )
         return resultado
     
@@ -100,9 +109,9 @@ async def calcular_peso_medio_multiplos_modelos(
     este endpoint processa cada modelo separadamente e retorna os resultados agrupados.
     
     **Fórmula (aplicada para cada modelo):**
-    1. Para cada página do modelo: largura_arredondada = ceil(LARGURA) + 3cm
-    2. largura_total = Σ(largura_arredondada)
-    3. peso_total_kg = largura_total / gramatura
+    1. Para cada página do modelo: comprimento_arredondado = ceil(COMPRIMENTO) + 3cm
+    2. comprimento_total = Σ(comprimento_arredondado)
+    3. peso_total_kg = comprimento_total / gramatura
     4. peso_medio = (peso_total_kg × 1000) / quantidade_total_peças
     5. peso_final = round(peso_medio, 2) + 1g
     
@@ -115,7 +124,8 @@ async def calcular_peso_medio_multiplos_modelos(
         resultado = risco_corte_service.calcular_peso_medio_multiplos_modelos(
             nome_arquivo=request.nome_arquivo,
             gramatura_metro=request.gramatura_metro,
-            modelos=request.modelos
+            modelos=request.modelos,
+            pdf_base64=request.pdf_base64
         )
         return resultado
     
@@ -210,6 +220,30 @@ async def buscar_risco_por_id(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Erro ao buscar risco: {str(e)}"
+        )
+
+
+@router.get("/{risco_id}/pdf")
+async def obter_pdf_risco(
+    risco_id: int,
+    current_user: TokenData = Depends(get_current_user)
+):
+    """Retorna o PDF em base64 para um risco específico"""
+    try:
+        pdf_base64 = risco_corte_service.buscar_pdf_por_id(risco_id)
+        if pdf_base64 is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="PDF não encontrado para este risco"
+            )
+        return {"id": risco_id, "pdf_base64": pdf_base64}
+    
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Erro ao buscar PDF: {str(e)}"
         )
 
 

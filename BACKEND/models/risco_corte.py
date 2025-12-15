@@ -52,6 +52,10 @@ class RiscoCorteCreate(BaseModel):
     gramatura_metro: float = Field(..., gt=0, description="Gramatura do tecido em g/m")
     medidas_por_pagina: List[MedidaPagina] = Field(..., min_length=1, description="Lista de medidas extraídas de cada página")
     distribuicao_tamanhos: List[DistribuicaoTamanho] = Field(..., min_length=1, description="Distribuição agregada de tamanhos")
+    pdf_base64: Optional[str] = Field(
+        default=None,
+        description="PDF original em base64 para consulta no histórico"
+    )
     
     @validator('distribuicao_tamanhos')
     def validar_soma_percentuais(cls, v):
@@ -98,6 +102,10 @@ class RiscoCorteResponse(RiscoCorteCreate):
         default=0,
         description="Total de páginas no risco"
     )
+    has_pdf: bool = Field(
+        default=False,
+        description="Indica se o PDF em base64 está armazenado"
+    )
     
     class Config:
         from_attributes = True
@@ -113,6 +121,10 @@ class RiscoCorteListItem(BaseModel):
     peso_medio_gramas_peca: int
     total_paginas: int
     paginas_duplas: List[int] = Field(default_factory=list)
+    has_pdf: bool = Field(
+        default=False,
+        description="Indica se o PDF em base64 está armazenado"
+    )
     
     class Config:
         from_attributes = True

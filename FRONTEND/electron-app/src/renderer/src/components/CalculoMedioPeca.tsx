@@ -82,6 +82,7 @@ function CalculoMedioPeca(): React.JSX.Element {
   const [isCalculating, setIsCalculating] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
   const [gramaturaInput, setGramaturaInput] = useState('')
+  const [pdfBase64, setPdfBase64] = useState<string | null>(null)
 
   // Variáveis derivadas para múltiplos modelos (facilitam uso na UI)
   const temMultiplosModelos = modelosInfo?.tem_multiplos_modelos ?? false
@@ -123,6 +124,18 @@ function CalculoMedioPeca(): React.JSX.Element {
     if (event.target.files && event.target.files[0]) {
       setSelectedFile(event.target.files[0])
       setErrorMessage('')
+
+      const reader = new FileReader()
+      reader.onload = () => {
+        const result = reader.result as string
+        const base64 = result.includes(',') ? result.split(',')[1] : result
+        setPdfBase64(base64)
+      }
+      reader.onerror = () => {
+        console.error('Erro ao converter PDF para base64')
+        setPdfBase64(null)
+      }
+      reader.readAsDataURL(event.target.files[0])
     }
   }
 
@@ -307,14 +320,15 @@ function CalculoMedioPeca(): React.JSX.Element {
           quantidade_paginas: grupo.quantidade_paginas,
           medidas: grupo.medidas.map(medida => ({
             ...medida,
-            largura_arredondada: Math.ceil(medida.LARGURA) + 3
+            largura_arredondada: Math.ceil(medida.COMPRIMENTO) + 3
           }))
         }))
 
         const payloadMultiplos = {
           nome_arquivo: nomeArquivo,
           gramatura_metro: gramatura,
-          modelos: gruposComLargura
+          modelos: gruposComLargura,
+          pdf_base64: pdfBase64
         }
 
         console.log('📊 [Cálculo] Enviando para calcular-multiplos:', payloadMultiplos)
@@ -336,7 +350,7 @@ function CalculoMedioPeca(): React.JSX.Element {
         // Adicionar largura_arredondada a cada medida (ceil(LARGURA) + 3)
         const medidasComLarguraArredondada = medidasPorPagina.map(medida => ({
           ...medida,
-          largura_arredondada: Math.ceil(medida.LARGURA) + 3
+          largura_arredondada: Math.ceil(medida.COMPRIMENTO) + 3
         }))
 
         console.log('📊 [Cálculo] Enviando dados:', {
@@ -348,7 +362,8 @@ function CalculoMedioPeca(): React.JSX.Element {
         const payload = {
           nome_arquivo: nomeArquivo,
           gramatura_metro: gramatura,
-          medidas_por_pagina: medidasComLarguraArredondada
+          medidas_por_pagina: medidasComLarguraArredondada,
+          pdf_base64: pdfBase64
         }
 
         const response = await api.post('/api/riscos-corte/calcular', payload)
@@ -392,6 +407,7 @@ function CalculoMedioPeca(): React.JSX.Element {
     resetWizard()
     setSelectedFile(null)
     setGramaturaInput('')
+    setPdfBase64(null)
   }
 
   const handleDescartarResultado = async (): Promise<void> => {
@@ -411,6 +427,7 @@ function CalculoMedioPeca(): React.JSX.Element {
       resetWizard()
       setSelectedFile(null)
       setGramaturaInput('')
+      setPdfBase64(null)
     } catch (error) {
       console.error('Erro ao descartar resultado:', error)
       alert('Erro ao descartar resultado')
@@ -746,7 +763,7 @@ function CalculoMedioPeca(): React.JSX.Element {
                       </div>
                       
                       <div className="modelo-detalhes">
-                        <p><strong>Largura total:</strong> {res.resultado.largura_total_cm.toFixed(2)} cm</p>
+                        <p><strong>Comprimento total:</strong> {res.resultado.largura_total_cm.toFixed(2)} cm</p>
                         <p><strong>Peso total:</strong> {res.resultado.peso_total_kg.toFixed(3)} kg</p>
                         <p><strong>Qtd peças:</strong> {res.resultado.quantidade_total_pecas}</p>
                       </div>
@@ -772,7 +789,7 @@ function CalculoMedioPeca(): React.JSX.Element {
                 <div className="resultado-detalhes">
                   <div className="detalhe-card">
                     <h5>Informações do Cálculo</h5>
-                    <p><strong>Largura total:</strong> {resultado.largura_total_cm.toFixed(2)} cm</p>
+                    <p><strong>Comprimento total:</strong> {resultado.largura_total_cm.toFixed(2)} cm</p>
                     <p><strong>Peso total:</strong> {resultado.peso_total_kg.toFixed(3)} kg</p>
                     <p><strong>Quantidade de peças:</strong> {resultado.quantidade_total_pecas}</p>
                     <p><strong>Gramatura utilizada:</strong> {resultado.gramatura_metro} g/m</p>

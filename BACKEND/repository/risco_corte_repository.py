@@ -54,6 +54,7 @@ class RiscoCorteRepository:
                     medidas_por_pagina TEXT NOT NULL,
                     distribuicao_tamanhos TEXT NOT NULL,
                     calculos_intermediarios TEXT NOT NULL,
+                    pdf_base64 TEXT,
                     UNIQUE(nome_arquivo, gramatura_metro, data_criacao)
                 )
             """)
@@ -63,6 +64,11 @@ class RiscoCorteRepository:
                 CREATE INDEX IF NOT EXISTS idx_riscos_corte_data 
                 ON riscos_corte(data_criacao DESC)
             """)
+
+            # Garantir coluna pdf_base64 em bases já existentes
+            columns = {row[1] for row in conn.execute("PRAGMA table_info(riscos_corte)").fetchall()}
+            if "pdf_base64" not in columns:
+                conn.execute("ALTER TABLE riscos_corte ADD COLUMN pdf_base64 TEXT")
             
             conn.commit()
     
@@ -90,8 +96,9 @@ class RiscoCorteRepository:
                     nome_arquivo, gramatura_metro, data_criacao,
                     largura_total_cm, peso_total_kg, quantidade_total_pecas,
                     peso_medio_gramas_peca, medidas_por_pagina,
-                    distribuicao_tamanhos, calculos_intermediarios
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    distribuicao_tamanhos, calculos_intermediarios,
+                    pdf_base64
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 risco.nome_arquivo,
                 risco.gramatura_metro,
@@ -102,7 +109,8 @@ class RiscoCorteRepository:
                 calculos.peso_medio_final,
                 medidas_json,
                 distribuicao_json,
-                calculos_json
+                calculos_json,
+                risco.pdf_base64
             ))
             conn.commit()
             risco_id = cursor.lastrowid
@@ -149,9 +157,10 @@ class RiscoCorteRepository:
         """
         with self._get_connection() as conn:
             rows = conn.execute("""
-                SELECT id, nome_arquivo, data_criacao, gramatura_metro,
-                       quantidade_total_pecas, peso_medio_gramas_peca,
-                       medidas_por_pagina
+                  SELECT id, nome_arquivo, data_criacao, gramatura_metro,
+                      quantidade_total_pecas, peso_medio_gramas_peca,
+                      medidas_por_pagina,
+                      CASE WHEN pdf_base64 IS NOT NULL AND pdf_base64 != '' THEN 1 ELSE 0 END AS has_pdf
                 FROM riscos_corte
                 ORDER BY data_criacao DESC
                 LIMIT ? OFFSET ?
@@ -213,7 +222,9 @@ class RiscoCorteRepository:
             distribuicao_tamanhos=distribuicao,
             calculos_intermediarios=calculos,
             paginas_duplas=paginas_duplas,
-            total_paginas=total_paginas
+            total_paginas=total_paginas,
+            pdf_base64=row['pdf_base64'],
+            has_pdf=bool(row['pdf_base64'])
         )
     
     def _row_to_list_item(self, row: sqlite3.Row) -> RiscoCorteListItem:
@@ -232,5 +243,19 @@ class RiscoCorteRepository:
             quantidade_total_pecas=row['quantidade_total_pecas'],
             peso_medio_gramas_peca=row['peso_medio_gramas_peca'],
             total_paginas=total_paginas,
-            paginas_duplas=paginas_duplas
+            paginas_duplas=paginas_duplas,
+            has_pdf=bool(row['has_pdf']) if 'has_pdf' in row.keys() else (
+                bool(row['pdf_base64']) if 'pdf_base64' in row.keys() else False
+            )
         )
+
+    def buscar_pdf_por_id(self, risco_id: int) -> Optional[str]:
+        """Retorna somente o PDF em base64 de um risco"""
+        with self._get_connection() as conn:
+            row = conn.execute(
+                "SELECT pdf_base64 FROM riscos_corte WHERE id = ?",
+                (risco_id,)
+            ).fetchone()
+        if not row:
+            return None
+        return row['pdf_base64']

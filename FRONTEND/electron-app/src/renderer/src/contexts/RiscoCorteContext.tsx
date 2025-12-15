@@ -43,6 +43,8 @@ export interface RiscoCorteResponse {
   medidas_por_pagina: MedidaPagina[]
   distribuicao_tamanhos: DistribuicaoTamanho[]
   calculos_intermediarios: CalculoIntermediario
+   pdf_base64?: string | null
+   has_pdf?: boolean
 }
 
 export interface RiscoCorteListItem {
@@ -52,6 +54,7 @@ export interface RiscoCorteListItem {
   gramatura_metro: number
   quantidade_total_pecas: number
   peso_medio_gramas_peca: number
+   has_pdf?: boolean
 }
 
 // Tipos para múltiplos modelos
