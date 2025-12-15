@@ -5,8 +5,6 @@ import io      # Usado para ler o arquivo em memória
 from fastapi.responses import StreamingResponse
 from datetime import datetime
 
-from services.export_service import export_to_pdf, export_to_docx
-
 from routes.routes import setup_routes
 from middlewares.auth_middleware import get_current_user
 from models.user import TokenData
@@ -208,40 +206,6 @@ async def create_upload_file(
     except Exception as e:
         # Se o arquivo não for um PDF ou estiver corrompido
         return {"error": f"Erro ao processar o PDF: {str(e)}"}
-
-
-@app.post("/export-extraction/")
-async def export_extraction(
-    payload: dict = Body(...),
-    format: str = Query('pdf', description='Formato de saída: pdf ou docs'),
-    current_user: TokenData = Depends(get_current_user)
-):
-    """
-    Endpoint para exportar os dados extraídos em PDF ou DOCX (docs).
-    Recebe o JSON com a estrutura de extração (mesmo retorno de /upload-pdf/) e o formato.
-    Retorna um arquivo para download.
-    """
-    try:
-        fmt = (format or 'pdf').lower()
-        if fmt == 'docs':
-            fmt = 'docx'
-
-        if fmt not in ('pdf', 'docx'):
-            return {"error": "Formato inválido. Use 'pdf' ou 'docs' (docx)."}
-
-        if fmt == 'pdf':
-            file_bytes = export_to_pdf(payload)
-            media_type = 'application/pdf'
-            ext = 'pdf'
-        else:
-            file_bytes = export_to_docx(payload)
-            media_type = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-            ext = 'docx'
-
-        return StreamingResponse(io.BytesIO(file_bytes), media_type=media_type,
-                                 headers={"Content-Disposition": f"attachment; filename=extraction.{ext}"})
-    except Exception as e:
-        return {"error": f"Erro ao gerar arquivo: {str(e)}"}
 
 
 # Inicializar servidor Uvicorn quando executado diretamente

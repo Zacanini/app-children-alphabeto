@@ -1,5 +1,4 @@
 import { AuthProvider, useAuth } from './contexts/AuthContext'
-import { CalculoProvider } from './contexts/CalculoContext'
 import Login from './components/Login'
 import Dashboard from './components/Dashboard'
 
@@ -24,13 +23,7 @@ function AppContent(): React.JSX.Element {
     )
   }
 
-  return isAuthenticated ? (
-    <CalculoProvider>
-      <Dashboard />
-    </CalculoProvider>
-  ) : (
-    <Login />
-  )
+  return isAuthenticated ? <Dashboard /> : <Login />
 }
 
 function App(): React.JSX.Element {

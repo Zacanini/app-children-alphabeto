@@ -1,8 +1,6 @@
 import { useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { RiscoCorteProvider } from '../contexts/RiscoCorteContext'
-import PdfUpload from './PdfUpload'
-import Calculos from './Calculos'
 import CalculoMedioPeca from './CalculoMedioPeca'
 import HistoricoRiscos from './HistoricoRiscos'
 import Distribuicao from './Distribuicao'
@@ -48,14 +46,6 @@ function Dashboard(): React.JSX.Element {
             >
               <span className="sidebar-nav-icon">📊</span>
               <span className="sidebar-nav-text">Dashboard</span>
-            </div>
-
-            <div
-              className={`sidebar-nav-item ${activeView === 'upload' ? 'active' : ''}`}
-              onClick={() => setActiveView('upload')}
-            >
-              <span className="sidebar-nav-icon">📄</span>
-              <span className="sidebar-nav-text">Upload PDF</span>
             </div>
 
             <div
@@ -124,7 +114,6 @@ function Dashboard(): React.JSX.Element {
               </button>
               <h1 className="toolbar-title">
                 {activeView === 'dashboard' && 'Dashboard'}
-                {activeView === 'upload' && 'Upload de Documentos'}
                 {activeView === 'calculo-medio' && 'Cálculo de Peso Médio por Peça'}
                 {activeView === 'historico' && 'Histórico de Riscos de Corte'}
                 {activeView === 'distribuicao' && 'Distribuição de Tecido'}
@@ -186,9 +175,9 @@ function Dashboard(): React.JSX.Element {
                       <ul style={{ listStyle: 'none', padding: 0, lineHeight: 1.8 }}>
                         <li>✅ Sistema JWT</li>
                         <li>✅ Tema Dark/Light</li>
-                        <li>✅ Upload PDF</li>
+                        <li>✅ Cálculo Peso Médio</li>
+                        <li>✅ Distribuição de Tecido</li>
                         <li>✅ Layout Desktop</li>
-                        <li>🚀 Em desenvolvimento...</li>
                       </ul>
                     </div>
                   </div>
@@ -200,23 +189,20 @@ function Dashboard(): React.JSX.Element {
                   </div>
                   <div className="card-body">
                     <div style={{ display: 'flex', gap: 'var(--spacing-sm)', flexWrap: 'wrap' }}>
-                      <button className="btn btn-primary" onClick={() => setActiveView('upload')}>
-                        📄 Fazer Upload
+                      <button className="btn btn-primary" onClick={() => setActiveView('calculo-medio')}>
+                        📊 Calcular Peso Médio
                       </button>
-                      <button className="btn btn-secondary" onClick={() => setActiveView('activities')}>
-                        🎮 Ver Atividades
+                      <button className="btn btn-secondary" onClick={() => setActiveView('historico')}>
+                        📋 Ver Histórico
                       </button>
-                      <button className="btn btn-secondary" onClick={() => setActiveView('progress')}>
-                        📈 Ver Progresso
+                      <button className="btn btn-secondary" onClick={() => setActiveView('distribuicao')}>
+                        📦 Distribuição
                       </button>
                     </div>
                   </div>
                 </div>
               </>
             )}
-
-            {/* View: Upload */}
-            {activeView === 'upload' && <PdfUpload />}
 
             {/* View: Cálculo Médio por Peça */}
             {activeView === 'calculo-medio' && <CalculoMedioPeca />}
