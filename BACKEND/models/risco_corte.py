@@ -1,7 +1,13 @@
 import math
-from pydantic import BaseModel, Field, validator
+from pydantic import BaseModel, Field, validator, root_validator
 from typing import Optional, Dict, List, Any
 from datetime import datetime
+
+
+class GradeItem(BaseModel):
+    """Representa um par Tamanho/Quantidade em um risco multi-grade"""
+    tamanho: str = Field(..., description="Tamanho da peça (ex: 2, 4, 6, P, M, G, GG)")
+    quantidade: int = Field(..., gt=0, description="Quantidade de peças deste tamanho")
 
 
 class MedidaPagina(BaseModel):
@@ -12,15 +18,24 @@ class MedidaPagina(BaseModel):
     COMPRIMENTO: float = Field(..., gt=0, description="Comprimento do risco (cm)")
     LARGURA: float = Field(..., gt=0, description="Largura do risco (cm)")
     N: int = Field(..., gt=0, description="Quantidade de itens no risco")
-    T: str = Field(..., description="Tamanho da peça")
-    P: int = Field(..., gt=0, description="Quantidade de peças deste tamanho")
+    
+    # NOVO: Lista de grades (multi-grade support)
+    grades: List[GradeItem] = Field(
+        default_factory=list,
+        description="Lista de tamanhos/quantidades. Ex: [{tamanho: '4', quantidade: 1}, {tamanho: '10', quantidade: 3}]"
+    )
+    
+    # Campos legacy para retrocompatibilidade (alias para primeiro item de grades)
+    T: str = Field(default="", description="Tamanho da peça (LEGACY - use grades)")
+    P: int = Field(default=0, description="Quantidade de peças (LEGACY - use grades)")
+    
     comprimento_arredondado: Optional[float] = Field(
         None,
         alias="largura_arredondada",  # Compatibilidade com registros antigos
         description="Comprimento arredondado (ceil(COMPRIMENTO) + 3cm)"
     )
     
-    # NOVO: Identificação de distribuição dupla (múltiplos tamanhos na mesma página)
+    # Identificação de distribuição dupla (múltiplos tamanhos na mesma página)
     tem_distribuicao_dupla: bool = Field(
         default=False,
         description="Se esta página tem 2 ou mais tamanhos riscados"
@@ -33,6 +48,41 @@ class MedidaPagina(BaseModel):
         None,
         description="String NTP original para referência"
     )
+    
+    @root_validator(pre=True)
+    def populate_grades_from_legacy(cls, values):
+        """
+        Se grades não estiver preenchido mas T/P estiverem, cria grades a partir deles.
+        Se grades estiver preenchido, sincroniza T/P com o primeiro item.
+        """
+        grades = values.get('grades', [])
+        t_value = values.get('T')
+        p_value = values.get('P')
+        
+        # Se grades veio vazio mas T e P têm valores válidos, criar grades
+        if not grades and t_value and p_value:
+            try:
+                p_int = int(p_value) if isinstance(p_value, str) else p_value
+                if p_int > 0:
+                    values['grades'] = [{'tamanho': str(t_value), 'quantidade': p_int}]
+            except (ValueError, TypeError):
+                pass
+        
+        # Se grades existe, garantir que T e P estejam sincronizados
+        if grades and len(grades) > 0:
+            first_grade = grades[0]
+            if isinstance(first_grade, dict):
+                values['T'] = str(first_grade.get('tamanho', ''))
+                values['P'] = first_grade.get('quantidade', 0)
+            elif hasattr(first_grade, 'tamanho'):
+                values['T'] = str(first_grade.tamanho)
+                values['P'] = first_grade.quantidade
+        
+        # Calcular tem_distribuicao_dupla
+        if len(grades) >= 2:
+            values['tem_distribuicao_dupla'] = True
+        
+        return values
 
     @validator('comprimento_arredondado', always=True)
     def calcular_comprimento_arredondado(cls, v, values):
@@ -43,6 +93,13 @@ class MedidaPagina(BaseModel):
         if comprimento is None:
             raise ValueError('COMPRIMENTO é obrigatório para calcular comprimento_arredondado')
         return math.ceil(comprimento) + 3
+    
+    @property
+    def total_pecas(self) -> int:
+        """Retorna o total de peças somando todas as grades"""
+        if self.grades:
+            return sum(g.quantidade for g in self.grades)
+        return self.P if self.P else 0
 
     class Config:
         allow_population_by_field_name = True

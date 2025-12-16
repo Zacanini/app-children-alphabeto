@@ -5,6 +5,13 @@
 import React, { createContext, useContext, useState, ReactNode } from 'react'
 
 // Tipos baseados nos models do backend
+
+/** Representa um par Tamanho/Quantidade em um risco multi-grade */
+export interface GradeItem {
+  tamanho: string  // Ex: "2", "4", "6", "P", "M", "G", "GG"
+  quantidade: number
+}
+
 export interface MedidaPagina {
   pagina: number
   M: string
@@ -12,9 +19,16 @@ export interface MedidaPagina {
   COMPRIMENTO: number
   LARGURA: number
   N: number
+  // NOVO: Lista de grades para multi-grade support
+  grades?: GradeItem[]
+  // Campos legacy para retrocompatibilidade (primeiro item de grades)
   T: string
   P: number
   comprimento_arredondado?: number
+  // Flags de distribuição dupla
+  tem_distribuicao_dupla?: boolean
+  tamanhos_na_pagina?: Record<string, number>
+  ntp_original?: string
 }
 
 export interface DistribuicaoTamanho {

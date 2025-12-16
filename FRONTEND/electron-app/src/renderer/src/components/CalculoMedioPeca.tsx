@@ -14,12 +14,18 @@ import api from '../services/api.service'
 import { 
   useRiscoCorte, 
   MedidaPagina, 
+  GradeItem,
   DistribuicaoTamanho, 
   ModeloGrupo, 
   ModelosInfo,
   RiscoCorteMultiplosResponse
 } from '../contexts/RiscoCorteContext'
 import '../styles/components/CalculoMedioPeca.css'
+
+interface BackendGradeItem {
+  tamanho: string
+  quantidade: number
+}
 
 interface BackendParsedData {
   M?: string
@@ -31,6 +37,10 @@ interface BackendParsedData {
   T?: string
   P?: string
   raw?: string
+  // NOVO: Suporte a multi-grade
+  grades?: BackendGradeItem[]
+  tem_multiplas_grades?: boolean
+  total_pecas?: number
 }
 
 interface BackendUploadResponse {
@@ -83,6 +93,16 @@ function CalculoMedioPeca(): React.JSX.Element {
   const [errorMessage, setErrorMessage] = useState('')
   const [gramaturaInput, setGramaturaInput] = useState('')
   const [pdfBase64, setPdfBase64] = useState<string | null>(null)
+
+  // Helper: Calcular total de peças de uma lista de medidas (suporta multi-grade)
+  const calcularTotalPecas = (medidas: MedidaPagina[]): number => {
+    return medidas.reduce((acc, m) => {
+      if (m.grades && m.grades.length > 0) {
+        return acc + m.grades.reduce((sum, g) => sum + g.quantidade, 0)
+      }
+      return acc + m.P
+    }, 0)
+  }
 
   // Variáveis derivadas para múltiplos modelos (facilitam uso na UI)
   const temMultiplosModelos = modelosInfo?.tem_multiplos_modelos ?? false
@@ -184,9 +204,26 @@ function CalculoMedioPeca(): React.JSX.Element {
             parsed.COMPRIMENTO &&
             parsed.LARGURA &&
             parsed.N &&
-            parsed.T &&
-            parsed.P
+            (parsed.grades?.length || (parsed.T && parsed.P))  // Aceita grades OU T/P
           ) {
+            // Construir array de grades
+            let grades: GradeItem[] = []
+            let totalPecas = 0
+            
+            if (parsed.grades && parsed.grades.length > 0) {
+              // Usar grades do backend (multi-grade)
+              grades = parsed.grades.map(g => ({
+                tamanho: g.tamanho,
+                quantidade: g.quantidade
+              }))
+              totalPecas = grades.reduce((acc, g) => acc + g.quantidade, 0)
+            } else if (parsed.T && parsed.P) {
+              // Fallback: criar grade única a partir de T/P
+              const quantidade = parseInt(parsed.P)
+              grades = [{ tamanho: parsed.T, quantidade }]
+              totalPecas = quantidade
+            }
+            
             const medida: MedidaPagina = {
               pagina: item.page_number,
               M: parsed.M,
@@ -194,11 +231,15 @@ function CalculoMedioPeca(): React.JSX.Element {
               COMPRIMENTO: parseFloat(parsed.COMPRIMENTO),
               LARGURA: parseFloat(parsed.LARGURA),
               N: parseInt(parsed.N),
-              T: parsed.T,
-              P: parseInt(parsed.P)
+              grades: grades,
+              // Campos legacy (primeiro item de grades para retrocompatibilidade)
+              T: grades[0]?.tamanho || parsed.T || '',
+              P: grades[0]?.quantidade || parseInt(parsed.P || '0'),
+              tem_distribuicao_dupla: grades.length > 1,
+              ntp_original: parsed.NTP
             }
             medidas.push(medida)
-            console.log('✅ [PDF] Medida adicionada:', medida)
+            console.log('✅ [PDF] Medida adicionada:', medida, 'Grades:', grades)
           } else {
             console.warn('⚠️ [PDF] Campos obrigatórios faltando:', {
               M: parsed.M,
@@ -442,9 +483,19 @@ function CalculoMedioPeca(): React.JSX.Element {
     let total = 0
 
     for (const medida of medidas) {
-      const atual = map.get(medida.T) || 0
-      map.set(medida.T, atual + medida.P)
-      total += medida.P
+      // MULTI-GRADE: Se tem grades, iterar sobre todas
+      if (medida.grades && medida.grades.length > 0) {
+        for (const grade of medida.grades) {
+          const atual = map.get(grade.tamanho) || 0
+          map.set(grade.tamanho, atual + grade.quantidade)
+          total += grade.quantidade
+        }
+      } else {
+        // Fallback para T/P (retrocompatibilidade)
+        const atual = map.get(medida.T) || 0
+        map.set(medida.T, atual + medida.P)
+        total += medida.P
+      }
     }
 
     const distribuicao: DistribuicaoTamanho[] = []
@@ -598,7 +649,7 @@ function CalculoMedioPeca(): React.JSX.Element {
             <div className="info-box">
               <p><strong>Arquivo:</strong> {nomeArquivo}</p>
               <p><strong>Páginas processadas:</strong> {medidasPorPagina.length}</p>
-              <p><strong>Total de peças:</strong> {medidasPorPagina.reduce((acc, m) => acc + m.P, 0)}</p>
+              <p><strong>Total de peças:</strong> {calcularTotalPecas(medidasPorPagina)}</p>
             </div>
             
             <div className="wizard-actions">
@@ -638,7 +689,7 @@ function CalculoMedioPeca(): React.JSX.Element {
                 <p><strong>Arquivo:</strong> {nomeArquivo}</p>
                 <p><strong>Gramatura:</strong> {gramatura} g/m</p>
                 <p><strong>Páginas:</strong> {medidasPorPagina.length}</p>
-                <p><strong>Total de peças:</strong> {medidasPorPagina.reduce((acc, m) => acc + m.P, 0)}</p>
+                <p><strong>Total de peças:</strong> {calcularTotalPecas(medidasPorPagina)}</p>
               </div>
               
               {/* Se tem múltiplos modelos, mostrar tabs/acordeões por modelo */}
@@ -664,7 +715,7 @@ function CalculoMedioPeca(): React.JSX.Element {
                       <div className="summary-card">
                         <h4>📋 Modelo: {modeloSelecionado}</h4>
                         <p><strong>Páginas:</strong> {medidasPorModelo[modeloSelecionado].length}</p>
-                        <p><strong>Total de peças:</strong> {medidasPorModelo[modeloSelecionado].reduce((acc, m) => acc + m.P, 0)}</p>
+                        <p><strong>Total de peças:</strong> {calcularTotalPecas(medidasPorModelo[modeloSelecionado])}</p>
                       </div>
                       
                       <div className="summary-card">
@@ -675,8 +726,19 @@ function CalculoMedioPeca(): React.JSX.Element {
                               <span>Pág {medida.pagina}:</span>
                               <span>L={medida.LARGURA}cm</span>
                               <span>C={medida.COMPRIMENTO}cm</span>
-                              <span>T={medida.T}</span>
-                              <span>P={medida.P}</span>
+                              {/* Multi-grade: exibir todas as grades */}
+                              {medida.grades && medida.grades.length > 0 ? (
+                                medida.grades.map((grade, idx) => (
+                                  <span key={idx} className="grade-item">
+                                    T={grade.tamanho} P={grade.quantidade}
+                                  </span>
+                                ))
+                              ) : (
+                                <>
+                                  <span>T={medida.T}</span>
+                                  <span>P={medida.P}</span>
+                                </>
+                              )}
                             </div>
                           ))}
                         </div>
@@ -708,8 +770,19 @@ function CalculoMedioPeca(): React.JSX.Element {
                           <span>Pág {medida.pagina}:</span>
                           <span>L={medida.LARGURA}cm</span>
                           <span>C={medida.COMPRIMENTO}cm</span>
-                          <span>T={medida.T}</span>
-                          <span>P={medida.P}</span>
+                          {/* Multi-grade: exibir todas as grades */}
+                          {medida.grades && medida.grades.length > 0 ? (
+                            medida.grades.map((grade, idx) => (
+                              <span key={idx} className="grade-item">
+                                T={grade.tamanho} P={grade.quantidade}
+                              </span>
+                            ))
+                          ) : (
+                            <>
+                              <span>T={medida.T}</span>
+                              <span>P={medida.P}</span>
+                            </>
+                          )}
                         </div>
                       ))}
                     </div>

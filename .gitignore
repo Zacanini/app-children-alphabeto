@@ -94,3 +94,8 @@ coverage/
 Thumbs.db
 ehthumbs.db
 Desktop.ini
+
+.json
+.db
+.sqlite
+.sqlite3

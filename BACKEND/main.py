@@ -71,7 +71,7 @@ async def create_upload_file(
         # 4. Definir as Bounding Boxes (áreas de interesse no PDF)
         # Formato: (x0, y0, x1, y1)
         bounding_boxes = {
-            "codigo": (494.89, 20.10, 511.38, 340.96),           # Código original
+            "codigo": (494.89, 20.10, 511.38, 370.96),           # Código original
             "titulo": (550.04, 20.16, 600.34, 340.96),           # Sarja Denver · Renovatex
             "quantidade_metragem": (497.33, 350.44, 547.63, 700.0)  # 121xHortelã 165,77mts (posição 1)
         }

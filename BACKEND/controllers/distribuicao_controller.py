@@ -143,12 +143,8 @@ async def obter_informacoes(
         "modulo": "Distribuição de Tecido",
         "versao": "1.0.0",
         "descricao": "Calcula viabilidade e otimiza distribuição de tecido para produção",
-        "formula_perda": "(kg_disponivel / 18) × gramatura_metro / 1000",
-        "regras_arredondamento": {
-            "descricao": "Perda sempre arredondada para 0.5 kg ou 1.0 kg",
-            "regra_1": "Se perda < 0.5 kg → 0.5 kg",
-            "regra_2": "Se perda ≥ 0.5 kg → 1.0 kg"
-        },
+        "formula_perda": "Sem perda fixa: usamos o kg informado (já com tara)",
+        "regras_arredondamento": {},
         "estrategia_otimizacao": {
             "prioridade_1": "Páginas com distribuição dupla (múltiplos tamanhos)",
             "prioridade_2": "Ordenação por tamanho (maior primeiro)",

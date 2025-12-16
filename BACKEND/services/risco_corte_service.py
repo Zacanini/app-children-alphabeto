@@ -9,6 +9,7 @@ from models.risco_corte import (
     RiscoCorteCreate,
     RiscoCorteResponse,
     MedidaPagina,
+    GradeItem,
     DistribuicaoTamanho,
     CalculoIntermediario,
     ModeloGrupo,
@@ -111,8 +112,15 @@ class RiscoCorteService:
         # 2. Calcular peso total em kg (converter cm -> m e multiplicar pela gramatura g/m, depois para kg)
         peso_total_kg = (comprimento_total_cm / 100) * gramatura_metro / 1000
         
-        # 3. Calcular quantidade total de peças
-        quantidade_total_pecas = sum(m.P for m in medidas_processadas)
+        # 3. Calcular quantidade total de peças (usando grades ou P para retrocompatibilidade)
+        quantidade_total_pecas = 0
+        for m in medidas_processadas:
+            # Se tem grades, soma todas as quantidades
+            if m.grades and len(m.grades) > 0:
+                quantidade_total_pecas += sum(g.quantidade for g in m.grades)
+            else:
+                # Fallback para campo P (retrocompatibilidade)
+                quantidade_total_pecas += m.P
         
         if quantidade_total_pecas == 0:
             raise ValueError("Quantidade total de peças não pode ser zero")
@@ -157,6 +165,7 @@ class RiscoCorteService:
     ) -> List[DistribuicaoTamanho]:
         """
         Calcula a distribuição agregada de tamanhos a partir das medidas.
+        Suporta multi-grade: itera sobre todas as grades de cada medida.
         
         Args:
             medidas: Lista de medidas processadas
@@ -169,9 +178,17 @@ class RiscoCorteService:
         distribuicao_dict: Dict[str, int] = {}
         
         for medida in medidas:
-            tamanho = medida.T
-            quantidade = medida.P
-            distribuicao_dict[tamanho] = distribuicao_dict.get(tamanho, 0) + quantidade
+            # Se tem grades, iterar sobre todas
+            if medida.grades and len(medida.grades) > 0:
+                for grade in medida.grades:
+                    tamanho = grade.tamanho
+                    quantidade = grade.quantidade
+                    distribuicao_dict[tamanho] = distribuicao_dict.get(tamanho, 0) + quantidade
+            else:
+                # Fallback para T/P (retrocompatibilidade)
+                tamanho = medida.T
+                quantidade = medida.P
+                distribuicao_dict[tamanho] = distribuicao_dict.get(tamanho, 0) + quantidade
         
         # Converter para lista de DistribuicaoTamanho com percentuais
         distribuicao: List[DistribuicaoTamanho] = []

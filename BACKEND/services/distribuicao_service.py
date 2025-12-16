@@ -33,49 +33,12 @@ class DistribuicaoService:
     @staticmethod
     def calcular_perda(kg_disponivel: float, gramatura_metro: float) -> float:
         """
-        Calcula a perda de tecido baseada na fórmula fornecida.
-        
-        Fórmula: (kg_disponivel / 18) * gramatura_metro
-        Resultado em gramas, converter para kg depois
-        
-        Regra de arredondamento:
-        - Se perda < 0.5 kg → arredonda para 0.5 kg
-        - Se perda >= 0.5 kg → arredonda para 1.0 kg
-        
-        Args:
-            kg_disponivel: Kg de tecido disponível
-            gramatura_metro: Gramatura do tecido em g/m
-        
-        Returns:
-            Perda calculada em kg (0.5 ou 1.0)
-        
-        Exemplos:
-            kg_disponivel=7.0, gramatura_metro=180
-            perda_gramas = (7.0 / 18) * 180 = 70.0 gramas = 0.07 kg
-            resultado = 0.5 kg (< 0.5, então 0.5)
-            
-            kg_disponivel=50.0, gramatura_metro=180
-            perda_gramas = (50.0 / 18) * 180 = 500 gramas = 0.5 kg
-            resultado = 1.0 kg (>= 0.5, então 1.0)
-            
-            kg_disponivel=100.0, gramatura_metro=200
-            perda_gramas = (100.0 / 18) * 200 = 1111 gramas = 1.111 kg
-            resultado = 1.0 kg (>= 0.5, então 1.0)
+        Calcula a perda de tecido.
+
+        Regra atual de negócio: não aplicar perda fixa adicional; toda
+        redução de peso já veio do front via tara por rolo.
         """
-        if kg_disponivel <= 0 or gramatura_metro <= 0:
-            return 0.0
-        
-        # Calcular perda em gramas primeiro (fórmula original)
-        perda_gramas = (kg_disponivel / 18.0) * gramatura_metro
-        
-        # Converter para kg
-        perda_kg = perda_gramas / 1000.0
-        
-        # Regra: abaixo de 0.5 = 0.5, acima ou igual a 0.5 = 1.0
-        if perda_kg < 0.5:
-            return 0.5
-        else:
-            return 1.0
+        return 0.0
     
     @staticmethod
     def calcular_kg_disponivel_ajustado(kg_disponivel: float, perda: float) -> float:

@@ -1,27 +1,50 @@
 import re
-from typing import Optional, Dict, Any, Tuple
+from typing import Optional, Dict, Any, Tuple, List
+
+
+class GradeItem:
+    """Representa um par Tamanho/Quantidade em um risco multi-grade"""
+    
+    def __init__(self, tamanho: str, quantidade: int):
+        self.tamanho = tamanho  # T - pode ser numérico (2, 4, 6) ou alfabético (P, M, G)
+        self.quantidade = quantidade  # P - quantidade de peças deste tamanho
+    
+    def to_dict(self) -> Dict[str, Any]:
+        return {"tamanho": self.tamanho, "quantidade": self.quantidade}
 
 
 class TextParser:
     """Parser para extrair dados estruturados de strings com padrões conhecidos"""
     
+    # Pattern para capturar pares TAM*QTD (suporta tamanhos alfanuméricos como P, M, G, GG, 2, 4, 10)
+    GRADE_PATTERN = re.compile(r'([\w]+)\*\s*(\d+)')
+    
+    # Pattern para extrair N (quantidade de itens no risco) - primeiro número isolado antes das grades
+    N_PATTERN = re.compile(r'^(\d+)\s+')
+    
     @staticmethod
-    def parse_ntp_values(ntp_string: str) -> Optional[Dict[str, str]]:
+    def parse_ntp_multi_grade(ntp_string: str) -> Optional[Dict[str, Any]]:
         """
-        Parse da string NTP para extrair os 3 valores individuais.
+        Parse da string NTP para extrair N e TODAS as grades (T*P) - Suporta multi-grade.
         
-        Formato esperado: "N T* P" onde:
+        Formato esperado: "N T1*P1 [T2*P2 ...]" onde:
         - N = Quantidade de itens no risco
-        - T = Tamanho da peça riscada (ex: 2, 4, 6, P, M, G, GG)
-        - P = Quantidade de peças
+        - T = Tamanho da peça (numérico: 2, 4, 6, 10 OU alfabético: P, M, G, GG)
+        - P = Quantidade de peças deste tamanho
         
-        Exemplo: "18 2* 2" -> N=18, T=2, P=2 (18 itens, tamanho 2, 2 peças)
+        Exemplos:
+            "12 4* 1 10* 3" -> N=12, grades=[{T:4, P:1}, {T:10, P:3}], total_pecas=4
+            "18 2* 2" -> N=18, grades=[{T:2, P:2}], total_pecas=2
+            "15 P* 2 M* 3 G* 1" -> N=15, grades=[{T:P, P:2}, {T:M, P:3}, {T:G, P:1}]
         
         Retorna:
         {
-            "N": "18",
-            "T": "2",
-            "P": "2"
+            "N": 12,
+            "grades": [{"tamanho": "4", "quantidade": 1}, {"tamanho": "10", "quantidade": 3}],
+            "tem_multiplas_grades": True,
+            "total_pecas": 4,
+            "T": "4",  # Alias retrocompatível (primeiro item)
+            "P": 1     # Alias retrocompatível (primeiro item)
         }
         
         Se não corresponder ao padrão, retorna None.
@@ -29,20 +52,75 @@ class TextParser:
         if not ntp_string or not isinstance(ntp_string, str):
             return None
         
-        # Pattern que captura: N T* P
-        # Aceita espaços variáveis e asterisco opcional
-        ntp_pattern = r'(?P<N>\d+)\s+(?P<T>\d+)\*?\s*(?P<P>\d+)'
+        # Normalizar: remover espaços extras e prefixo "NTP:"
+        clean = ntp_string.strip()
+        if clean.upper().startswith('NTP:'):
+            clean = clean[4:].strip()
         
-        match = re.search(ntp_pattern, ntp_string)
+        # 1. Extrair N (primeiro número antes das grades)
+        n_match = TextParser.N_PATTERN.match(clean)
+        if not n_match:
+            return None
         
-        if match:
-            return {
-                "N": match.group('N').strip(),
-                "T": match.group('T').strip(),
-                "P": match.group('P').strip()
-            }
+        n_value = int(n_match.group(1))
         
-        return None
+        # 2. Extrair TODAS as grades (pattern: TAM*QTD)
+        grades_raw = TextParser.GRADE_PATTERN.findall(clean)
+        
+        if not grades_raw:
+            return None
+        
+        # 3. Construir lista de grades
+        grades = [
+            {"tamanho": tam.strip(), "quantidade": int(qtd)}
+            for tam, qtd in grades_raw
+        ]
+        
+        # 4. Calcular total de peças (soma de todas as quantidades)
+        total_pecas = sum(g["quantidade"] for g in grades)
+        
+        return {
+            "N": str(n_value),  # String para compatibilidade
+            "grades": grades,
+            "tem_multiplas_grades": len(grades) > 1,
+            "total_pecas": total_pecas,
+            # Aliases para compatibilidade retroativa (primeiro item)
+            "T": grades[0]["tamanho"] if grades else None,
+            "P": str(grades[0]["quantidade"]) if grades else None,
+        }
+    
+    @staticmethod
+    def parse_ntp_values(ntp_string: str) -> Optional[Dict[str, str]]:
+        """
+        Parse da string NTP para extrair os valores (agora usa multi-grade internamente).
+        
+        RETROCOMPATÍVEL: Mantém assinatura original mas agora inclui 'grades' no retorno.
+        
+        Formato esperado: "N T1*P1 [T2*P2 ...]" onde:
+        - N = Quantidade de itens no risco
+        - T = Tamanho da peça riscada (ex: 2, 4, 6, P, M, G, GG)
+        - P = Quantidade de peças
+        
+        Exemplo: "18 2* 2" -> N=18, T=2, P=2 (18 itens, tamanho 2, 2 peças)
+        Exemplo Multi-Grade: "12 4* 1 10* 3" -> N=12, T=4, P=1, grades=[{4,1}, {10,3}]
+        
+        Retorna dict com N, T, P (strings) + grades (list) + total_pecas (int)
+        Se não corresponder ao padrão, retorna None.
+        """
+        result = TextParser.parse_ntp_multi_grade(ntp_string)
+        
+        if not result:
+            return None
+        
+        # Retornar no formato esperado (strings para N, T, P) + novos campos
+        return {
+            "N": result["N"],
+            "T": result["T"],
+            "P": result["P"],
+            "grades": result["grades"],
+            "tem_multiplas_grades": result["tem_multiplas_grades"],
+            "total_pecas": result["total_pecas"]
+        }
     
     @staticmethod
     def parse_ntp_distribuicao(ntp_string: str) -> Tuple[bool, Dict[str, int]]:
@@ -54,6 +132,7 @@ class TextParser:
         - "NTP: 26 8*2" -> Um tamanho: {"8": 2}
         - "NTP: 27 2*1 6*2" -> Múltiplos tamanhos: {"2": 1, "6": 2}
         - "NTP: 30 4*3 10*1" -> Múltiplos tamanhos: {"4": 3, "10": 1}
+        - "NTP: 15 P*2 M*3 G*1" -> Tamanhos alfabéticos: {"P": 2, "M": 3, "G": 1}
         
         Args:
             ntp_string: String NTP completa extraída do PDF
@@ -74,9 +153,9 @@ class TextParser:
         ntp_clean = re.sub(r'^NTP:\s*', '', ntp_string, flags=re.IGNORECASE).strip()
         
         # Pattern para capturar pares de tamanho*quantidade
-        # Formato: TAMANHO*QUANTIDADE
-        # Exemplos: "2*1", "6*2", "10*3"
-        pattern = r'(\d+)\*\s*(\d+)'
+        # Formato: TAMANHO*QUANTIDADE (suporta alfanuméricos como P, M, G, GG)
+        # Exemplos: "2*1", "6*2", "10*3", "P*2", "GG*1"
+        pattern = r'([\w]+)\*\s*(\d+)'
         
         matches = re.findall(pattern, ntp_clean)
         

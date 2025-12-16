@@ -1,0 +1,70 @@
+📋 [PDF] Processando página: 5 
+{
+    "page_number": 5,
+    "text": "M: F63450EBLU.R05 L:202.16 A:162.01 NTP: 12 4* 1 10* 3",
+    "has_content": true,
+    "used_fallback": false,
+    "parsed": {
+        "M": "F63450EBLU.R05",
+        "modelo_base": "F63450EBLU",
+        "COMPRIMENTO": "202.16",
+        "LARGURA": "162.01",
+        "NTP": "12 4* 1 10* 3",
+        "raw": "M: F63450EBLU.R05 L:202.16 A:162.01 NTP: 12 4* 1 10* 3",
+        "N": "12",
+        "T": "4",
+        "P": "1"
+    }
+}
+[PDF] Dados parseados encontrados:
+{
+    "M": "F63450EBLU.R05",
+    "modelo_base": "F63450EBLU",
+    "COMPRIMENTO": "202.16",
+    "LARGURA": "162.01",
+    "NTP": "12 4* 1 10* 3",
+    "raw": "M: F63450EBLU.R05 L:202.16 A:162.01 NTP: 12 4* 1 10* 3",
+    "N": "12",
+    "T": "4",
+    "P": "1"
+}
+[PDF] Medida adicionada: 
+{
+    "pagina": 5,
+    "M": "F63450EBLU.R05",
+    "modelo_base": "F63450EBLU",
+    "COMPRIMENTO": 202.16,
+    "LARGURA": 162.01,
+    "N": 12,
+    "T": "4",
+    "P": 1
+}
+📋 [PDF] Processando página: 6 
+{
+    "page_number": 6,
+    "text": "M: F63450EBLU.R06 L:212.10 A:162.11 NTP: 12 2* 1 12* 3",
+    "has_content": true,
+    "used_fallback": false,
+    "parsed": {
+        "M": "F63450EBLU.R06",
+        "modelo_base": "F63450EBLU",
+        "COMPRIMENTO": "212.10",
+        "LARGURA": "162.11",
+        "NTP": "12 2* 1 12* 3",
+        "raw": "M: F63450EBLU.R06 L:212.10 A:162.11 NTP: 12 2* 1 12* 3",
+        "N": "12",
+        "T": "2",
+        "P": "1"
+    }
+}
+ [PDF] Medida adicionada:
+ {
+    "pagina": 6,
+    "M": "F63450EBLU.R06",
+    "modelo_base": "F63450EBLU",
+    "COMPRIMENTO": 212.1,
+    "LARGURA": 162.11,
+    "N": 12,
+    "T": "2",
+    "P": 1
+}

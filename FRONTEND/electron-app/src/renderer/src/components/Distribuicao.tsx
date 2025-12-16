@@ -19,6 +19,8 @@ import type {
 } from '../types/distribuicao.types'
 import '../styles/components/Distribuicao.css'
 
+const TARA_POR_ROLO_KG = 1
+
 function Distribuicao(): React.JSX.Element {
   // Estado do wizard
   const [currentStep, setCurrentStep] = useState<DistribuicaoStep>('selecao-risco')
@@ -27,6 +29,7 @@ function Distribuicao(): React.JSX.Element {
   const [riscosDisponiveis, setRiscosDisponiveis] = useState<RiscoCorteOption[]>([])
   const [riscoSelecionado, setRiscoSelecionado] = useState<RiscoCorteOption | null>(null)
   const [kgDisponivel, setKgDisponivel] = useState<string>('')
+  const [rollQuantity, setRollQuantity] = useState<string>('1')
   const [demandaTamanhos, setDemandaTamanhos] = useState<Record<string, string>>({})
   const [tamanhos, setTamanhos] = useState<string[]>([])
   
@@ -38,6 +41,7 @@ function Distribuicao(): React.JSX.Element {
   const [errorMessage, setErrorMessage] = useState('')
   const [showHelp, setShowHelp] = useState(false)
   const [kgTouched, setKgTouched] = useState(false)
+  const [rollTouched, setRollTouched] = useState(false)
   const [successMessage, setSuccessMessage] = useState('')
 
   // Carregar riscos ao montar componente
@@ -134,6 +138,18 @@ function Distribuicao(): React.JSX.Element {
       setErrorMessage('Informe uma quantidade válida de kg disponível')
       return
     }
+
+    const rollQty = parseInt(rollQuantity)
+    if (isNaN(rollQty) || rollQty <= 0) {
+      setErrorMessage('Informe a quantidade de rolos')
+      return
+    }
+
+    const kgAposTara = kg - rollQty * TARA_POR_ROLO_KG
+    if (kgAposTara <= 0) {
+      setErrorMessage('Kg disponível após descontar a tara dos rolos deve ser maior que zero')
+      return
+    }
     
     setCurrentStep('entrada-dados')
   }
@@ -164,9 +180,19 @@ function Distribuicao(): React.JSX.Element {
     setIsCalculating(true)
     
     try {
+      const kgBase = parseFloat(kgDisponivel)
+      const rollQty = parseInt(rollQuantity || '0')
+      const kgDisponivelAjustado = kgBase - rollQty * TARA_POR_ROLO_KG
+
+      if (isNaN(kgDisponivelAjustado) || kgDisponivelAjustado <= 0) {
+        setErrorMessage('Kg disponível após tara deve ser maior que zero')
+        setIsCalculating(false)
+        return
+      }
+
       const request: DistribuicaoRequest = {
         risco_corte_id: riscoSelecionado!.id,
-        kg_disponivel: parseFloat(kgDisponivel),
+        kg_disponivel: kgDisponivelAjustado,
         demanda_tamanhos: demandaNumeros
       }
       
@@ -204,12 +230,14 @@ function Distribuicao(): React.JSX.Element {
     setCurrentStep('selecao-risco')
     setRiscoSelecionado(null)
     setKgDisponivel('')
+    setRollQuantity('1')
     setDemandaTamanhos({})
     setTamanhos([])
     setResultado(null)
     setErrorMessage('')
     setSuccessMessage('')
     setKgTouched(false)
+    setRollTouched(false)
   }
 
   // ============================================
@@ -377,6 +405,14 @@ function Distribuicao(): React.JSX.Element {
     }
   }, [])
 
+  const handleAlterarRollQuantity = useCallback((value: string): void => {
+    if (value === '' || /^\d+$/.test(value)) {
+      setRollQuantity(value)
+      setRollTouched(true)
+      setErrorMessage('')
+    }
+  }, [])
+
   const handleAlterarDemanda = useCallback((tamanho: string, value: string): void => {
     // Permitir apenas números inteiros
     if (value === '' || /^\d+$/.test(value)) {
@@ -407,6 +443,22 @@ function Distribuicao(): React.JSX.Element {
     }
     return { isValid: true, message: 'Quantidade válida' }
   }, [kgDisponivel, kgTouched])
+
+  const rollValidation = useMemo(() => {
+    if (!rollTouched) return { isValid: true, message: '' }
+
+    const qty = parseInt(rollQuantity || '0')
+    if (!rollQuantity) {
+      return { isValid: false, message: 'Campo obrigatório' }
+    }
+    if (isNaN(qty) || qty <= 0) {
+      return { isValid: false, message: 'Valor deve ser maior que zero' }
+    }
+    if (qty > 1000) {
+      return { isValid: false, message: 'Valor muito alto (máx: 1000 rolos)' }
+    }
+    return { isValid: true, message: 'Quantidade válida' }
+  }, [rollQuantity, rollTouched])
 
   const calcularTotalDemanda = useCallback((): number => {
     return Object.values(demandaTamanhos).reduce(
@@ -527,25 +579,67 @@ function Distribuicao(): React.JSX.Element {
             </small>
           </div>
 
-          {/* Preview da Perda */}
-          {riscoSelecionado && kgValidation.isValid && parseFloat(kgDisponivel) > 0 && (
+          {/* Quantidade de Rolos */}
+          <div className="form-group">
+            <label htmlFor="roll-qty-input" className="form-label-required">
+              Quantidade de Rolos:
+              <span className="tooltip-icon" title="Informe quantos rolos serão usados. Cada rolo tem tara fixa de 1 kg.">
+                ℹ️
+              </span>
+            </label>
+            <div className="input-with-validation">
+              <input
+                id="roll-qty-input"
+                type="text"
+                value={rollQuantity}
+                onChange={(e) => handleAlterarRollQuantity(e.target.value)}
+                onBlur={() => setRollTouched(true)}
+                placeholder="Ex: 10"
+                className={`form-control ${
+                  rollTouched
+                    ? rollValidation.isValid
+                      ? 'is-valid'
+                      : 'is-invalid'
+                    : ''
+                }`}
+              />
+              {rollTouched && !rollValidation.isValid && (
+                <span className="validation-error">{rollValidation.message}</span>
+              )}
+              {rollTouched && rollValidation.isValid && rollQuantity && (
+                <span className="validation-success">✓ {rollValidation.message}</span>
+              )}
+            </div>
+            <small className="form-hint">
+              Tara total aplicada: {rollQuantity ? parseInt(rollQuantity || '0') * TARA_POR_ROLO_KG : 0} kg
+            </small>
+          </div>
+
+          {/* Preview considerando apenas tara por rolo (sem perda fixa) */}
+          {riscoSelecionado && kgValidation.isValid && rollValidation.isValid && parseFloat(kgDisponivel) > 0 && (
             <div className="preview-card slide-down">
               <h4>📊 Preview do Cálculo</h4>
-              <div className="preview-item">
-                <span>Perda estimada:</span>
-                <span className="preview-value">
-                  {parseFloat(kgDisponivel) < 0.5 ? '0.5' : '1.0'} kg
-                </span>
-              </div>
-              <div className="preview-item">
-                <span>Tecido após perda:</span>
-                <span className="preview-value highlight">
-                  {(parseFloat(kgDisponivel) - (parseFloat(kgDisponivel) < 0.5 ? 0.5 : 1.0)).toFixed(2)} kg
-                </span>
-              </div>
-              <small className="preview-note">
-                * Valores finais podem variar após o cálculo completo
-              </small>
+              {(() => {
+                const kgBase = parseFloat(kgDisponivel)
+                const qty = parseInt(rollQuantity || '0') || 0
+                const taraTotal = qty * TARA_POR_ROLO_KG
+                const kgAposTara = kgBase - taraTotal
+                return (
+                  <>
+                    <div className="preview-item">
+                      <span>Tara total ({qty} rolo{qty === 1 ? '' : 's'}):</span>
+                      <span className="preview-value">{taraTotal.toFixed(2)} kg</span>
+                    </div>
+                    <div className="preview-item">
+                      <span>Tecido após tara:</span>
+                      <span className="preview-value">{kgAposTara.toFixed(2)} kg</span>
+                    </div>
+                    <small className="preview-note">
+                      * Apenas tara de rolos considerada aqui; perdas adicionais dependem do cálculo completo
+                    </small>
+                  </>
+                )
+              })()}
             </div>
           )}
 
@@ -553,7 +647,7 @@ function Distribuicao(): React.JSX.Element {
           <div className="button-group">
             <button
               onClick={handleProximoEtapa1}
-              disabled={!riscoSelecionado || !kgValidation.isValid}
+              disabled={!riscoSelecionado || !kgValidation.isValid || !rollValidation.isValid}
               className="btn btn-primary btn-large"
             >
               Próximo: Definir Demanda →
@@ -584,6 +678,10 @@ function Distribuicao(): React.JSX.Element {
           <div className="summary-item">
             <span className="summary-label">Tecido Disponível:</span>
             <span className="summary-value highlight">{kgDisponivel} kg</span>
+          </div>
+          <div className="summary-item">
+            <span className="summary-label">Qtd. Rolos:</span>
+            <span className="summary-value">{rollQuantity}</span>
           </div>
           <div className="summary-item">
             <span className="summary-label">Gramatura:</span>
