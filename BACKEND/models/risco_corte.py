@@ -58,7 +58,10 @@ class DistribuicaoTamanho(BaseModel):
 class CalculoIntermediario(BaseModel):
     """Informações intermediárias do cálculo para transparência"""
     largura_total_cm: float = Field(..., description="Soma de todas as larguras arredondadas + 3cm")
-    peso_total_kg: float = Field(..., description="Peso total em kg (largura_total / gramatura)")
+    peso_total_kg: float = Field(
+        ...,
+        description="Peso total em kg = (largura_total_cm/100) * gramatura_metro / 1000"
+    )
     quantidade_total_pecas: int = Field(..., gt=0, description="Total de peças produzidas")
     peso_medio_sem_seguranca: float = Field(..., description="Peso médio antes de adicionar 1g")
     peso_medio_final: int = Field(..., description="Peso médio final em gramas (arredondado + 1g)")

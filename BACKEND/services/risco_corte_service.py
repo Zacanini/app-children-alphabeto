@@ -108,8 +108,8 @@ class RiscoCorteService:
             medidas_processadas.append(medida_processada)
             comprimento_total_cm += comprimento_arredondado
         
-        # 2. Calcular peso total em kg (usando COMPRIMENTO como base)
-        peso_total_kg = comprimento_total_cm / gramatura_metro
+        # 2. Calcular peso total em kg (converter cm -> m e multiplicar pela gramatura g/m, depois para kg)
+        peso_total_kg = (comprimento_total_cm / 100) * gramatura_metro / 1000
         
         # 3. Calcular quantidade total de peças
         quantidade_total_pecas = sum(m.P for m in medidas_processadas)
