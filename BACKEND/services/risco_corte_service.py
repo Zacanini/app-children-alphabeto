@@ -73,7 +73,7 @@ class RiscoCorteService:
         paginas_duplas: List[int] = []
         
         for medida in medidas_por_pagina:
-            largura_arredondada = math.ceil(medida.COMPRIMENTO) + 3
+            comprimento_arredondado = math.ceil(medida.COMPRIMENTO) + 3
             
             # NOVO: Analisar NTP para identificar distribuição dupla
             tem_distribuicao_dupla = False
@@ -100,13 +100,13 @@ class RiscoCorteService:
                 N=medida.N,
                 T=medida.T,
                 P=medida.P,
-                largura_arredondada=largura_arredondada,
+                comprimento_arredondado=comprimento_arredondado,
                 tem_distribuicao_dupla=tem_distribuicao_dupla,
                 tamanhos_na_pagina=tamanhos_na_pagina,
                 ntp_original=ntp_original
             )
             medidas_processadas.append(medida_processada)
-            comprimento_total_cm += largura_arredondada
+            comprimento_total_cm += comprimento_arredondado
         
         # 2. Calcular peso total em kg (usando COMPRIMENTO como base)
         peso_total_kg = comprimento_total_cm / gramatura_metro

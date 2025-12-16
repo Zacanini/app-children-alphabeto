@@ -13,7 +13,7 @@ from datetime import datetime
 
 # Mock das classes necessárias
 class MedidaPagina:
-    def __init__(self, pagina, M, COMPRIMENTO, LARGURA, N, T, P, largura_arredondada,
+    def __init__(self, pagina, M, COMPRIMENTO, LARGURA, N, T, P, comprimento_arredondado,
                  tem_distribuicao_dupla, tamanhos_na_pagina, ntp_original):
         self.pagina = pagina
         self.M = M
@@ -22,7 +22,7 @@ class MedidaPagina:
         self.N = N
         self.T = T
         self.P = P
-        self.largura_arredondada = largura_arredondada
+        self.comprimento_arredondado = comprimento_arredondado
         self.tem_distribuicao_dupla = tem_distribuicao_dupla
         self.tamanhos_na_pagina = tamanhos_na_pagina
         self.ntp_original = ntp_original
@@ -302,7 +302,7 @@ def criar_risco_mock_simples():
             N=18,
             T="2",
             P=2,
-            largura_arredondada=83.0,
+            comprimento_arredondado=83.0,
             tem_distribuicao_dupla=False,
             tamanhos_na_pagina={},
             ntp_original="NTP: 18 2*2"
@@ -315,7 +315,7 @@ def criar_risco_mock_simples():
             N=20,
             T="4",
             P=2,
-            largura_arredondada=88.0,
+            comprimento_arredondado=88.0,
             tem_distribuicao_dupla=False,
             tamanhos_na_pagina={},
             ntp_original="NTP: 20 4*2"
@@ -328,7 +328,7 @@ def criar_risco_mock_simples():
             N=22,
             T="6",
             P=2,
-            largura_arredondada=93.0,
+            comprimento_arredondado=93.0,
             tem_distribuicao_dupla=False,
             tamanhos_na_pagina={},
             ntp_original="NTP: 22 6*2"
@@ -377,7 +377,7 @@ def criar_risco_mock_duplo():
             N=24,
             T="6",
             P=3,  # Será sobrescrito pelo tamanhos_na_pagina
-            largura_arredondada=98.0,
+            comprimento_arredondado=98.0,
             tem_distribuicao_dupla=True,
             tamanhos_na_pagina={"6": 2, "2": 1},
             ntp_original="NTP: 24 6*2 2*1"
@@ -390,7 +390,7 @@ def criar_risco_mock_duplo():
             N=20,
             T="4",
             P=2,
-            largura_arredondada=88.0,
+            comprimento_arredondado=88.0,
             tem_distribuicao_dupla=False,
             tamanhos_na_pagina={},
             ntp_original="NTP: 20 4*2"

@@ -313,14 +313,14 @@ function CalculoMedioPeca(): React.JSX.Element {
         // NOVO FLUXO: Múltiplos modelos
         console.log('📊 [Cálculo] Processando MÚLTIPLOS modelos:', modelosAgrupados.length)
         
-        // Preparar grupos com largura_arredondada
+        // Preparar grupos com comprimento_arredondado
         const gruposComLargura = modelosAgrupados.map(grupo => ({
           modelo_base: grupo.modelo_base,
           paginas: grupo.paginas,
           quantidade_paginas: grupo.quantidade_paginas,
           medidas: grupo.medidas.map(medida => ({
             ...medida,
-            largura_arredondada: Math.ceil(medida.COMPRIMENTO) + 3
+            comprimento_arredondado: Math.ceil(medida.COMPRIMENTO) + 3
           }))
         }))
 
@@ -347,22 +347,22 @@ function CalculoMedioPeca(): React.JSX.Element {
         // FLUXO ORIGINAL: Modelo único
         console.log('📊 [Cálculo] Processando modelo ÚNICO')
         
-        // Adicionar largura_arredondada a cada medida (ceil(LARGURA) + 3)
-        const medidasComLarguraArredondada = medidasPorPagina.map(medida => ({
+        // Adicionar comprimento_arredondado a cada medida (ceil(COMPRIMENTO) + 3)
+        const medidasComComprimentoArredondado = medidasPorPagina.map(medida => ({
           ...medida,
-          largura_arredondada: Math.ceil(medida.COMPRIMENTO) + 3
+          comprimento_arredondado: Math.ceil(medida.COMPRIMENTO) + 3
         }))
 
         console.log('📊 [Cálculo] Enviando dados:', {
           nome_arquivo: nomeArquivo,
           gramatura_metro: gramatura,
-          medidas_por_pagina: medidasComLarguraArredondada
+          medidas_por_pagina: medidasComComprimentoArredondado
         })
 
         const payload = {
           nome_arquivo: nomeArquivo,
           gramatura_metro: gramatura,
-          medidas_por_pagina: medidasComLarguraArredondada,
+          medidas_por_pagina: medidasComComprimentoArredondado,
           pdf_base64: pdfBase64
         }
 

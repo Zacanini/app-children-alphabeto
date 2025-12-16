@@ -306,9 +306,9 @@ function HistoricoRiscos(): React.JSX.Element {
                         <span>Tamanho: {medida.T}</span>
                         <span>Peças: {medida.P}</span>
                       </div>
-                      {medida.largura_arredondada && (
+                      {medida.comprimento_arredondado && (
                         <div className="medida-footer">
-                          <small>Comprimento arredondado: {medida.largura_arredondada}cm</small>
+                          <small>Comprimento arredondado: {medida.comprimento_arredondado}cm</small>
                         </div>
                       )}
                     </div>

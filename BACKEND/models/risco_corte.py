@@ -1,3 +1,4 @@
+import math
 from pydantic import BaseModel, Field, validator
 from typing import Optional, Dict, List, Any
 from datetime import datetime
@@ -13,7 +14,11 @@ class MedidaPagina(BaseModel):
     N: int = Field(..., gt=0, description="Quantidade de itens no risco")
     T: str = Field(..., description="Tamanho da peça")
     P: int = Field(..., gt=0, description="Quantidade de peças deste tamanho")
-    largura_arredondada: float = Field(..., description="Largura arredondada (ceil) + 3cm")
+    comprimento_arredondado: Optional[float] = Field(
+        None,
+        alias="largura_arredondada",  # Compatibilidade com registros antigos
+        description="Comprimento arredondado (ceil(COMPRIMENTO) + 3cm)"
+    )
     
     # NOVO: Identificação de distribuição dupla (múltiplos tamanhos na mesma página)
     tem_distribuicao_dupla: bool = Field(
@@ -28,6 +33,19 @@ class MedidaPagina(BaseModel):
         None,
         description="String NTP original para referência"
     )
+
+    @validator('comprimento_arredondado', always=True)
+    def calcular_comprimento_arredondado(cls, v, values):
+        """Garante que o campo exista: ceil(COMPRIMENTO) + 3 se não vier no payload."""
+        if v is not None:
+            return v
+        comprimento = values.get('COMPRIMENTO')
+        if comprimento is None:
+            raise ValueError('COMPRIMENTO é obrigatório para calcular comprimento_arredondado')
+        return math.ceil(comprimento) + 3
+
+    class Config:
+        allow_population_by_field_name = True
 
 
 class DistribuicaoTamanho(BaseModel):
@@ -109,6 +127,7 @@ class RiscoCorteResponse(RiscoCorteCreate):
     
     class Config:
         from_attributes = True
+        allow_population_by_field_name = True
 
 
 class RiscoCorteListItem(BaseModel):
@@ -128,6 +147,7 @@ class RiscoCorteListItem(BaseModel):
     
     class Config:
         from_attributes = True
+        allow_population_by_field_name = True
 
 
 # ============================================

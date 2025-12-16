@@ -14,7 +14,7 @@ export interface MedidaPagina {
   N: number
   T: string
   P: number
-  largura_arredondada?: number
+  comprimento_arredondado?: number
 }
 
 export interface DistribuicaoTamanho {
