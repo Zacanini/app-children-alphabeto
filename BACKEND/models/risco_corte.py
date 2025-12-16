@@ -54,22 +54,24 @@ class MedidaPagina(BaseModel):
         """
         Se grades não estiver preenchido mas T/P estiverem, cria grades a partir deles.
         Se grades estiver preenchido, sincroniza T/P com o primeiro item.
+        Também popula tamanhos_na_pagina para compatibilidade com distribuicao_service.
         """
-        grades = values.get('grades', [])
+        grades = values.get('grades', None)
         t_value = values.get('T')
         p_value = values.get('P')
         
-        # Se grades veio vazio mas T e P têm valores válidos, criar grades
-        if not grades and t_value and p_value:
+        # Se grades veio vazio/None mas T e P têm valores válidos, criar grades
+        if (grades is None or (isinstance(grades, list) and len(grades) == 0)) and t_value and p_value:
             try:
                 p_int = int(p_value) if isinstance(p_value, str) else p_value
                 if p_int > 0:
                     values['grades'] = [{'tamanho': str(t_value), 'quantidade': p_int}]
+                    grades = values['grades']  # Atualizar referência local
             except (ValueError, TypeError):
                 pass
         
-        # Se grades existe, garantir que T e P estejam sincronizados
-        if grades and len(grades) > 0:
+        # Se grades existe e tem itens, garantir que T e P estejam sincronizados com primeiro item
+        if grades and isinstance(grades, list) and len(grades) > 0:
             first_grade = grades[0]
             if isinstance(first_grade, dict):
                 values['T'] = str(first_grade.get('tamanho', ''))
@@ -77,10 +79,29 @@ class MedidaPagina(BaseModel):
             elif hasattr(first_grade, 'tamanho'):
                 values['T'] = str(first_grade.tamanho)
                 values['P'] = first_grade.quantidade
-        
-        # Calcular tem_distribuicao_dupla
-        if len(grades) >= 2:
-            values['tem_distribuicao_dupla'] = True
+            
+            # Calcular tem_distribuicao_dupla se tem 2+ grades
+            if len(grades) >= 2:
+                values['tem_distribuicao_dupla'] = True
+            
+            # NOVO: Popular tamanhos_na_pagina a partir das grades
+            # (necessário para compatibilidade com distribuicao_service)
+            tamanhos_na_pagina = values.get('tamanhos_na_pagina', {})
+            if not tamanhos_na_pagina:
+                tamanhos_dict = {}
+                for grade in grades:
+                    if isinstance(grade, dict):
+                        tam = str(grade.get('tamanho', ''))
+                        qtd = grade.get('quantidade', 0)
+                    elif hasattr(grade, 'tamanho'):
+                        tam = str(grade.tamanho)
+                        qtd = grade.quantidade
+                    else:
+                        continue
+                    if tam:
+                        tamanhos_dict[tam] = qtd
+                if tamanhos_dict:
+                    values['tamanhos_na_pagina'] = tamanhos_dict
         
         return values
 
@@ -145,12 +166,20 @@ class RiscoCorteCreate(BaseModel):
     
     @validator('medidas_por_pagina')
     def validar_consistencia_quantidades(cls, v, values):
-        """Valida se as quantidades nas medidas batem com a distribuição"""
+        """Valida se as quantidades nas medidas batem com a distribuição (suporta multi-grade)"""
         if 'distribuicao_tamanhos' in values:
-            # Somar quantidades por tamanho das páginas
+            # Somar quantidades por tamanho das páginas (usando grades se disponível)
             quantidades_paginas: Dict[str, int] = {}
             for medida in v:
-                quantidades_paginas[medida.T] = quantidades_paginas.get(medida.T, 0) + medida.P
+                # Se tem grades, iterar sobre todas
+                if medida.grades and len(medida.grades) > 0:
+                    for grade in medida.grades:
+                        tamanho = grade.tamanho
+                        quantidade = grade.quantidade
+                        quantidades_paginas[tamanho] = quantidades_paginas.get(tamanho, 0) + quantidade
+                else:
+                    # Fallback para T/P (retrocompatibilidade)
+                    quantidades_paginas[medida.T] = quantidades_paginas.get(medida.T, 0) + medida.P
             
             # Comparar com distribuição
             quantidades_distribuicao = {dist.tamanho: dist.quantidade for dist in values['distribuicao_tamanhos']}

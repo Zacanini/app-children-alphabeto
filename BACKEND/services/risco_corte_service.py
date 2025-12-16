@@ -93,16 +93,23 @@ class RiscoCorteService:
                     paginas_duplas.append(medida.pagina)
             
             # Criar nova medida com comprimento arredondado e info de distribuição
+            # Preservar grades da medida original (multi-grade support)
+            grades_originais = []
+            if hasattr(medida, 'grades') and medida.grades:
+                grades_originais = medida.grades
+            
             medida_processada = MedidaPagina(
                 pagina=medida.pagina,
                 M=medida.M,
+                modelo_base=getattr(medida, 'modelo_base', ''),
                 COMPRIMENTO=medida.COMPRIMENTO,
                 LARGURA=medida.LARGURA,
                 N=medida.N,
+                grades=grades_originais,  # Passar grades para multi-grade
                 T=medida.T,
                 P=medida.P,
                 comprimento_arredondado=comprimento_arredondado,
-                tem_distribuicao_dupla=tem_distribuicao_dupla,
+                tem_distribuicao_dupla=tem_distribuicao_dupla or (len(grades_originais) > 1),
                 tamanhos_na_pagina=tamanhos_na_pagina,
                 ntp_original=ntp_original
             )

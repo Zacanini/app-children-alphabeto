@@ -90,14 +90,22 @@ function Distribuicao(): React.JSX.Element {
     try {
       const detalhes = await distribuicaoService.buscarRiscoCorteDetalhes(riscoSelecionado.id)
       
-      // Extrair tamanhos únicos das páginas (campo correto: medidas_por_pagina)
+      // Extrair tamanhos únicos das páginas (suporta multi-grade)
       const tamanhosSet = new Set<string>()
       detalhes.medidas_por_pagina?.forEach((medida: any) => {
-        // Adicionar o tamanho T da medida
-        if (medida.T) {
+        // MULTI-GRADE: Se tem grades, extrair todos os tamanhos delas
+        if (medida.grades && Array.isArray(medida.grades) && medida.grades.length > 0) {
+          medida.grades.forEach((grade: any) => {
+            if (grade.tamanho) {
+              tamanhosSet.add(String(grade.tamanho))
+            }
+          })
+        } else if (medida.T) {
+          // Fallback: usar T se não tem grades
           tamanhosSet.add(medida.T)
         }
-        // Também verificar tamanhos_na_pagina se existir
+        
+        // Também verificar tamanhos_na_pagina se existir (legado)
         if (medida.tamanhos_na_pagina) {
           Object.keys(medida.tamanhos_na_pagina).forEach((tamanho) => {
             tamanhosSet.add(tamanho)
@@ -105,7 +113,15 @@ function Distribuicao(): React.JSX.Element {
         }
       })
       
-      const tamanhosArray = Array.from(tamanhosSet).sort((a, b) => parseInt(a) - parseInt(b))
+      // Ordenar tamanhos: numéricos primeiro, depois alfabéticos
+      const tamanhosArray = Array.from(tamanhosSet).sort((a, b) => {
+        const aNum = parseInt(a)
+        const bNum = parseInt(b)
+        if (!isNaN(aNum) && !isNaN(bNum)) {
+          return aNum - bNum
+        }
+        return a.localeCompare(b)
+      })
       setTamanhos(tamanhosArray)
       
       // Inicializar demanda com zeros

@@ -14,6 +14,38 @@ from models.risco_corte import RiscoCorteResponse, MedidaPagina
 from repository.risco_corte_repository import RiscoCorteRepository
 
 
+# ========================================================================
+# HELPER: CONVERSÃO DE TAMANHO PARA ORDEM NUMÉRICA
+# ========================================================================
+
+def tamanho_para_ordem(tamanho: str) -> int:
+    """
+    Converte tamanho para valor numérico para ordenação decrescente.
+    
+    Regra de Negócio:
+    - Tamanhos numéricos: valor direto (2, 4, 6, 8, 10, 12...)
+    - Tamanhos alfabéticos: PP=50, P=100, M=200, G=300, GG=400, XG=500...
+    
+    Isso garante que tamanhos maiores tenham valores maiores.
+    
+    Args:
+        tamanho: String do tamanho (ex: "10", "P", "GG")
+    
+    Returns:
+        Valor numérico para ordenação
+    """
+    if tamanho.isdigit():
+        return int(tamanho)
+    
+    # Mapeamento de tamanhos alfabéticos (ordem crescente de tamanho físico)
+    mapa_alfabetico = {
+        'PP': 50, 'P': 100, 'M': 200, 'G': 300, 
+        'GG': 400, 'XG': 500, 'XGG': 600, 'EG': 700,
+        'EGG': 800, 'EXG': 900
+    }
+    return mapa_alfabetico.get(tamanho.upper(), 0)
+
+
 class DistribuicaoService:
     """Serviço para cálculo e otimização de distribuição de produção"""
     
@@ -102,25 +134,43 @@ class DistribuicaoService:
         mapa_tamanhos = {}  # tamanho -> lista de páginas que produzem esse tamanho
         
         for medida in risco.medidas_por_pagina:
+            # CORREÇÃO: Usar grades como fonte de verdade para tamanhos_na_pagina
+            # Isso garante compatibilidade com dados antigos salvos com tamanhos_na_pagina vazio
+            tamanhos_na_pagina = medida.tamanhos_na_pagina
+            if not tamanhos_na_pagina and medida.grades:
+                # Reconstruir tamanhos_na_pagina a partir de grades
+                tamanhos_na_pagina = {g.tamanho: g.quantidade for g in medida.grades}
+            
+            # Se ainda não tem tamanhos_na_pagina, usar T/P como fallback
+            if not tamanhos_na_pagina and medida.T and medida.P:
+                tamanhos_na_pagina = {medida.T: medida.P}
+            
+            # Determinar se é distribuição dupla (2+ tamanhos diferentes)
+            eh_dupla = len(tamanhos_na_pagina) >= 2 if tamanhos_na_pagina else medida.tem_distribuicao_dupla
+            
+            # DEBUG: Log para verificar
+            print(f"[DEBUG] Página {medida.pagina}: eh_dupla={eh_dupla}, tamanhos={tamanhos_na_pagina}")
+            
             # Classificar página
-            if medida.tem_distribuicao_dupla:
-                paginas_duplas.append((medida.pagina, medida, medida.tamanhos_na_pagina))
+            if eh_dupla:
+                paginas_duplas.append((medida.pagina, medida, tamanhos_na_pagina))
             else:
                 paginas_simples.append((medida.pagina, medida))
             
             # Mapear tamanhos para páginas
-            if medida.tem_distribuicao_dupla:
+            if eh_dupla:
                 # Múltiplos tamanhos
-                for tamanho in medida.tamanhos_na_pagina.keys():
+                for tamanho in tamanhos_na_pagina.keys():
                     if tamanho not in mapa_tamanhos:
                         mapa_tamanhos[tamanho] = []
                     mapa_tamanhos[tamanho].append(medida)
             else:
-                # Um tamanho
-                tamanho = medida.T
-                if tamanho not in mapa_tamanhos:
+                # Um tamanho - usar o primeiro da lista de tamanhos
+                tamanho = list(tamanhos_na_pagina.keys())[0] if tamanhos_na_pagina else medida.T
+                if tamanho and tamanho not in mapa_tamanhos:
                     mapa_tamanhos[tamanho] = []
-                mapa_tamanhos[tamanho].append(medida)
+                if tamanho:
+                    mapa_tamanhos[tamanho].append(medida)
         
         return {
             'paginas_duplas': paginas_duplas,
@@ -169,45 +219,68 @@ class DistribuicaoService:
         kg_gasto_total = 0.0
         total_chapas = 0
         
+        print(f"[DEBUG] === INÍCIO OTIMIZAR_DISTRIBUICAO ===")
+        print(f"[DEBUG] Demanda recebida: {demanda}")
+        print(f"[DEBUG] Kg disponível ajustado: {kg_disponivel_ajustado}")
+        
         # Criar lista de prioridades
-        # 1. Páginas duplas, ordenadas por maior tamanho
-        # 2. Páginas simples, ordenadas por maior tamanho
+        # REGRA DE NEGÓCIO - ORDEM DE PRIORIDADE ESTRITA:
+        # 1. Páginas DUPLAS (mistas) - SEMPRE primeiro, independente dos tamanhos
+        # 2. Páginas SIMPLES - ordenadas por tamanho DECRESCENTE
         
         paginas_duplas = risco_analise['paginas_duplas']
         paginas_simples = risco_analise['paginas_simples']
         
-        # Ordenar páginas duplas por maior tamanho
+        # Ordenar páginas duplas por maior tamanho (suporta numérico e alfabético)
         paginas_duplas_ordenadas = sorted(
             paginas_duplas,
-            key=lambda x: max(int(t) for t in x[2].keys() if t.isdigit()),
+            key=lambda x: max(tamanho_para_ordem(t) for t in x[2].keys()) if x[2] else 0,
             reverse=True
         )
         
-        # Ordenar páginas simples por tamanho
+        # Ordenar páginas simples por tamanho DECRESCENTE (suporta numérico e alfabético)
         paginas_simples_ordenadas = sorted(
             paginas_simples,
-            key=lambda x: int(x[1].T) if x[1].T.isdigit() else 0,
+            key=lambda x: tamanho_para_ordem(x[1].T) if x[1].T else 0,
             reverse=True
         )
         
         # Processar páginas duplas primeiro
+        print(f"[DEBUG] === PROCESSANDO PÁGINAS DUPLAS ({len(paginas_duplas_ordenadas)} páginas) ===")
         for pagina_num, medida, tamanhos_dict in paginas_duplas_ordenadas:
+            print(f"[DEBUG] Avaliando página {pagina_num}: tamanhos={tamanhos_dict}")
             # Verificar se ainda precisa de algum tamanho desta página
             tamanhos_necessarios = {t: q for t, q in tamanhos_dict.items() if demanda_restante.get(t, 0) > 0}
+            print(f"[DEBUG] Demanda restante para esses tamanhos: {tamanhos_necessarios}")
             
             if not tamanhos_necessarios:
+                print(f"[DEBUG] Página {pagina_num} PULADA: nenhum tamanho necessário")
                 continue  # Esta página não ajuda mais
             
-            # Calcular quantas chapas precisamos desta página
-            # Basear no tamanho que precisa de mais chapas
-            chapas_necessarias = 0
+            # CORREÇÃO: Para páginas duplas, identificar tamanhos EXCLUSIVOS
+            # (que só existem nesta página) e priorizar atendê-los
+            # 
+            # Estratégia: usar o MENOR número de chapas que atende pelo menos
+            # um tamanho completamente, para não estourar o kg
+            chapas_por_tamanho = {}
             for tamanho, qtd_por_chapa in tamanhos_necessarios.items():
                 demanda_tamanho = demanda_restante.get(tamanho, 0)
                 if demanda_tamanho > 0:
                     chapas_para_tamanho = math.ceil(demanda_tamanho / qtd_por_chapa)
-                    chapas_necessarias = max(chapas_necessarias, chapas_para_tamanho)
+                    chapas_por_tamanho[tamanho] = chapas_para_tamanho
+            
+            # Usar o MENOR número de chapas (para caber no kg disponível)
+            # Os outros tamanhos receberão produção parcial (bônus)
+            if chapas_por_tamanho:
+                chapas_necessarias = min(chapas_por_tamanho.values())
+            else:
+                chapas_necessarias = 0
+            
+            print(f"[DEBUG] Chapas por tamanho: {chapas_por_tamanho}")
+            print(f"[DEBUG] Chapas escolhidas (MIN): {chapas_necessarias}")
             
             if chapas_necessarias == 0:
+                print(f"[DEBUG] Página {pagina_num} PULADA: 0 chapas necessárias")
                 continue
             
             # Calcular kg gasto
@@ -217,10 +290,27 @@ class DistribuicaoService:
                 gramatura_metro
             )
             
-            # Verificar se não ultrapassa o disponível
-            if kg_gasto_total + kg_risco > kg_disponivel_ajustado:
-                # Não cabe mais, parar aqui
-                break
+            print(f"[DEBUG] Kg para página {pagina_num}: {kg_risco:.2f} (total até agora: {kg_gasto_total:.2f}, disponível: {kg_disponivel_ajustado:.2f})")
+            
+            # CORREÇÃO: Se não cabe todas as chapas, calcular quantas CABEM
+            kg_restante = kg_disponivel_ajustado - kg_gasto_total
+            if kg_risco > kg_restante:
+                # Calcular kg por chapa e quantas cabem
+                kg_por_chapa = DistribuicaoService.calcular_kg_risco(1, medida.LARGURA, gramatura_metro)
+                chapas_que_cabem = int(kg_restante / kg_por_chapa)
+                
+                print(f"[DEBUG] Ajustando chapas: {chapas_necessarias} -> {chapas_que_cabem} (cabem no kg restante)")
+                
+                if chapas_que_cabem <= 0:
+                    print(f"[DEBUG] Página {pagina_num} PULADA: não cabe nenhuma chapa")
+                    continue
+                
+                chapas_necessarias = chapas_que_cabem
+                kg_risco = DistribuicaoService.calcular_kg_risco(
+                    chapas_necessarias,
+                    medida.LARGURA,
+                    gramatura_metro
+                )
             
             # Calcular produção total desta página
             tamanhos_produzidos = {}
@@ -267,10 +357,22 @@ class DistribuicaoService:
                 gramatura_metro
             )
             
-            # Verificar se não ultrapassa o disponível
-            if kg_gasto_total + kg_risco > kg_disponivel_ajustado:
-                # Não cabe mais, parar
-                break
+            # CORREÇÃO: Se não cabe todas as chapas, calcular quantas CABEM
+            kg_restante = kg_disponivel_ajustado - kg_gasto_total
+            if kg_risco > kg_restante:
+                # Calcular kg por chapa e quantas cabem
+                kg_por_chapa = DistribuicaoService.calcular_kg_risco(1, medida.LARGURA, gramatura_metro)
+                chapas_que_cabem = int(kg_restante / kg_por_chapa)
+                
+                if chapas_que_cabem <= 0:
+                    continue  # Pular para próxima página
+                
+                chapas_necessarias = chapas_que_cabem
+                kg_risco = DistribuicaoService.calcular_kg_risco(
+                    chapas_necessarias,
+                    medida.LARGURA,
+                    gramatura_metro
+                )
             
             # Calcular produção
             qtd_total = qtd_por_chapa * chapas_necessarias
@@ -558,28 +660,11 @@ class DistribuicaoService:
                 gramatura_real = (resultado['kg_gasto'] * 1000) / pecas_total
                 mensagens.append(f"✓ Gramatura real calculada: {gramatura_real:.2f} g/peça")
         
-        # 7. Se ainda não viável, redistribuir proporcionalmente
+        # 7. Se ainda não viável, NÃO redistribuir - apenas informar
+        # (redistribuição proporcional removida por não respeitar prioridade de páginas duplas)
         if not resultado['viavel'] and resultado['kg_gasto'] > kg_ajustado:
-            mensagens.append("⚠ Ainda inviável, redistribuindo proporcionalmente...")
-            
-            pecas_total = sum(resultado['distribuicao_final'].values())
-            if pecas_total > 0:
-                gramatura_real = (resultado['kg_gasto'] * 1000) / pecas_total
-            else:
-                gramatura_real = risco.peso_medio_gramas_peca
-            
-            resultado = self.redistribuir_proporcional(
-                request.demanda_tamanhos,
-                kg_ajustado,
-                gramatura_real,
-                risco_analise,
-                risco.gramatura_metro,
-                risco
-            )
-            
-            tipo_ajuste = "redistribuicao_proporcional"
-            houve_ajuste = True
-            mensagens.append("✓ Distribuição ajustada proporcionalmente")
+            mensagens.append("⚠ Tecido insuficiente para atender toda a demanda")
+            mensagens.append("ℹ️ A distribuição mostra o máximo possível com o tecido disponível")
         
         # 8. Construir response
         viavel_final = resultado['viavel'] and resultado['kg_gasto'] <= kg_ajustado
