@@ -59,6 +59,16 @@ export interface DemandaTamanho {
   quantidade: number
 }
 
+/** Item da tabela comparativa Demanda vs Produção */
+export interface ComparacaoTamanhoItem {
+  tamanho: string
+  demandado: number
+  produzido: number
+  percentualMix: number  // % do total demandado
+  diferenca: number      // produzido - demandado
+  atendido: boolean      // true se produzido >= demandado
+}
+
 // ============================================
 // WIZARD STEP TYPES
 // ============================================

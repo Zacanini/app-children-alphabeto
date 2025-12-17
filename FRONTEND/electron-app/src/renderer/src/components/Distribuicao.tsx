@@ -796,87 +796,176 @@ function Distribuicao(): React.JSX.Element {
       resultado.kg_ajustado
     )
 
-    return (
-      <div className="distribuicao-etapa">
-        <h2>Etapa 3: Resultado da Distribuição</h2>
+    // Calcular comparação detalhada (ordenada numericamente)
+    const totalDemandado = Object.values(resultado.demanda_original).reduce((sum, q) => sum + q, 0)
+    const comparacaoItems = Object.keys(resultado.demanda_original)
+      .sort((a, b) => {
+        const aNum = parseInt(a)
+        const bNum = parseInt(b)
+        if (!isNaN(aNum) && !isNaN(bNum)) return aNum - bNum
+        return a.localeCompare(b)
+      })
+      .map((tamanho) => {
+        const demandado = resultado.demanda_original[tamanho]
+        const produzido = resultado.distribuicao_final[tamanho] || 0
+        const percentualMix = totalDemandado > 0 ? (demandado / totalDemandado) * 100 : 0
+        const diferenca = produzido - demandado
+        const atendido = produzido >= demandado
 
-        {/* Status de Viabilidade */}
-        <div className={`viabilidade-status ${resultado.viavel ? 'viavel' : 'inviavel'}`}>
-          <h3>{resultado.viavel ? '✅ Produção Viável' : '❌ Tecido Insuficiente'}</h3>
-          <p>
-            {resultado.viavel
-              ? 'Há tecido suficiente para produzir a demanda completa'
-              : 'Não há tecido suficiente - redistribuição proporcional aplicada'}
+        return {
+          tamanho,
+          demandado,
+          produzido,
+          percentualMix,
+          diferenca,
+          atendido
+        }
+      })
+
+    const totalProduzido = Object.values(resultado.distribuicao_final).reduce((sum, q) => sum + q, 0)
+
+    return (
+      <div className="distribuicao-etapa fade-in">
+        <div className="etapa-header">
+          <h2>Etapa 3: Resultado da Distribuição</h2>
+          <p className="etapa-description">
+            Análise completa do cálculo de distribuição de tecido
           </p>
         </div>
 
-        {/* Resumo de Tecido */}
-        <div className="resumo-tecido">
-          <h4>Resumo de Consumo:</h4>
-          <ul>
-            <li>
-              <strong>Kg Disponível Inicial:</strong>{' '}
-              {distribuicaoService.formatKg(resultado.kg_disponivel_inicial)}
-            </li>
-            <li>
-              <strong>Perda de Tecido:</strong>{' '}
-              {distribuicaoService.formatKg(resultado.perda_tecido)}
-            </li>
-            <li>
-              <strong>Kg Ajustado (após perda):</strong>{' '}
-              {distribuicaoService.formatKg(resultado.kg_ajustado)}
-            </li>
-            <li>
-              <strong>Kg Efetivamente Gasto:</strong>{' '}
-              {distribuicaoService.formatKg(resultado.kg_gasto)}
-            </li>
-            <li>
-              <strong>Kg Sobrando:</strong>{' '}
-              {distribuicaoService.formatKg(resultado.kg_sobrando)}
-            </li>
-            <li>
-              <strong>Total de Chapas:</strong> {resultado.total_chapas}
-            </li>
-            <li>
-              <strong>Utilização:</strong> {percentualUtilizado}%
-              {isApertado && ' ⚠️ (Muito próximo do limite!)'}
-            </li>
-          </ul>
+        {/* Status de Viabilidade */}
+        <div className={`viabilidade-status ${resultado.viavel ? 'viavel' : 'inviavel'}`}>
+          <div className="status-icon">
+            {resultado.viavel ? '✅' : '❌'}
+          </div>
+          <div className="status-content">
+            <h3>{resultado.viavel ? 'Tecido Suficiente' : 'Tecido Insuficiente'}</h3>
+            <p>
+              {resultado.viavel
+                ? 'Há tecido suficiente para produzir toda a demanda solicitada'
+                : 'Não há tecido suficiente - redistribuição proporcional aplicada'}
+            </p>
+          </div>
         </div>
 
-        {/* Comparação Demanda vs Produção */}
-        <div className="comparacao-producao">
-          <h4>Demanda vs Produção:</h4>
-          <table className="resultado-table">
-            <thead>
-              <tr>
-                <th>Tamanho</th>
-                <th>Demandado</th>
-                <th>Produzido</th>
-                <th>Diferença</th>
-              </tr>
-            </thead>
-            <tbody>
-              {Object.keys(resultado.demanda_original).map((tamanho) => {
-                const demandado = resultado.demanda_original[tamanho]
-                const produzido = resultado.distribuicao_final[tamanho] || 0
-                const diferenca = produzido - demandado
-                
-                return (
-                  <tr key={tamanho}>
-                    <td>{tamanho}</td>
-                    <td>{demandado}</td>
-                    <td className={produzido < demandado ? 'text-warning' : ''}>
-                      {produzido}
+        {/* Tabela Comparativa NOVA - Demanda vs Possível */}
+        <div className="comparacao-producao-nova">
+          <h4>📊 Demanda vs Produção:</h4>
+          <div className="tabela-wrapper">
+            <table className="tabela-comparativa">
+              <thead>
+                <tr>
+                  <th className="col-tamanho">Tamanho</th>
+                  <th className="col-demandado">Desejado</th>
+                  <th className="col-mix">Mix %</th>
+                  <th className="col-produzido">Possível</th>
+                  <th className="col-diferenca">Diferença</th>
+                </tr>
+              </thead>
+              <tbody>
+                {comparacaoItems.map((item) => (
+                  <tr 
+                    key={item.tamanho}
+                    className={!item.atendido ? 'row-nao-atendido' : ''}
+                  >
+                    <td className="col-tamanho">
+                      <div className="tamanho-badge">{item.tamanho}</div>
                     </td>
-                    <td className={diferenca < 0 ? 'text-danger' : 'text-success'}>
-                      {diferenca >= 0 ? '+' : ''}{diferenca}
+                    <td className="col-demandado">{item.demandado}</td>
+                    <td className="col-mix">
+                      <span className="percentual-badge">
+                        {item.percentualMix.toFixed(1)}%
+                      </span>
+                    </td>
+                    <td className={`col-produzido ${!item.atendido ? 'valor-reduzido' : 'valor-ok'}`}>
+                      <strong>{item.produzido}</strong>
+                      {!item.atendido && (
+                        <span className="reducao-icon" title="Quantidade reduzida por falta de tecido">
+                          ⚠️
+                        </span>
+                      )}
+                    </td>
+                    <td className={`col-diferenca ${item.diferenca < 0 ? 'diferenca-negativa' : 'diferenca-positiva'}`}>
+                      {item.diferenca > 0 && '+'}
+                      {item.diferenca}
+                      {item.diferenca < 0 && (
+                        <span className="diff-badge">
+                          {item.diferenca}
+                        </span>
+                      )}
                     </td>
                   </tr>
-                )
-              })}
-            </tbody>
-          </table>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="row-total">
+                  <td className="col-tamanho"><strong>Total</strong></td>
+                  <td className="col-demandado"><strong>{totalDemandado}</strong></td>
+                  <td className="col-mix"><strong>100%</strong></td>
+                  <td className={`col-produzido ${totalProduzido < totalDemandado ? 'valor-reduzido' : 'valor-ok'}`}>
+                    <strong>{totalProduzido}</strong>
+                  </td>
+                  <td className={`col-diferenca ${(totalProduzido - totalDemandado) < 0 ? 'diferenca-negativa' : 'diferenca-positiva'}`}>
+                    <strong>
+                      {totalProduzido - totalDemandado > 0 && '+'}
+                      {totalProduzido - totalDemandado}
+                    </strong>
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          {!resultado.viavel && (
+            <div className="alerta-redistribuicao">
+              <div className="alerta-icon">⚠️</div>
+              <div className="alerta-content">
+                <strong>Redistribuição Proporcional Aplicada</strong>
+                <p>
+                  O sistema manteve o mix (proporção) original de tamanhos, 
+                  reduzindo proporcionalmente as quantidades para caber no tecido disponível.
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Resumo de Consumo */}
+        <div className="resumo-consumo">
+          <h4>Resumo de Consumo:</h4>
+          <div className="resumo-grid">
+            <div className="resumo-item">
+              <span className="resumo-label">Kg Disponível Inicial:</span>
+              <span className="resumo-value">{resultado.kg_disponivel_inicial.toFixed(2)} kg</span>
+            </div>
+            <div className="resumo-item">
+              <span className="resumo-label">Perda de Tecido:</span>
+              <span className="resumo-value">{resultado.perda_tecido.toFixed(2)} kg</span>
+            </div>
+            <div className="resumo-item">
+              <span className="resumo-label">Kg Ajustado (após perda):</span>
+              <span className="resumo-value">{resultado.kg_ajustado.toFixed(2)} kg</span>
+            </div>
+            <div className="resumo-item">
+              <span className="resumo-label">Kg Efetivamente Gasto:</span>
+              <span className="resumo-value highlight">{resultado.kg_gasto.toFixed(2)} kg</span>
+            </div>
+            <div className="resumo-item">
+              <span className="resumo-label">Kg Sobrando:</span>
+              <span className="resumo-value">{resultado.kg_sobrando.toFixed(2)} kg</span>
+            </div>
+            <div className="resumo-item">
+              <span className="resumo-label">Total de Chapas:</span>
+              <span className="resumo-value">{resultado.total_chapas}</span>
+            </div>
+            <div className="resumo-item">
+              <span className="resumo-label">Utilização:</span>
+              <span className={`resumo-value ${isApertado ? 'text-warning' : ''}`}>
+                {percentualUtilizado}%
+                {isApertado && ' ⚠️ (Muito próximo do limite!)'}
+              </span>
+            </div>
+          </div>
         </div>
 
         {/* Detalhes dos Riscos Utilizados */}

@@ -1154,3 +1154,340 @@
   background: #0056b3;
 }
 
+/* ============================================
+   NOVA TABELA COMPARATIVA - DEMANDA VS PRODUÇÃO
+   ============================================ */
+
+.comparacao-producao-nova {
+  margin: 2rem 0;
+  background: var(--bg-secondary);
+  border-radius: 12px;
+  padding: 1.5rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.comparacao-producao-nova h4 {
+  color: var(--text-primary);
+  margin-bottom: 1rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.tabela-wrapper {
+  overflow-x: auto;
+  border-radius: 8px;
+  background: var(--bg-primary);
+}
+
+.tabela-comparativa {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.tabela-comparativa thead tr {
+  background: linear-gradient(135deg, #1a73e8 0%, #0d47a1 100%);
+}
+
+.tabela-comparativa th {
+  color: white;
+  font-weight: 600;
+  padding: 1rem 0.75rem;
+  text-align: center;
+  font-size: 0.875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.tabela-comparativa tbody tr {
+  border-bottom: 1px solid var(--border-color);
+  transition: background-color 0.2s ease;
+}
+
+.tabela-comparativa tbody tr:hover {
+  background-color: var(--bg-hover);
+}
+
+.tabela-comparativa tbody tr.row-nao-atendido {
+  background-color: rgba(255, 193, 7, 0.08);
+}
+
+.tabela-comparativa tbody tr.row-nao-atendido:hover {
+  background-color: rgba(255, 193, 7, 0.15);
+}
+
+.tabela-comparativa td {
+  padding: 1rem 0.75rem;
+  text-align: center;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+}
+
+/* Colunas específicas */
+.col-tamanho {
+  width: 15%;
+  font-weight: 600;
+}
+
+.col-demandado {
+  width: 20%;
+}
+
+.col-mix {
+  width: 15%;
+}
+
+.col-produzido {
+  width: 25%;
+}
+
+.col-diferenca {
+  width: 25%;
+}
+
+/* Badges e indicadores */
+.tamanho-badge {
+  display: inline-block;
+  padding: 0.375rem 0.75rem;
+  background: var(--primary-color);
+  color: white;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 1rem;
+  min-width: 50px;
+}
+
+.percentual-badge {
+  display: inline-block;
+  padding: 0.25rem 0.625rem;
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+  border-radius: 4px;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.valor-ok {
+  color: #28a745;
+  font-weight: 600;
+}
+
+.valor-reduzido {
+  color: #dc3545;
+  font-weight: 600;
+}
+
+.reducao-icon {
+  margin-left: 0.5rem;
+  font-size: 1.125rem;
+  cursor: help;
+}
+
+.diferenca-positiva {
+  color: #28a745;
+  font-weight: 600;
+}
+
+.diferenca-negativa {
+  color: #dc3545;
+  font-weight: 600;
+}
+
+.diff-badge {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.25rem 0.5rem;
+  background: rgba(220, 53, 69, 0.15);
+  border: 1px solid rgba(220, 53, 69, 0.3);
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* Footer da tabela */
+.tabela-comparativa tfoot tr.row-total {
+  background: var(--bg-tertiary);
+  border-top: 2px solid var(--border-color);
+}
+
+.tabela-comparativa tfoot td {
+  padding: 1rem 0.75rem;
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+/* Alerta de redistribuição */
+.alerta-redistribuicao {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-top: 1.5rem;
+  padding: 1rem 1.25rem;
+  background: linear-gradient(135deg, rgba(255, 193, 7, 0.15) 0%, rgba(255, 193, 7, 0.1) 100%);
+  border: 1px solid rgba(255, 193, 7, 0.4);
+  border-left: 4px solid #ffc107;
+  border-radius: 8px;
+}
+
+.alerta-icon {
+  font-size: 1.5rem;
+  flex-shrink: 0;
+}
+
+.alerta-content {
+  flex: 1;
+}
+
+.alerta-content strong {
+  display: block;
+  color: var(--text-primary);
+  font-size: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.alerta-content p {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* Status de viabilidade melhorado */
+.viabilidade-status {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 1.5rem;
+  margin-bottom: 2rem;
+  border-radius: 12px;
+  border: 2px solid;
+}
+
+.viabilidade-status.viavel {
+  background: linear-gradient(135deg, rgba(40, 167, 69, 0.1) 0%, rgba(40, 167, 69, 0.05) 100%);
+  border-color: #28a745;
+}
+
+.viabilidade-status.inviavel {
+  background: linear-gradient(135deg, rgba(220, 53, 69, 0.1) 0%, rgba(220, 53, 69, 0.05) 100%);
+  border-color: #dc3545;
+}
+
+.status-icon {
+  font-size: 3rem;
+  flex-shrink: 0;
+}
+
+.status-content h3 {
+  margin: 0 0 0.5rem 0;
+  color: var(--text-primary);
+  font-size: 1.5rem;
+}
+
+.status-content p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 1rem;
+}
+
+/* Resumo de consumo melhorado */
+.resumo-consumo {
+  background: var(--bg-secondary);
+  border-radius: 12px;
+  padding: 1.5rem;
+  margin: 2rem 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.resumo-consumo h4 {
+  color: var(--text-primary);
+  margin-bottom: 1rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.resumo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1rem;
+}
+
+.resumo-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  background: var(--bg-primary);
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+}
+
+.resumo-label {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.resumo-value {
+  color: var(--text-primary);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.resumo-value.highlight {
+  color: var(--primary-color);
+  font-size: 1.125rem;
+}
+
+.resumo-value.text-warning {
+  color: #ffc107;
+}
+
+/* Dark mode adjustments */
+[data-theme='dark'] .comparacao-producao-nova {
+  background: #2d2d2d;
+}
+
+[data-theme='dark'] .tabela-wrapper {
+  background: #1e1e1e;
+}
+
+[data-theme='dark'] .tabela-comparativa tbody tr.row-nao-atendido {
+  background-color: rgba(255, 193, 7, 0.12);
+}
+
+[data-theme='dark'] .tabela-comparativa tbody tr.row-nao-atendido:hover {
+  background-color: rgba(255, 193, 7, 0.2);
+}
+
+[data-theme='dark'] .tamanho-badge {
+  background: #1a73e8;
+}
+
+[data-theme='dark'] .percentual-badge {
+  background: #3a3a3a;
+  color: #b0b0b0;
+}
+
+[data-theme='dark'] .diff-badge {
+  background: rgba(220, 53, 69, 0.2);
+  border-color: rgba(220, 53, 69, 0.4);
+}
+
+[data-theme='dark'] .alerta-redistribuicao {
+  background: linear-gradient(135deg, rgba(255, 193, 7, 0.2) 0%, rgba(255, 193, 7, 0.15) 100%);
+  border-color: rgba(255, 193, 7, 0.6);
+}
+
+[data-theme='dark'] .resumo-consumo {
+  background: #2d2d2d;
+}
+
+[data-theme='dark'] .resumo-item {
+  background: #1e1e1e;
+  border-color: #3a3a3a;
+}
+
