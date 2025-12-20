@@ -460,7 +460,9 @@ class DistribuicaoService:
         demanda_original: Dict[str, int]
     ) -> Dict:
         """
-        Recalcula a distribuição usando a gramatura real calculada.
+        Recalcula a distribuição usando o peso_medio_gramas_peca do RISCO.
+        
+        CORREÇÃO: Usa peso médio do risco cadastrado, não calcula a partir do resultado.
         
         Args:
             resultado_inicial: Resultado da otimização inicial
@@ -473,16 +475,12 @@ class DistribuicaoService:
         Returns:
             Novo resultado otimizado
         """
-        # Calcular gramatura real
-        kg_gasto = resultado_inicial['kg_gasto']
-        pecas_total = sum(resultado_inicial['distribuicao_final'].values())
+        # CORREÇÃO: Usar peso médio do RISCO, não calcular a partir do resultado distorcido
+        gramatura_real_peca = risco_completo.peso_medio_gramas_peca
         
-        if pecas_total == 0:
-            return resultado_inicial
+        print(f"[DEBUG] recalcular_com_gramatura_real: usando {gramatura_real_peca}g do risco")
         
-        gramatura_real_peca = (kg_gasto * 1000) / pecas_total  # Em gramas
-        
-        # Recalcular quantidade possível com gramatura real
+        # Recalcular quantidade possível com gramatura do RISCO
         pecas_possiveis = DistribuicaoService.calcular_pecas_possiveis(
             kg_disponivel_ajustado,
             gramatura_real_peca
@@ -490,6 +488,9 @@ class DistribuicaoService:
         
         # Se a quantidade possível é menor que a demanda, redistribuir
         demanda_total = sum(demanda_original.values())
+        
+        print(f"[DEBUG] Peças possíveis: {pecas_possiveis}, Demanda: {demanda_total}")
+        
         if pecas_possiveis < demanda_total:
             # Redistribuir proporcionalmente
             return DistribuicaoService.redistribuir_proporcional(
@@ -519,10 +520,19 @@ class DistribuicaoService:
         """
         Redistribui a demanda RIGOROSAMENTE PROPORCIONAL quando não há tecido suficiente.
         
+        FLUXO CORRIGIDO (SEM otimizar_distribuicao):
+        1. Calcula quantas peças realmente cabem no tecido (Hamilton/Hare)
+        2. Gera grade_normalizada com distribuição proporcional exata
+        3. Retorna diretamente as quotas como distribuicao_final
+        4. Gera plano de corte simplificado para exibição no frontend
+        
+        IMPORTANTE: NÃO chama otimizar_distribuicao pois ele distorce as proporções!
+        
         Implementa o Método de Maiores Restos (Hamilton/Hare) para garantir que:
         1. A proporção do MIX seja mantida
         2. A soma total seja exatamente igual a pecas_possiveis
         3. Não hajam valores decimais
+        4. TODOS os tamanhos recebem peças proporcionalmente (não apenas um)
         
         Args:
             demanda_original: Demanda original por tamanho
@@ -533,14 +543,16 @@ class DistribuicaoService:
             risco_completo: Risco completo
         
         Returns:
-            Dict com distribuição ajustada
+            Dict com distribuição normalizada exata (quotas)
         
         Exemplo:
-            Demanda: {"2": 54, "4": 105, "6": 78, "8": 45, "10": 77, "12": 60}
-            Total Desejado: 419
-            Total Possível: 236
+            Demanda: {"2": 45, "4": 35, "6": 56, "8": 67, "10": 80, "12": 65}
+            Total Desejado: 348 peças
+            Total Possível: 44 peças
             
-            Resultado: Cada tamanho recebe proporcionalmente baseado em seu % original
+            Resultado CORRETO:
+            {"2": 6, "4": 5, "6": 7, "8": 9, "10": 10, "12": 7}
+            Total: 44 peças (TODOS os tamanhos proporcionais)
         """
         # Calcular total de peças possível
         pecas_possiveis = DistribuicaoService.calcular_pecas_possiveis(
@@ -626,18 +638,79 @@ class DistribuicaoService:
         assert total_distribuido == int(pecas_possiveis), \
             f"Erro na redistribuição: distribuído {total_distribuido}, esperado {int(pecas_possiveis)}"
         
-        # CORREÇÃO: Retornar as quotas diretamente como distribuicao_final
-        # NÃO chamar otimizar_distribuicao pois isso ignora as proporções calculadas
+        # ========================================================================
+        # GERAR PLANO DE CORTE REAL BASEADO NAS QUOTAS
+        # Para cada tamanho, encontrar a página correspondente e calcular chapas
+        # ========================================================================
         
-        # Calcular kg gasto baseado nas quotas proporcionais
-        kg_gasto = (total_distribuido * gramatura_real_peca) / 1000
+        print(f"[DEBUG] === REDISTRIBUIÇÃO PROPORCIONAL FINALIZADA ===")
+        print(f"[DEBUG] Quotas calculadas: {quotas}")
+        print(f"[DEBUG] Gerando plano de corte real para cada página/tamanho")
         
-        # Retornar resultado diretamente com as quotas proporcionais
+        # Gerar riscos_utilizados reais - cada página com suas chapas
+        riscos_utilizados = []
+        kg_gasto_total = 0.0
+        total_chapas = 0
+        
+        if risco_completo and risco_completo.medidas_por_pagina:
+            # Para cada tamanho na quota, encontrar a página correspondente
+            for tamanho, qtd_necessaria in quotas.items():
+                if qtd_necessaria <= 0:
+                    continue
+                    
+                # Encontrar a página que produz este tamanho
+                pagina_encontrada = None
+                for medida in risco_completo.medidas_por_pagina:
+                    if medida.T == tamanho:
+                        pagina_encontrada = medida
+                        break
+                
+                if not pagina_encontrada:
+                    print(f"[DEBUG] AVISO: Página para tamanho {tamanho} não encontrada")
+                    continue
+                
+                # Calcular quantas chapas são necessárias
+                pecas_por_chapa = pagina_encontrada.P
+                chapas_necessarias = math.ceil(qtd_necessaria / pecas_por_chapa)
+                pecas_produzidas = chapas_necessarias * pecas_por_chapa
+                
+                # Calcular kg utilizado para esta página
+                kg_pagina = DistribuicaoService.calcular_kg_risco(
+                    chapas_necessarias,
+                    pagina_encontrada.LARGURA,
+                    gramatura_metro
+                )
+                
+                print(f"[DEBUG] Tamanho {tamanho}: {qtd_necessaria} peças → {chapas_necessarias} chapas da Página {pagina_encontrada.pagina}")
+                
+                riscos_utilizados.append(RiscoUtilizado(
+                    numero_pagina=pagina_encontrada.pagina,
+                    tamanhos_na_pagina={tamanho: pecas_por_chapa},
+                    eh_distribuicao_dupla=False,
+                    quantidade_chapas=chapas_necessarias,
+                    distribuicao_produzida={tamanho: min(qtd_necessaria, pecas_produzidas)},
+                    kg_utilizado=kg_pagina,
+                    gramatura_real=gramatura_real_peca,
+                    largura=pagina_encontrada.LARGURA,
+                    comprimento=pagina_encontrada.COMPRIMENTO
+                ))
+                
+                kg_gasto_total += kg_pagina
+                total_chapas += chapas_necessarias
+        
+        # Fallback se nenhum risco foi gerado
+        if kg_gasto_total == 0:
+            kg_gasto_total = (total_distribuido * gramatura_real_peca) / 1000
+        
+        print(f"[DEBUG] Riscos gerados: {len(riscos_utilizados)}")
+        print(f"[DEBUG] Total de chapas: {total_chapas}, Kg gasto: {kg_gasto_total:.2f}")
+        
+        # Retornar resultado com as quotas proporcionais exatas
         return {
-            'riscos_utilizados': [],  # Não há riscos específicos, é redistribuição
-            'distribuicao_final': quotas,
-            'kg_gasto': kg_gasto,
-            'total_chapas': 0,  # Não aplicável na redistribuição proporcional
+            'riscos_utilizados': riscos_utilizados,
+            'distribuicao_final': quotas,  # ← QUOTAS NORMALIZADAS EXATAS
+            'kg_gasto': kg_gasto_total,  # ← Usar o kg calculado das páginas reais
+            'total_chapas': total_chapas,  # ← Usar total de chapas real
             'viavel': False,  # Não atende 100% da demanda
             'demanda_restante': {t: demanda_original[t] - quotas[t] for t in demanda_original}
         }
@@ -692,41 +765,83 @@ class DistribuicaoService:
         mensagens.append(f"✓ Risco analisado: {len(risco_analise['paginas_duplas'])} páginas duplas, "
                         f"{len(risco_analise['paginas_simples'])} páginas simples")
         
-        # 4. Otimizar distribuição (primeira tentativa)
-        resultado = self.otimizar_distribuicao(
-            request.demanda_tamanhos,
-            risco_analise,
-            kg_ajustado,
-            risco.gramatura_metro,
-            risco
-        )
-        
         tipo_ajuste = "nenhum"
         gramatura_real = None
         houve_ajuste = False
         
-        # 5. Verificar se kg gasto ultrapassa disponível
-        if resultado['kg_gasto'] > kg_ajustado:
-            mensagens.append("⚠ Kg gasto ultrapassa disponível, recalculando com gramatura real...")
+        # ========================================================================
+        # CORREÇÃO: DETECTAR ESCASSEZ ANTES DE OTIMIZAR
+        # ========================================================================
+        
+        # Calcular peças possíveis usando peso_medio_gramas_peca do risco
+        demanda_total = sum(request.demanda_tamanhos.values())
+        pecas_possiveis = self.calcular_pecas_possiveis(
+            kg_ajustado,
+            risco.peso_medio_gramas_peca
+        )
+        
+        print(f"[DEBUG] === VERIFICAÇÃO DE ESCASSEZ ===")
+        print(f"[DEBUG] Demanda total: {demanda_total} peças")
+        print(f"[DEBUG] Peças possíveis (usando peso_medio do risco): {pecas_possiveis} peças")
+        print(f"[DEBUG] Peso médio por peça: {risco.peso_medio_gramas_peca} g")
+        
+        # SE ESCASSEZ: Redistribuir proporcionalmente ANTES de tentar otimizar
+        if pecas_possiveis < demanda_total:
+            mensagens.append(f"⚠ Escassez detectada: {demanda_total} desejadas, apenas {pecas_possiveis} possíveis")
+            mensagens.append("📊 Aplicando redistribuição proporcional (Hamilton/Hare)...")
             
-            # 6. Recalcular com gramatura real
-            resultado = self.recalcular_com_gramatura_real(
-                resultado,
+            print(f"[DEBUG] ESCASSEZ! Chamando redistribuir_proporcional DIRETO")
+            
+            # Chamar redistribuição proporcional DIRETAMENTE
+            resultado = DistribuicaoService.redistribuir_proporcional(
+                request.demanda_tamanhos,
                 kg_ajustado,
+                risco.peso_medio_gramas_peca,
                 risco_analise,
                 risco.gramatura_metro,
-                risco,
-                request.demanda_tamanhos
+                risco
             )
             
-            tipo_ajuste = "gramatura_real"
+            tipo_ajuste = "redistribuicao_proporcional"
             houve_ajuste = True
+            gramatura_real = risco.peso_medio_gramas_peca
             
-            # Calcular gramatura real
-            pecas_total = sum(resultado['distribuicao_final'].values())
-            if pecas_total > 0:
-                gramatura_real = (resultado['kg_gasto'] * 1000) / pecas_total
-                mensagens.append(f"✓ Gramatura real calculada: {gramatura_real:.2f} g/peça")
+            mensagens.append(f"✓ Redistribuição aplicada: {sum(resultado['distribuicao_final'].values())} peças")
+        else:
+            # SEM ESCASSEZ: Otimizar normalmente
+            print(f"[DEBUG] Sem escassez, otimizando normalmente")
+            
+            # 4. Otimizar distribuição (só quando NÃO há escassez)
+            resultado = self.otimizar_distribuicao(
+                request.demanda_tamanhos,
+                risco_analise,
+                kg_ajustado,
+                risco.gramatura_metro,
+                risco
+            )
+            
+            # 5. Verificar se kg gasto ultrapassa disponível (ajuste fino)
+            if resultado['kg_gasto'] > kg_ajustado:
+                mensagens.append("⚠ Kg gasto ultrapassa disponível, recalculando...")
+                
+                # Recalcular com redistribuição proporcional
+                resultado = DistribuicaoService.redistribuir_proporcional(
+                    request.demanda_tamanhos,
+                    kg_ajustado,
+                    risco.peso_medio_gramas_peca,
+                    risco_analise,
+                    risco.gramatura_metro,
+                    risco
+                )
+                
+                tipo_ajuste = "gramatura_real"
+                houve_ajuste = True
+                
+                # Calcular gramatura real
+                pecas_total = sum(resultado['distribuicao_final'].values())
+                if pecas_total > 0:
+                    gramatura_real = (resultado['kg_gasto'] * 1000) / pecas_total
+                    mensagens.append(f"✓ Gramatura real calculada: {gramatura_real:.2f} g/peça")
         
         # 7. Se ainda não viável, NÃO redistribuir - apenas informar
         # (redistribuição proporcional removida por não respeitar prioridade de páginas duplas)
