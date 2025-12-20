@@ -517,12 +517,15 @@ class DistribuicaoService:
         risco_completo: RiscoCorteResponse
     ) -> Dict:
         """
-        Redistribui a demanda proporcionalmente quando não há tecido suficiente.
+        Redistribui a demanda RIGOROSAMENTE PROPORCIONAL quando não há tecido suficiente.
         
-        Mantém as proporções originais entre tamanhos.
+        Implementa o Método de Maiores Restos (Hamilton/Hare) para garantir que:
+        1. A proporção do MIX seja mantida
+        2. A soma total seja exatamente igual a pecas_possiveis
+        3. Não hajam valores decimais
         
         Args:
-            demanda_original: Demanda original
+            demanda_original: Demanda original por tamanho
             kg_disponivel_ajustado: Kg disponível
             gramatura_real_peca: Gramatura real por peça
             risco_analise: Análise do risco
@@ -531,6 +534,13 @@ class DistribuicaoService:
         
         Returns:
             Dict com distribuição ajustada
+        
+        Exemplo:
+            Demanda: {"2": 54, "4": 105, "6": 78, "8": 45, "10": 77, "12": 60}
+            Total Desejado: 419
+            Total Possível: 236
+            
+            Resultado: Cada tamanho recebe proporcionalmente baseado em seu % original
         """
         # Calcular total de peças possível
         pecas_possiveis = DistribuicaoService.calcular_pecas_possiveis(
@@ -549,30 +559,88 @@ class DistribuicaoService:
                 'demanda_restante': demanda_original.copy()
             }
         
-        # Calcular demanda total e proporções
-        demanda_total = sum(demanda_original.values())
-        proporcoes = {t: q / demanda_total for t, q in demanda_original.items()}
+        # Calcular demanda total
+        total_desejado = sum(demanda_original.values())
         
-        # Redistribuir mantendo proporções
-        demanda_ajustada = {}
-        for tamanho, proporcao in proporcoes.items():
-            demanda_ajustada[tamanho] = max(1, int(pecas_possiveis * proporcao))
+        # Se pode atender tudo, retorna a demanda original
+        if pecas_possiveis >= total_desejado:
+            return DistribuicaoService.otimizar_distribuicao(
+                demanda_original,
+                risco_analise,
+                kg_disponivel_ajustado,
+                gramatura_metro,
+                risco_completo
+            )
         
-        # Ajustar para não ultrapassar peças possíveis
-        total_ajustado = sum(demanda_ajustada.values())
-        if total_ajustado > pecas_possiveis:
-            # Reduzir o maior tamanho
-            maior_tamanho = max(demanda_ajustada.keys(), key=lambda t: demanda_ajustada[t])
-            demanda_ajustada[maior_tamanho] -= (total_ajustado - pecas_possiveis)
+        # ========================================================================
+        # MÉTODO DE MAIORES RESTOS (Hamilton/Hare)
+        # ========================================================================
         
-        # Recalcular com nova demanda
-        return DistribuicaoService.otimizar_distribuicao(
-            demanda_ajustada,
-            risco_analise,
-            kg_disponivel_ajustado,
-            gramatura_metro,
-            risco_completo
-        )
+        # Passo 1: Calcular quotas exatas (valores decimais)
+        quotas = {}
+        restos = {}
+        
+        for tamanho, qtd_desejada in demanda_original.items():
+            # Proporção exata deste tamanho
+            proporcao = qtd_desejada / total_desejado
+            
+            # Quota exata (pode ser decimal)
+            quota_exata = pecas_possiveis * proporcao
+            
+            # Parte inteira (floor)
+            quota_inteira = int(quota_exata)
+            
+            # Resto decimal (quanto "perdemos" ao arredondar)
+            resto = quota_exata - quota_inteira
+            
+            quotas[tamanho] = quota_inteira
+            restos[tamanho] = resto
+        
+        # Passo 2: Calcular quantas peças "sobraram" devido ao floor
+        soma_quotas = sum(quotas.values())
+        sobra = int(pecas_possiveis - soma_quotas)
+        
+        # Passo 3: Distribuir a sobra para os tamanhos com maiores restos
+        if sobra > 0:
+            # Ordenar tamanhos por resto (decrescente)
+            tamanhos_ordenados = sorted(
+                demanda_original.keys(),
+                key=lambda t: restos[t],
+                reverse=True
+            )
+            
+            # Adicionar 1 peça para os N tamanhos com maiores restos
+            for i in range(sobra):
+                tamanho_beneficiado = tamanhos_ordenados[i]
+                quotas[tamanho_beneficiado] += 1
+        
+        # Validação final
+        total_distribuido = sum(quotas.values())
+        print(f"[DEBUG] Redistribuição Proporcional:")
+        print(f"  Total Desejado: {total_desejado}")
+        print(f"  Total Possível: {pecas_possiveis}")
+        print(f"  Total Distribuído: {total_distribuido}")
+        print(f"  Quotas: {quotas}")
+        
+        # Garantir que temos exatamente o número de peças possíveis
+        assert total_distribuido == int(pecas_possiveis), \
+            f"Erro na redistribuição: distribuído {total_distribuido}, esperado {int(pecas_possiveis)}"
+        
+        # CORREÇÃO: Retornar as quotas diretamente como distribuicao_final
+        # NÃO chamar otimizar_distribuicao pois isso ignora as proporções calculadas
+        
+        # Calcular kg gasto baseado nas quotas proporcionais
+        kg_gasto = (total_distribuido * gramatura_real_peca) / 1000
+        
+        # Retornar resultado diretamente com as quotas proporcionais
+        return {
+            'riscos_utilizados': [],  # Não há riscos específicos, é redistribuição
+            'distribuicao_final': quotas,
+            'kg_gasto': kg_gasto,
+            'total_chapas': 0,  # Não aplicável na redistribuição proporcional
+            'viavel': False,  # Não atende 100% da demanda
+            'demanda_restante': {t: demanda_original[t] - quotas[t] for t in demanda_original}
+        }
     
     # ========================================================================
     # MÉTODO PRINCIPAL
