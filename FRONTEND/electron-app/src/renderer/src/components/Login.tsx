@@ -92,21 +92,6 @@ function Login(): React.JSX.Element {
             </button>
           </form>
 
-          <div className="login-divider">
-            Credenciais de teste
-          </div>
-
-          <div className="login-hint">
-            <strong>Acesso de demonstração</strong>
-            <div className="login-hint-item">
-              <span>Usuário:</span>
-              <code>admin</code>
-            </div>
-            <div className="login-hint-item">
-              <span>Senha:</span>
-              <code>admin123</code>
-            </div>
-          </div>
         </div>
       </div>
     </div>

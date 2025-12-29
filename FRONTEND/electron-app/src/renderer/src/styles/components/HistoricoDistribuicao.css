@@ -21,24 +21,21 @@
 
 .btn-refresh {
   padding: 0.75rem 1.5rem;
-  background-color: #0d6efd;
+  background-color: #FF8A65;
   color: white;
   border: none;
   border-radius: 8px;
   cursor: pointer;
   font-weight: 600;
-  transition: all 0.3s ease;
-  box-shadow: 0 2px 4px rgba(13, 110, 253, 0.3);
+  transition: all 0.2s ease;
 }
 
 .btn-refresh:hover:not(:disabled) {
-  background-color: #0b5ed7;
-  transform: translateY(-2px);
-  box-shadow: 0 4px 8px rgba(13, 110, 253, 0.4);
+  background-color: #FF7043;
 }
 
 .btn-refresh:disabled {
-  background-color: #6c757d;
+  background-color: #ccc;
   cursor: not-allowed;
   opacity: 0.65;
 }
@@ -70,10 +67,11 @@
 /* Tabela */
 .historico-table-container {
   background-color: var(--card-bg);
-  border-radius: 12px;
+  border-radius: 10px;
   overflow: hidden;
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
   overflow-x: auto;
+  border: 1px solid var(--border-color);
 }
 
 .historico-table {
@@ -83,32 +81,33 @@
 }
 
 .historico-table thead {
-  background-color: var(--primary-color);
+  background: linear-gradient(135deg, #FF8A65 0%, #FF7043 100%);
   color: white;
 }
 
 .historico-table th {
-  padding: 1rem;
+  padding: 0.875rem 1rem;
   text-align: left;
   font-weight: 600;
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.6px;
   white-space: nowrap;
 }
 
 .historico-table tbody tr {
-  border-bottom: 1px solid #e0e0e0;
-  transition: background-color 0.2s;
+  border-bottom: 1px solid var(--border-color);
+  transition: background-color 0.15s;
 }
 
 .historico-table tbody tr:hover {
-  background-color: var(--bg-color);
+  background-color: rgba(255, 138, 101, 0.05);
 }
 
 .historico-table td {
-  padding: 1rem;
+  padding: 0.875rem 1rem;
   color: var(--text-color);
+  font-size: 0.95rem;
 }
 
 .arquivo-cell {
@@ -124,34 +123,36 @@
   gap: 0.5rem;
 }
 
-/* Badges */
+/* Badges - Professional Design */
 .badge {
   display: inline-block;
-  padding: 0.35rem 0.75rem;
-  border-radius: 20px;
+  padding: 0.4rem 0.75rem;
+  border-radius: 6px;
   font-size: 0.8rem;
   font-weight: 600;
   text-align: center;
+  border: 1px solid;
+  background: var(--card-bg);
 }
 
 .badge-success {
-  background-color: #d4edda;
-  color: #155724;
+  color: #4CAF50;
+  border-color: #4CAF50;
 }
 
 .badge-danger {
-  background-color: #f8d7da;
-  color: #721c24;
+  color: #FF6B6B;
+  border-color: #FF6B6B;
 }
 
 .badge-warning {
-  background-color: #fff3cd;
-  color: #856404;
+  color: #FF9800;
+  border-color: #FF9800;
 }
 
 .badge-info {
-  background-color: #d1ecf1;
-  color: #0c5460;
+  color: #2196F3;
+  border-color: #2196F3;
 }
 
 /* Botões da tabela */
@@ -167,12 +168,12 @@
 }
 
 .btn-ver {
-  background-color: #17a2b8;
+  background-color: #FF8A65;
   color: white;
 }
 
 .btn-ver:hover:not(:disabled) {
-  background-color: #138496;
+  background-color: #FF7043;
 }
 
 .btn-ver:disabled {
@@ -242,10 +243,10 @@
 
 .btn-close {
   background: none;
-  border: none;
-  font-size: 1.5rem;
+  border: 2px solid var(--text-secondary);
+  font-size: 1.25rem;
   cursor: pointer;
-  color: var(--text-secondary);
+  color: var(--text-color);
   width: 36px;
   height: 36px;
   display: flex;
@@ -253,11 +254,20 @@
   justify-content: center;
   border-radius: 50%;
   transition: all 0.2s;
+  font-weight: bold;
 }
 
 .btn-close:hover {
-  background-color: #f0f0f0;
-  color: var(--text-color);
+  background-color: #dc3545;
+  border-color: #dc3545;
+  color: white;
+}
+
+/* Light mode: more visible close button */
+[data-theme="light"] .btn-close,
+:root:not([data-theme="dark"]) .btn-close {
+  border-color: #333;
+  color: #333;
 }
 
 .modal-body {
@@ -270,21 +280,22 @@
 
 .modal-section h4 {
   margin: 0 0 1rem 0;
-  color: var(--primary-color);
-  border-bottom: 2px solid var(--primary-color);
+  color: #FF8A65;
+  border-bottom: 2px solid #FF8A65;
   padding-bottom: 0.5rem;
 }
 
 .modal-section.destaque {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
-  padding: 2rem;
-  border-radius: 12px;
+  background: transparent;
+  color: var(--text-color);
+  padding: 1.5rem;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
 }
 
 .modal-section.destaque h4 {
-  color: white;
-  border-bottom-color: rgba(255, 255, 255, 0.3);
+  color: #FF8A65;
+  border-bottom-color: #FF8A65;
 }
 
 /* Info Grid */
@@ -298,10 +309,10 @@
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  padding: 0.75rem;
-  background-color: rgba(0, 0, 0, 0.05);
+  padding: 0.875rem;
+  background-color: var(--card-bg);
   border-radius: 8px;
-  border: 1px solid rgba(0, 0, 0, 0.1);
+  border: 1px solid var(--border-color);
 }
 
 .info-label {
@@ -334,41 +345,49 @@
   color: var(--primary-color);
 }
 
-/* Tabela de resultado */
+/* Tabela de resultado - Professional Design */
 .resultado-table {
   width: 100%;
   border-collapse: collapse;
   margin-top: 1rem;
-  background-color: var(--bg-color);
-  border-radius: 8px;
+  background-color: var(--card-bg);
+  border-radius: 10px;
   overflow: hidden;
-  border: 1px solid rgba(0, 0, 0, 0.1);
+  border: 1px solid var(--border-color);
 }
 
 .resultado-table th,
 .resultado-table td {
-  padding: 1rem 1.25rem;
-  text-align: left;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+  padding: 0.75rem 1rem;
+  text-align: center;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .resultado-table th {
-  background-color: var(--primary-color);
+  background: linear-gradient(135deg, #FF8A65 0%, #FF7043 100%);
   color: white;
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.6px;
+}
+
+.resultado-table tbody tr {
+  transition: background-color 0.2s ease;
+}
+
+.resultado-table tbody tr:hover {
+  background-color: rgba(255, 138, 101, 0.05);
 }
 
 .resultado-table td {
-  color: white;
+  color: var(--text-color);
   font-weight: 500;
-  font-size: 1rem;
+  font-size: 0.95rem;
 }
 
 .resultado-table .text-warning {
-  color: #ff8c00;
+  color: #e65100;
   font-weight: 600;
 }
 
@@ -382,64 +401,81 @@
   font-weight: 600;
 }
 
-/* Lista de riscos */
+/* Lista de riscos - Layout Horizontal Compacto */
 .riscos-lista {
   display: flex;
-  flex-direction: column;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.875rem;
 }
 
 .risco-card {
-  background-color: var(--bg-color);
-  border: 2px solid rgba(0, 0, 0, 0.15);
-  border-radius: 12px;
+  background-color: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
   overflow: hidden;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  min-width: 420px;
+  max-width: 520px;
+}
+
+.risco-card:hover {
+  box-shadow: 0 2px 6px rgba(255, 138, 101, 0.12);
+  border-color: #FF8A65;
 }
 
 .risco-header {
-  background-color: var(--primary-color);
-  color: white;
-  padding: 1rem 1.25rem;
+  background: transparent;
+  color: #FF8A65;
+  padding: 0;
   display: flex;
-  justify-content: space-between;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  min-width: 70px;
+  border-right: none;
+  padding-right: 0.5rem;
 }
 
 .risco-header strong {
-  font-size: 1.05rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
 }
 
 .risco-body {
-  padding: 1.25rem;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 1rem;
-  background-color: rgba(255, 255, 255, 0.5);
+  padding: 0;
+  display: flex;
+  flex: 1;
+  background-color: transparent;
 }
 
 .risco-item {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  padding: 0.75rem;
-  background-color: var(--card-bg);
-  border-radius: 6px;
-  border: 1px solid rgba(0, 0, 0, 0.1);
+  padding: 5px 1px;
+  background-color: transparent;
+  border-radius: 0;
+  border: none;
 }
 
 .risco-label {
-  font-size: 0.8rem;
+  font-size: 0.7rem;
   color: var(--text-secondary);
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.4px;
 }
 
 .risco-value {
-  font-size: 1rem;
-  color: white;
-  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--text-color);
+  font-weight: 700;
 }
 
 /* Modal Footer */
@@ -483,23 +519,27 @@
 
 /* Dark mode adjustments */
 [data-theme="dark"] .historico-distribuicao .badge-success {
-  background-color: rgba(40, 167, 69, 0.2);
-  color: #5cd77f;
+  background-color: rgba(76, 175, 80, 0.1);
+  color: #66BB6A;
+  border-color: #66BB6A;
 }
 
 [data-theme="dark"] .historico-distribuicao .badge-danger {
-  background-color: rgba(220, 53, 69, 0.2);
-  color: #f56d7a;
+  background-color: rgba(255, 107, 107, 0.1);
+  color: #FF8A80;
+  border-color: #FF8A80;
 }
 
 [data-theme="dark"] .historico-distribuicao .badge-warning {
-  background-color: rgba(255, 193, 7, 0.2);
-  color: #ffc107;
+  background-color: rgba(255, 152, 0, 0.1);
+  color: #FFB74D;
+  border-color: #FFB74D;
 }
 
 [data-theme="dark"] .historico-distribuicao .badge-info {
-  background-color: rgba(23, 162, 184, 0.2);
-  color: #6fd1e1;
+  background-color: rgba(33, 150, 243, 0.1);
+  color: #64B5F6;
+  border-color: #64B5F6;
 }
 
 [data-theme="dark"] .historico-distribuicao .historico-table tbody tr {
@@ -538,14 +578,34 @@
   border-color: #3a3a3a;
 }
 
+[data-theme="dark"] .historico-distribuicao .resultado-table td {
+  color: #e0e0e0;
+}
+
 [data-theme="dark"] .historico-distribuicao .resultado-table .text-warning {
-  color: #ffa500;
+  color: #FFB74D;
 }
 
 [data-theme="dark"] .historico-distribuicao .resultado-table .text-success {
-  color: #5cd77f;
+  color: #81C784;
 }
 
 [data-theme="dark"] .historico-distribuicao .resultado-table .text-danger {
-  color: #f56d7a;
+  color: #FF8A80;
+}
+
+[data-theme="dark"] .historico-distribuicao .risco-value {
+  color: #ffffff;
+}
+
+[data-theme="dark"] .historico-distribuicao .risco-label {
+  color: #b0b0b0;
+}
+
+[data-theme="dark"] .historico-distribuicao .risco-header {
+  border-color: #3a3a3a;
+}
+
+[data-theme="dark"] .historico-distribuicao .risco-header strong {
+  color: #FFAB91;
 }

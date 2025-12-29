@@ -836,14 +836,14 @@ function Distribuicao(): React.JSX.Element {
         {/* Status de Viabilidade */}
         <div className={`viabilidade-status ${resultado.viavel ? 'viavel' : 'inviavel'}`}>
           <div className="status-icon">
-            {resultado.viavel ? '✅' : '❌'}
+            {resultado.viavel ? '✓' : '⚠'}
           </div>
           <div className="status-content">
             <h3>{resultado.viavel ? 'Tecido Suficiente' : 'Tecido Insuficiente'}</h3>
             <p>
               {resultado.viavel
-                ? 'Há tecido suficiente para produzir toda a demanda solicitada'
-                : 'Não há tecido suficiente - redistribuição proporcional aplicada'}
+                ? 'Há tecido suficiente para produzir toda a demanda solicitada.'
+                : 'Não há tecido suficiente - redistribuição proporcional aplicada.'}
             </p>
           </div>
         </div>
@@ -869,16 +869,14 @@ function Distribuicao(): React.JSX.Element {
                     className={!item.atendido ? 'row-nao-atendido' : ''}
                   >
                     <td className="col-tamanho">
-                      <div className="tamanho-badge">{item.tamanho}</div>
+                      <span className="tamanho-text">{item.tamanho}</span>
                     </td>
                     <td className="col-demandado">{item.demandado}</td>
                     <td className="col-mix">
-                      <span className="percentual-badge">
-                        {item.percentualMix.toFixed(1)}%
-                      </span>
+                      {item.percentualMix.toFixed(1)}%
                     </td>
                     <td className={`col-produzido ${!item.atendido ? 'valor-reduzido' : 'valor-ok'}`}>
-                      <strong>{item.produzido}</strong>
+                      {item.produzido}
                       {!item.atendido && (
                         <span className="reducao-icon" title="Quantidade reduzida por falta de tecido">
                           ⚠️
@@ -886,13 +884,7 @@ function Distribuicao(): React.JSX.Element {
                       )}
                     </td>
                     <td className={`col-diferenca ${item.diferenca < 0 ? 'diferenca-negativa' : 'diferenca-positiva'}`}>
-                      {item.diferenca > 0 && '+'}
-                      {item.diferenca}
-                      {item.diferenca < 0 && (
-                        <span className="diff-badge">
-                          {item.diferenca}
-                        </span>
-                      )}
+                      {item.diferenca > 0 && '+'}{item.diferenca}
                     </td>
                   </tr>
                 ))}
@@ -971,36 +963,38 @@ function Distribuicao(): React.JSX.Element {
         {/* Detalhes dos Riscos Utilizados */}
         <div className="riscos-detalhes">
           <h4>Riscos Utilizados:</h4>
-          {resultado.riscos_utilizados.map((risco, index) => (
-            <div key={index} className="risco-card">
-              <h5>
-                Página {risco.numero_pagina}
-                {risco.eh_distribuicao_dupla && ' 🔄 (Distribuição Dupla)'}
-              </h5>
-              <ul>
-                <li><strong>Chapas:</strong> {risco.quantidade_chapas}</li>
-                <li>
-                  <strong>Tamanhos:</strong>{' '}
-                  {Object.entries(risco.tamanhos_na_pagina)
-                    .map(([t, q]) => `${t} (${q}x)`)
-                    .join(', ')}
-                </li>
-                <li>
-                  <strong>Produção:</strong>{' '}
-                  {Object.entries(risco.distribuicao_produzida)
-                    .map(([t, q]) => `${t}: ${q}`)
-                    .join(', ')}
-                </li>
-                <li>
-                  <strong>Kg Utilizado:</strong>{' '}
-                  {distribuicaoService.formatKg(risco.kg_utilizado)}
-                </li>
-                <li>
-                  <strong>Gramatura Real:</strong> {risco.gramatura_real.toFixed(2)} g/m
-                </li>
-              </ul>
-            </div>
-          ))}
+          <div className="riscos-detalhes-grid">
+            {resultado.riscos_utilizados.map((risco, index) => (
+              <div key={index} className="risco-card">
+                <h5>
+                  Página {risco.numero_pagina}
+                  {risco.eh_distribuicao_dupla && ' 🔄 (Distribuição Dupla)'}
+                </h5>
+                <ul>
+                  <li><strong>Chapas:</strong> {risco.quantidade_chapas}</li>
+                  <li>
+                    <strong>Tamanhos:</strong>{' '}
+                    {Object.entries(risco.tamanhos_na_pagina)
+                      .map(([t, q]) => `${t} (${q}x)`)
+                      .join(', ')}
+                  </li>
+                  <li>
+                    <strong>Produção:</strong>{' '}
+                    {Object.entries(risco.distribuicao_produzida)
+                      .map(([t, q]) => `${t}: ${q}`)
+                      .join(', ')}
+                  </li>
+                  <li>
+                    <strong>Kg Utilizado:</strong>{' '}
+                    {distribuicaoService.formatKg(risco.kg_utilizado)}
+                  </li>
+                  <li>
+                    <strong>Gramatura Real:</strong> {risco.gramatura_real.toFixed(2)} g/m
+                  </li>
+                </ul>
+              </div>
+            ))}
+          </div>
         </div>
 
         {/* Botões */}

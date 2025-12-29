@@ -146,7 +146,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
                   <td>{item.total_chapas}</td>
                   <td>
                     <span className={`badge ${item.viabilidade ? 'badge-success' : 'badge-danger'}`}>
-                      {item.viabilidade ? '✅ Viável' : '❌ Inviável'}
+                      {item.viabilidade ? 'Viável' : 'Inviável'}
                     </span>
                   </td>
                   <td>

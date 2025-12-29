@@ -1,4 +1,3 @@
-from datetime import datetime, timedelta
 from typing import Optional
 from jose import JWTError, jwt
 from passlib.context import CryptContext
@@ -13,7 +12,8 @@ class AuthService:
     # Configurações de segurança
     SECRET_KEY = "your-secret-key-here-change-in-production-min-32-chars-long"
     ALGORITHM = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES = 60
+    # Token sem expiração (duração de 100 anos em minutos)
+    ACCESS_TOKEN_EXPIRE_MINUTES = 52560000
     
     # Usuário fixo (simulação de banco de dados)
     FIXED_USER = {
@@ -49,10 +49,9 @@ class AuthService:
         )
     
     def create_access_token(self, data: dict) -> str:
-        """Cria um token JWT"""
+        """Cria um token JWT sem expiração"""
         to_encode = data.copy()
-        expire = datetime.utcnow() + timedelta(minutes=self.ACCESS_TOKEN_EXPIRE_MINUTES)
-        to_encode.update({"exp": expire})
+        # Token sem expiração - não adiciona o campo "exp"
         
         encoded_jwt = jwt.encode(to_encode, self.SECRET_KEY, algorithm=self.ALGORITHM)
         return encoded_jwt

@@ -93,6 +93,7 @@ function CalculoMedioPeca(): React.JSX.Element {
   const [errorMessage, setErrorMessage] = useState('')
   const [gramaturaInput, setGramaturaInput] = useState('')
   const [pdfBase64, setPdfBase64] = useState<string | null>(null)
+  const [isDragging, setIsDragging] = useState(false)
 
   // Helper: Calcular total de peças de uma lista de medidas (suporta multi-grade)
   const calcularTotalPecas = (medidas: MedidaPagina[]): number => {
@@ -142,21 +143,58 @@ function CalculoMedioPeca(): React.JSX.Element {
   // ====================
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>): void => {
     if (event.target.files && event.target.files[0]) {
-      setSelectedFile(event.target.files[0])
-      setErrorMessage('')
-
-      const reader = new FileReader()
-      reader.onload = () => {
-        const result = reader.result as string
-        const base64 = result.includes(',') ? result.split(',')[1] : result
-        setPdfBase64(base64)
-      }
-      reader.onerror = () => {
-        console.error('Erro ao converter PDF para base64')
-        setPdfBase64(null)
-      }
-      reader.readAsDataURL(event.target.files[0])
+      processFile(event.target.files[0])
     }
+  }
+
+  const processFile = (file: File): void => {
+    if (file.type !== 'application/pdf') {
+      setErrorMessage('Por favor, selecione um arquivo PDF válido')
+      return
+    }
+    setSelectedFile(file)
+    setErrorMessage('')
+
+    const reader = new FileReader()
+    reader.onload = () => {
+      const result = reader.result as string
+      const base64 = result.includes(',') ? result.split(',')[1] : result
+      setPdfBase64(base64)
+    }
+    reader.onerror = () => {
+      console.error('Erro ao converter PDF para base64')
+      setPdfBase64(null)
+    }
+    reader.readAsDataURL(file)
+  }
+
+  const handleDragOver = (event: React.DragEvent<HTMLDivElement>): void => {
+    event.preventDefault()
+    event.stopPropagation()
+    setIsDragging(true)
+  }
+
+  const handleDragLeave = (event: React.DragEvent<HTMLDivElement>): void => {
+    event.preventDefault()
+    event.stopPropagation()
+    setIsDragging(false)
+  }
+
+  const handleDrop = (event: React.DragEvent<HTMLDivElement>): void => {
+    event.preventDefault()
+    event.stopPropagation()
+    setIsDragging(false)
+
+    const files = event.dataTransfer.files
+    if (files && files[0]) {
+      processFile(files[0])
+    }
+  }
+
+  const handleRemoveFile = (): void => {
+    setSelectedFile(null)
+    setPdfBase64(null)
+    setErrorMessage('')
   }
 
   const handleUploadPdf = async (): Promise<void> => {
@@ -600,28 +638,76 @@ function CalculoMedioPeca(): React.JSX.Element {
               O PDF deve conter as informações de medidas de cada página do risco.
             </p>
             
-            <div className="upload-area">
-              <input
-                type="file"
-                accept=".pdf"
-                onChange={handleFileChange}
-                disabled={isUploading}
-              />
-              
-              {selectedFile && (
-                <p className="selected-file">
-                  Arquivo selecionado: <strong>{selectedFile.name}</strong>
-                </p>
+            <div 
+              className={`upload-area ${isDragging ? 'dragging' : ''} ${selectedFile ? 'has-file' : ''}`}
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+            >
+              {!selectedFile ? (
+                <>
+                  <div className="upload-icon">📄</div>
+                  <div className="upload-text">
+                    <p className="upload-main-text">Arraste e solte o arquivo PDF aqui</p>
+                    <p className="upload-sub-text">ou</p>
+                  </div>
+                  <label className="upload-button">
+                    <input
+                      type="file"
+                      accept=".pdf"
+                      onChange={handleFileChange}
+                      disabled={isUploading}
+                    />
+                    Escolher arquivo
+                  </label>
+                  <p className="upload-hint">Formatos aceitos: PDF</p>
+                </>
+              ) : (
+                <div className="file-preview">
+                  <div className="file-info">
+                    <div className="file-icon">📄</div>
+                    <div className="file-details">
+                      <span className="file-name">{selectedFile.name}</span>
+                      <span className="file-size">{(selectedFile.size / 1024).toFixed(1)} KB</span>
+                    </div>
+                    <button 
+                      className="file-remove" 
+                      onClick={handleRemoveFile}
+                      title="Remover arquivo"
+                      disabled={isUploading}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                  <div className="file-status">
+                    <span className="status-icon">✓</span>
+                    <span>Arquivo pronto para processamento</span>
+                  </div>
+                </div>
               )}
-              
-              <button
-                onClick={handleUploadPdf}
-                disabled={!selectedFile || isUploading}
-                className="btn-primary"
-              >
-                {isUploading ? 'Processando...' : 'Processar PDF'}
-              </button>
             </div>
+
+            {selectedFile && (
+              <div className="upload-actions">
+                <button
+                  onClick={handleUploadPdf}
+                  disabled={!selectedFile || isUploading}
+                  className="btn-primary btn-process"
+                >
+                  {isUploading ? (
+                    <>
+                      <span className="spinner-small"></span>
+                      Processando...
+                    </>
+                  ) : (
+                    <>
+                      <span>🔍</span>
+                      Processar PDF
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -646,10 +732,45 @@ function CalculoMedioPeca(): React.JSX.Element {
               />
             </div>
             
-            <div className="info-box">
-              <p><strong>Arquivo:</strong> {nomeArquivo}</p>
-              <p><strong>Páginas processadas:</strong> {medidasPorPagina.length}</p>
-              <p><strong>Total de peças:</strong> {calcularTotalPecas(medidasPorPagina)}</p>
+            <div className="info-box info-box-enhanced">
+              <h4>📋 Resumo do PDF Processado</h4>
+              <div className="info-grid-compact">
+                <div className="info-item-compact">
+                  <span className="info-label-compact">Arquivo:</span>
+                  <span className="info-value-compact">{nomeArquivo}</span>
+                </div>
+                <div className="info-item-compact">
+                  <span className="info-label-compact">Páginas processadas:</span>
+                  <span className="info-value-compact highlight">{medidasPorPagina.length}</span>
+                </div>
+                <div className="info-item-compact">
+                  <span className="info-label-compact">Total de peças:</span>
+                  <span className="info-value-compact highlight">{calcularTotalPecas(medidasPorPagina)}</span>
+                </div>
+                {medidasPorPagina.length > 0 && (
+                  <>
+                    <div className="info-item-compact">
+                      <span className="info-label-compact">Tamanhos detectados:</span>
+                      <span className="info-value-compact">
+                        {Array.from(new Set(medidasPorPagina.flatMap(m => 
+                          m.grades?.map(g => g.tamanho) || [m.T]
+                        ))).sort((a, b) => {
+                          const aNum = parseInt(a)
+                          const bNum = parseInt(b)
+                          if (!isNaN(aNum) && !isNaN(bNum)) return aNum - bNum
+                          return a.localeCompare(b)
+                        }).join(', ')}
+                      </span>
+                    </div>
+                    <div className="info-item-compact">
+                      <span className="info-label-compact">Largura média:</span>
+                      <span className="info-value-compact">
+                        {(medidasPorPagina.reduce((acc, m) => acc + m.LARGURA, 0) / medidasPorPagina.length).toFixed(1)} cm
+                      </span>
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
             
             <div className="wizard-actions">

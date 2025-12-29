@@ -7,6 +7,7 @@
 **Backend:**
 ```bash
 cd BACKEND
+.\venv\Scripts\Activate.ps1
 uvicorn main:app --reload
 ```
 

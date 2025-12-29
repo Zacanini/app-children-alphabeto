@@ -18,6 +18,8 @@ function HistoricoRiscos(): React.JSX.Element {
   const [loadingPdf, setLoadingPdf] = useState(false)
   const [pdfBase64, setPdfBase64] = useState<string | null>(null)
   const [showPdfViewer, setShowPdfViewer] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<number[]>([])
+  const [isDeleting, setIsDeleting] = useState(false)
 
   // Carregar histórico ao montar componente
   useEffect(() => {
@@ -115,6 +117,50 @@ function HistoricoRiscos(): React.JSX.Element {
     }
   }
 
+  const toggleSelectId = (id: number): void => {
+    setSelectedIds(prev => 
+      prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]
+    )
+  }
+
+  const toggleSelectAll = (): void => {
+    if (selectedIds.length === historico.length) {
+      setSelectedIds([])
+    } else {
+      setSelectedIds(historico.map(r => r.id))
+    }
+  }
+
+  const deletarSelecionados = async (): Promise<void> => {
+    if (selectedIds.length === 0) return
+    
+    if (!confirm(`Tem certeza que deseja deletar ${selectedIds.length} risco(s) selecionado(s)?`)) {
+      return
+    }
+
+    setIsDeleting(true)
+    try {
+      for (const id of selectedIds) {
+        await api.delete(`/api/riscos-corte/${id}`)
+      }
+      alert(`${selectedIds.length} risco(s) deletado(s) com sucesso`)
+      setHistorico(historico.filter(r => !selectedIds.includes(r.id)))
+      setSelectedIds([])
+      
+      if (selectedRisco && selectedIds.includes(selectedRisco.id)) {
+        fecharModal()
+      }
+    } catch (err) {
+      if (isAxiosError(err)) {
+        alert(err.response?.data?.detail || 'Erro ao deletar riscos')
+      } else {
+        alert('Erro desconhecido ao deletar riscos')
+      }
+    } finally {
+      setIsDeleting(false)
+    }
+  }
+
   const formatarData = (dataISO: string): string => {
     const data = new Date(dataISO)
     return data.toLocaleString('pt-BR', {
@@ -130,9 +176,20 @@ function HistoricoRiscos(): React.JSX.Element {
     <div className="historico-riscos">
       <div className="historico-header">
         <h2>Histórico de Riscos de Corte</h2>
-        <button onClick={carregarHistorico} className="btn-refresh" disabled={loading}>
-          {loading ? 'Carregando...' : 'Atualizar'}
-        </button>
+        <div className="header-actions">
+          {selectedIds.length > 0 && (
+            <button 
+              onClick={deletarSelecionados} 
+              className="btn-deletar-multiplos"
+              disabled={isDeleting}
+            >
+              {isDeleting ? 'Deletando...' : `Deletar ${selectedIds.length} selecionado(s)`}
+            </button>
+          )}
+          <button onClick={carregarHistorico} className="btn-refresh" disabled={loading}>
+            {loading ? 'Carregando...' : 'Atualizar'}
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -155,6 +212,13 @@ function HistoricoRiscos(): React.JSX.Element {
           <table className="historico-table">
             <thead>
               <tr>
+                <th className="checkbox-col">
+                  <input 
+                    type="checkbox"
+                    checked={selectedIds.length === historico.length && historico.length > 0}
+                    onChange={toggleSelectAll}
+                  />
+                </th>
                 <th>ID</th>
                 <th>Arquivo</th>
                 <th>Data</th>
@@ -167,7 +231,14 @@ function HistoricoRiscos(): React.JSX.Element {
             </thead>
             <tbody>
               {historico.map((risco) => (
-                <tr key={risco.id}>
+                <tr key={risco.id} className={selectedIds.includes(risco.id) ? 'row-selected' : ''}>
+                  <td className="checkbox-col">
+                    <input 
+                      type="checkbox"
+                      checked={selectedIds.includes(risco.id)}
+                      onChange={() => toggleSelectId(risco.id)}
+                    />
+                  </td>
                   <td>{risco.id}</td>
                   <td className="arquivo-cell">{risco.nome_arquivo}</td>
                   <td>{formatarData(risco.data_criacao)}</td>

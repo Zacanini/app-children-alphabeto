@@ -499,7 +499,8 @@ class DistribuicaoService:
                 gramatura_real_peca,
                 risco_analise,
                 gramatura_metro,
-                risco_completo
+                risco_completo,
+                pecas_possiveis_override=pecas_possiveis
             )
         
         return resultado_inicial
@@ -515,7 +516,8 @@ class DistribuicaoService:
         gramatura_real_peca: float,
         risco_analise: Dict,
         gramatura_metro: float,
-        risco_completo: RiscoCorteResponse
+        risco_completo: RiscoCorteResponse,
+        pecas_possiveis_override: Optional[int] = None
     ) -> Dict:
         """
         Redistribui a demanda RIGOROSAMENTE PROPORCIONAL quando não há tecido suficiente.
@@ -554,11 +556,14 @@ class DistribuicaoService:
             {"2": 6, "4": 5, "6": 7, "8": 9, "10": 10, "12": 7}
             Total: 44 peças (TODOS os tamanhos proporcionais)
         """
-        # Calcular total de peças possível
-        pecas_possiveis = DistribuicaoService.calcular_pecas_possiveis(
-            kg_disponivel_ajustado,
-            gramatura_real_peca
-        )
+        # Calcular total de peças possível (permitindo sobrescrever pelo total realmente produzido)
+        if pecas_possiveis_override is not None:
+            pecas_possiveis = int(pecas_possiveis_override)
+        else:
+            pecas_possiveis = DistribuicaoService.calcular_pecas_possiveis(
+                kg_disponivel_ajustado,
+                gramatura_real_peca
+            )
         
         if pecas_possiveis <= 0:
             # Não é possível produzir nada
@@ -574,8 +579,8 @@ class DistribuicaoService:
         # Calcular demanda total
         total_desejado = sum(demanda_original.values())
         
-        # Se pode atender tudo, retorna a demanda original
-        if pecas_possiveis >= total_desejado:
+        # Se pode atender tudo e NÃO estamos forçando um override, retorna a demanda original
+        if pecas_possiveis_override is None and pecas_possiveis >= total_desejado:
             return DistribuicaoService.otimizar_distribuicao(
                 demanda_original,
                 risco_analise,
@@ -640,7 +645,7 @@ class DistribuicaoService:
         
         # ========================================================================
         # GERAR PLANO DE CORTE REAL BASEADO NAS QUOTAS
-        # Para cada tamanho, encontrar a página correspondente e calcular chapas
+        # Agrupa tamanhos por página, suportando distribuição dupla
         # ========================================================================
         
         print(f"[DEBUG] === REDISTRIBUIÇÃO PROPORCIONAL FINALIZADA ===")
@@ -653,46 +658,97 @@ class DistribuicaoService:
         total_chapas = 0
         
         if risco_completo and risco_completo.medidas_por_pagina:
-            # Para cada tamanho na quota, encontrar a página correspondente
+            # Primeiro, mapear cada página para seus tamanhos
+            # Agrupar por número de página para detectar páginas duplas
+            paginas_mapeadas = {}  # {num_pagina: medida}
+            tamanho_para_pagina = {}  # {tamanho: medida}
+            
+            for medida in risco_completo.medidas_por_pagina:
+                paginas_mapeadas[medida.pagina] = medida
+                
+                # Verificar se é página dupla (múltiplos tamanhos)
+                if medida.tem_distribuicao_dupla and medida.tamanhos_na_pagina:
+                    for tam in medida.tamanhos_na_pagina.keys():
+                        tamanho_para_pagina[tam] = medida
+                else:
+                    # Página simples - um tamanho só
+                    tamanho_para_pagina[medida.T] = medida
+            
+            # Agrupar quotas por página para processar páginas duplas juntas
+            quotas_por_pagina = {}  # {num_pagina: {tamanho: qtd}}
+            
             for tamanho, qtd_necessaria in quotas.items():
                 if qtd_necessaria <= 0:
                     continue
                     
-                # Encontrar a página que produz este tamanho
-                pagina_encontrada = None
-                for medida in risco_completo.medidas_por_pagina:
-                    if medida.T == tamanho:
-                        pagina_encontrada = medida
-                        break
-                
-                if not pagina_encontrada:
+                medida = tamanho_para_pagina.get(tamanho)
+                if not medida:
                     print(f"[DEBUG] AVISO: Página para tamanho {tamanho} não encontrada")
                     continue
                 
-                # Calcular quantas chapas são necessárias
-                pecas_por_chapa = pagina_encontrada.P
-                chapas_necessarias = math.ceil(qtd_necessaria / pecas_por_chapa)
-                pecas_produzidas = chapas_necessarias * pecas_por_chapa
+                num_pagina = medida.pagina
+                if num_pagina not in quotas_por_pagina:
+                    quotas_por_pagina[num_pagina] = {}
+                quotas_por_pagina[num_pagina][tamanho] = qtd_necessaria
+            
+            print(f"[DEBUG] Quotas agrupadas por página: {quotas_por_pagina}")
+            
+            # Agora processar cada página
+            for num_pagina, quotas_pagina in quotas_por_pagina.items():
+                medida = paginas_mapeadas[num_pagina]
+                eh_dupla = len(quotas_pagina) > 1 or medida.tem_distribuicao_dupla
+                
+                # Para páginas duplas, precisamos calcular chapas baseado em TODOS os tamanhos
+                if eh_dupla and medida.tamanhos_na_pagina:
+                    # Cada chapa produz múltiplos tamanhos
+                    # Calcular chapas necessárias para atender todas as quotas
+                    chapas_necessarias = 0
+                    
+                    for tam, qtd_quota in quotas_pagina.items():
+                        pecas_por_chapa_tam = medida.tamanhos_na_pagina.get(tam, 1)
+                        chapas_para_este_tam = math.ceil(qtd_quota / pecas_por_chapa_tam)
+                        chapas_necessarias = max(chapas_necessarias, chapas_para_este_tam)
+                    
+                    # Calcular produção real com base nas chapas
+                    distribuicao_produzida = {}
+                    for tam, pecas_chapa in medida.tamanhos_na_pagina.items():
+                        if tam in quotas_pagina:
+                            # Limitar ao que foi pedido na quota
+                            produzido = chapas_necessarias * pecas_chapa
+                            distribuicao_produzida[tam] = min(produzido, quotas_pagina[tam])
+                    
+                    tamanhos_info = medida.tamanhos_na_pagina
+                    
+                else:
+                    # Página simples - um tamanho só
+                    tamanho = list(quotas_pagina.keys())[0]
+                    qtd_necessaria = quotas_pagina[tamanho]
+                    pecas_por_chapa = medida.P
+                    chapas_necessarias = math.ceil(qtd_necessaria / pecas_por_chapa)
+                    pecas_produzidas = chapas_necessarias * pecas_por_chapa
+                    
+                    distribuicao_produzida = {tamanho: min(qtd_necessaria, pecas_produzidas)}
+                    tamanhos_info = {tamanho: pecas_por_chapa}
                 
                 # Calcular kg utilizado para esta página
                 kg_pagina = DistribuicaoService.calcular_kg_risco(
                     chapas_necessarias,
-                    pagina_encontrada.LARGURA,
+                    medida.LARGURA,
                     gramatura_metro
                 )
                 
-                print(f"[DEBUG] Tamanho {tamanho}: {qtd_necessaria} peças → {chapas_necessarias} chapas da Página {pagina_encontrada.pagina}")
+                print(f"[DEBUG] Página {num_pagina} ({'dupla' if eh_dupla else 'simples'}): {quotas_pagina} → {chapas_necessarias} chapas, produz: {distribuicao_produzida}")
                 
                 riscos_utilizados.append(RiscoUtilizado(
-                    numero_pagina=pagina_encontrada.pagina,
-                    tamanhos_na_pagina={tamanho: pecas_por_chapa},
-                    eh_distribuicao_dupla=False,
+                    numero_pagina=num_pagina,
+                    tamanhos_na_pagina=tamanhos_info,
+                    eh_distribuicao_dupla=eh_dupla,
                     quantidade_chapas=chapas_necessarias,
-                    distribuicao_produzida={tamanho: min(qtd_necessaria, pecas_produzidas)},
+                    distribuicao_produzida=distribuicao_produzida,
                     kg_utilizado=kg_pagina,
                     gramatura_real=gramatura_real_peca,
-                    largura=pagina_encontrada.LARGURA,
-                    comprimento=pagina_encontrada.COMPRIMENTO
+                    largura=medida.LARGURA,
+                    comprimento=medida.COMPRIMENTO
                 ))
                 
                 kg_gasto_total += kg_pagina
@@ -770,81 +826,58 @@ class DistribuicaoService:
         houve_ajuste = False
         
         # ========================================================================
-        # CORREÇÃO: DETECTAR ESCASSEZ ANTES DE OTIMIZAR
+        # FLUXO CORRIGIDO: SEMPRE OTIMIZAR PRIMEIRO, DEPOIS VERIFICAR VIABILIDADE
         # ========================================================================
         
-        # Calcular peças possíveis usando peso_medio_gramas_peca do risco
         demanda_total = sum(request.demanda_tamanhos.values())
-        pecas_possiveis = self.calcular_pecas_possiveis(
+        
+        print(f"[DEBUG] === OTIMIZAÇÃO INICIAL ===")
+        print(f"[DEBUG] Demanda total: {demanda_total} peças")
+        print(f"[DEBUG] Kg disponível: {kg_ajustado:.2f} kg")
+        
+        # 4. SEMPRE otimizar primeiro para ver o resultado real
+        resultado = self.otimizar_distribuicao(
+            request.demanda_tamanhos,
+            risco_analise,
             kg_ajustado,
-            risco.peso_medio_gramas_peca
+            risco.gramatura_metro,
+            risco
         )
         
-        print(f"[DEBUG] === VERIFICAÇÃO DE ESCASSEZ ===")
-        print(f"[DEBUG] Demanda total: {demanda_total} peças")
-        print(f"[DEBUG] Peças possíveis (usando peso_medio do risco): {pecas_possiveis} peças")
-        print(f"[DEBUG] Peso médio por peça: {risco.peso_medio_gramas_peca} g")
+        total_produzido = sum(resultado['distribuicao_final'].values())
+        print(f"[DEBUG] Resultado inicial: {total_produzido} peças produzidas (viável: {resultado['viavel']})")
         
-        # SE ESCASSEZ: Redistribuir proporcionalmente ANTES de tentar otimizar
-        if pecas_possiveis < demanda_total:
-            mensagens.append(f"⚠ Escassez detectada: {demanda_total} desejadas, apenas {pecas_possiveis} possíveis")
-            mensagens.append("📊 Aplicando redistribuição proporcional (Hamilton/Hare)...")
+        # 5. VERIFICAR SE É INVIÁVEL (ESCASSEZ)
+        # Se não conseguiu atender toda a demanda OU gastou mais que o disponível
+        if not resultado['viavel'] or resultado['kg_gasto'] > kg_ajustado or total_produzido < demanda_total:
+            print(f"[DEBUG] ⚠ ESCASSEZ DETECTADA!")
+            print(f"[DEBUG] - Viável: {resultado['viavel']}")
+            print(f"[DEBUG] - Kg gasto: {resultado['kg_gasto']:.2f} / {kg_ajustado:.2f}")
+            print(f"[DEBUG] - Produzido: {total_produzido} / {demanda_total}")
             
-            print(f"[DEBUG] ESCASSEZ! Chamando redistribuir_proporcional DIRETO")
+            mensagens.append(f"⚠ Escassez detectada: {demanda_total} desejadas, apenas {total_produzido} possíveis com otimização inicial")
+            mensagens.append("📊 Aplicando redistribuição proporcional (Hamilton/Hare) para todas as páginas...")
             
-            # Chamar redistribuição proporcional DIRETAMENTE
+            # RECALCULAR com redistribuição proporcional
             resultado = DistribuicaoService.redistribuir_proporcional(
                 request.demanda_tamanhos,
                 kg_ajustado,
                 risco.peso_medio_gramas_peca,
                 risco_analise,
                 risco.gramatura_metro,
-                risco
+                risco,
+                pecas_possiveis_override=total_produzido
             )
             
             tipo_ajuste = "redistribuicao_proporcional"
             houve_ajuste = True
             gramatura_real = risco.peso_medio_gramas_peca
             
-            mensagens.append(f"✓ Redistribuição aplicada: {sum(resultado['distribuicao_final'].values())} peças")
-        else:
-            # SEM ESCASSEZ: Otimizar normalmente
-            print(f"[DEBUG] Sem escassez, otimizando normalmente")
-            
-            # 4. Otimizar distribuição (só quando NÃO há escassez)
-            resultado = self.otimizar_distribuicao(
-                request.demanda_tamanhos,
-                risco_analise,
-                kg_ajustado,
-                risco.gramatura_metro,
-                risco
-            )
-            
-            # 5. Verificar se kg gasto ultrapassa disponível (ajuste fino)
-            if resultado['kg_gasto'] > kg_ajustado:
-                mensagens.append("⚠ Kg gasto ultrapassa disponível, recalculando...")
-                
-                # Recalcular com redistribuição proporcional
-                resultado = DistribuicaoService.redistribuir_proporcional(
-                    request.demanda_tamanhos,
-                    kg_ajustado,
-                    risco.peso_medio_gramas_peca,
-                    risco_analise,
-                    risco.gramatura_metro,
-                    risco
-                )
-                
-                tipo_ajuste = "gramatura_real"
-                houve_ajuste = True
-                
-                # Calcular gramatura real
-                pecas_total = sum(resultado['distribuicao_final'].values())
-                if pecas_total > 0:
-                    gramatura_real = (resultado['kg_gasto'] * 1000) / pecas_total
-                    mensagens.append(f"✓ Gramatura real calculada: {gramatura_real:.2f} g/peça")
+            total_redistribuido = sum(resultado['distribuicao_final'].values())
+            mensagens.append(f"✓ Redistribuição aplicada: {total_redistribuido} peças distribuídas proporcionalmente")
+            print(f"[DEBUG] Após redistribuição: {total_redistribuido} peças")
         
-        # 7. Se ainda não viável, NÃO redistribuir - apenas informar
-        # (redistribuição proporcional removida por não respeitar prioridade de páginas duplas)
+        # 6. Se ainda não viável, apenas informar
         if not resultado['viavel'] and resultado['kg_gasto'] > kg_ajustado:
             mensagens.append("⚠ Tecido insuficiente para atender toda a demanda")
             mensagens.append("ℹ️ A distribuição mostra o máximo possível com o tecido disponível")
