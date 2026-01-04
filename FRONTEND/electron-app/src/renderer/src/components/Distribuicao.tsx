@@ -947,6 +947,18 @@ function Distribuicao(): React.JSX.Element {
         {/* Resumo de Consumo */}
         <div className="resumo-consumo">
           <h4>Resumo de Consumo:</h4>
+          {resultado.plano_corte_aproximado && (
+            <div className="alert-info" style={{ marginBottom: '1rem' }}>
+              <span>ℹ️</span>
+              <div>
+                <strong>Redistribuição Proporcional Aplicada</strong>
+                <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.875rem' }}>
+                  Os valores são baseados na quantidade possível de produzir com o tecido disponível, 
+                  mantendo a proporção (mix) original de tamanhos.
+                </p>
+              </div>
+            </div>
+          )}
           <div className="resumo-grid">
             <div className="resumo-item">
               <span className="resumo-label">Kg Disponível Inicial:</span>
@@ -963,6 +975,16 @@ function Distribuicao(): React.JSX.Element {
             <div className="resumo-item">
               <span className="resumo-label">Kg Efetivamente Gasto:</span>
               <span className="resumo-value highlight">{resultado.kg_gasto.toFixed(2)} kg</span>
+              {(() => {
+                const somaKgRiscos = resultado.riscos_utilizados.reduce((soma, risco) => soma + risco.kg_utilizado, 0)
+                const diferenca = Math.abs(resultado.kg_gasto - somaKgRiscos)
+                const verificacao = diferenca < 0.01 ? '✓' : '⚠'
+                return (
+                  <span style={{ fontSize: '0.75rem', marginLeft: '8px', color: diferenca < 0.01 ? 'var(--success)' : 'var(--warning)' }}>
+                    {verificacao} (soma riscos: {somaKgRiscos.toFixed(2)} kg)
+                  </span>
+                )
+              })()}
             </div>
             <div className="resumo-item">
               <span className="resumo-label">Kg Sobrando:</span>
@@ -970,7 +992,10 @@ function Distribuicao(): React.JSX.Element {
             </div>
             <div className="resumo-item">
               <span className="resumo-label">Total de Chapas:</span>
-              <span className="resumo-value">{resultado.total_chapas}</span>
+              <span className="resumo-value">
+                {resultado.total_chapas}
+                {resultado.plano_corte_aproximado && <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}> (aprox.)</span>}
+              </span>
             </div>
             <div className="resumo-item">
               <span className="resumo-label">Utilização:</span>
@@ -985,10 +1010,27 @@ function Distribuicao(): React.JSX.Element {
         {/* Detalhes dos Riscos Utilizados */}
         <div className="riscos-detalhes">
           <h4>Riscos Utilizados:</h4>
+          <p className="riscos-ordem-info" style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
+            Ordem de processamento: páginas duplas primeiro (maior tamanho), depois simples (maior tamanho)
+          </p>
           <div className="riscos-detalhes-grid">
             {resultado.riscos_utilizados.map((risco, index) => (
               <div key={index} className="risco-card">
                 <div className="risco-card-header">
+                  <span className="risco-ordem" style={{ 
+                    fontSize: '0.7rem', 
+                    background: 'var(--primary)', 
+                    color: 'white', 
+                    borderRadius: '50%', 
+                    width: '20px', 
+                    height: '20px', 
+                    display: 'inline-flex', 
+                    alignItems: 'center', 
+                    justifyContent: 'center',
+                    marginRight: '8px'
+                  }}>
+                    {index + 1}
+                  </span>
                   <span className="risco-pagina">Página {risco.numero_pagina}</span>
                   {risco.eh_distribuicao_dupla && (
                     <span className="risco-badge-dupla">🔄 Dupla</span>

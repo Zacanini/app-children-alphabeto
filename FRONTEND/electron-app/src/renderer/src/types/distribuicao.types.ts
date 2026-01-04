@@ -40,6 +40,9 @@ export interface DistribuicaoResponse {
   risco_corte_id: number
   nome_risco?: string
   gramatura_metro?: number
+  // Novos campos para indicar aproximação
+  plano_corte_aproximado?: boolean
+  kg_gasto_plano_corte?: number
 }
 
 // ============================================

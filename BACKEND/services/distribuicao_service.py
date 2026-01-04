@@ -13,6 +13,14 @@ from models.distribuicao import (
 from models.risco_corte import RiscoCorteResponse, MedidaPagina
 from repository.risco_corte_repository import RiscoCorteRepository
 
+# Motor de alocação inteligente (SOLID)
+from services.alocador_riscos import (
+    AlocadorRiscos,
+    PaginaRisco,
+    TipoPagina,
+    criar_paginas_do_risco
+)
+
 
 # ========================================================================
 # HELPER: CONVERSÃO DE TAMANHO PARA ORDEM NUMÉRICA
@@ -644,130 +652,93 @@ class DistribuicaoService:
             f"Erro na redistribuição: distribuído {total_distribuido}, esperado {int(pecas_possiveis)}"
         
         # ========================================================================
-        # GERAR PLANO DE CORTE REAL BASEADO NAS QUOTAS
-        # Agrupa tamanhos por página, suportando distribuição dupla
+        # GERAR PLANO DE CORTE USANDO O MOTOR DE ALOCAÇÃO INTELIGENTE
+        # Delegamos a lógica complexa ao AlocadorRiscos (SOLID - SRP)
         # ========================================================================
         
-        print(f"[DEBUG] === REDISTRIBUIÇÃO PROPORCIONAL FINALIZADA ===")
+        print(f"[DEBUG] === GERANDO PLANO DE CORTE (Motor Inteligente) ===")
         print(f"[DEBUG] Quotas calculadas: {quotas}")
-        print(f"[DEBUG] Gerando plano de corte real para cada página/tamanho")
+        print(f"[DEBUG] Gramatura por peça: {gramatura_real_peca:.2f}g")
+        print(f"[DEBUG] Kg disponível: {kg_disponivel_ajustado:.2f}kg")
         
-        # Gerar riscos_utilizados reais - cada página com suas chapas
+        # Inicializar alocador inteligente
+        alocador = AlocadorRiscos(
+            gramatura_peca=gramatura_real_peca,
+            kg_disponivel=kg_disponivel_ajustado
+        )
+        
+        # Converter páginas do risco para o formato do alocador
         riscos_utilizados = []
-        kg_gasto_total = 0.0
         total_chapas = 0
+        producao_real = {t: 0 for t in quotas.keys()}
+        kg_gasto_teorico = 0.0
+        saldo_nao_alocado = {}
         
         if risco_completo and risco_completo.medidas_por_pagina:
-            # Primeiro, mapear cada página para seus tamanhos
-            # Agrupar por número de página para detectar páginas duplas
-            paginas_mapeadas = {}  # {num_pagina: medida}
-            tamanho_para_pagina = {}  # {tamanho: medida}
+            # Criar lista de PaginaRisco a partir das medidas
+            paginas = criar_paginas_do_risco(risco_completo.medidas_por_pagina, quotas)
             
-            for medida in risco_completo.medidas_por_pagina:
-                paginas_mapeadas[medida.pagina] = medida
-                
-                # Verificar se é página dupla (múltiplos tamanhos)
-                if medida.tem_distribuicao_dupla and medida.tamanhos_na_pagina:
-                    for tam in medida.tamanhos_na_pagina.keys():
-                        tamanho_para_pagina[tam] = medida
-                else:
-                    # Página simples - um tamanho só
-                    tamanho_para_pagina[medida.T] = medida
+            print(f"[DEBUG] Páginas convertidas: {len(paginas)}")
+            for p in paginas:
+                print(f"[DEBUG]   Página {p.numero}: {p.tamanhos_pecas_por_chapa} ({p.tipo.value})")
             
-            # Agrupar quotas por página para processar páginas duplas juntas
-            quotas_por_pagina = {}  # {num_pagina: {tamanho: qtd}}
+            # Executar alocação inteligente
+            plano = alocador.alocar(paginas, quotas)
             
-            for tamanho, qtd_necessaria in quotas.items():
-                if qtd_necessaria <= 0:
-                    continue
-                    
-                medida = tamanho_para_pagina.get(tamanho)
-                if not medida:
-                    print(f"[DEBUG] AVISO: Página para tamanho {tamanho} não encontrada")
-                    continue
-                
-                num_pagina = medida.pagina
-                if num_pagina not in quotas_por_pagina:
-                    quotas_por_pagina[num_pagina] = {}
-                quotas_por_pagina[num_pagina][tamanho] = qtd_necessaria
-            
-            print(f"[DEBUG] Quotas agrupadas por página: {quotas_por_pagina}")
-            
-            # Agora processar cada página
-            for num_pagina, quotas_pagina in quotas_por_pagina.items():
-                medida = paginas_mapeadas[num_pagina]
-                eh_dupla = len(quotas_pagina) > 1 or medida.tem_distribuicao_dupla
-                
-                # Para páginas duplas, precisamos calcular chapas baseado em TODOS os tamanhos
-                if eh_dupla and medida.tamanhos_na_pagina:
-                    # Cada chapa produz múltiplos tamanhos
-                    # Calcular chapas necessárias para atender todas as quotas
-                    chapas_necessarias = 0
-                    
-                    for tam, qtd_quota in quotas_pagina.items():
-                        pecas_por_chapa_tam = medida.tamanhos_na_pagina.get(tam, 1)
-                        chapas_para_este_tam = math.ceil(qtd_quota / pecas_por_chapa_tam)
-                        chapas_necessarias = max(chapas_necessarias, chapas_para_este_tam)
-                    
-                    # Calcular produção real com base nas chapas
-                    distribuicao_produzida = {}
-                    for tam, pecas_chapa in medida.tamanhos_na_pagina.items():
-                        if tam in quotas_pagina:
-                            # Limitar ao que foi pedido na quota
-                            produzido = chapas_necessarias * pecas_chapa
-                            distribuicao_produzida[tam] = min(produzido, quotas_pagina[tam])
-                    
-                    tamanhos_info = medida.tamanhos_na_pagina
-                    
-                else:
-                    # Página simples - um tamanho só
-                    tamanho = list(quotas_pagina.keys())[0]
-                    qtd_necessaria = quotas_pagina[tamanho]
-                    pecas_por_chapa = medida.P
-                    chapas_necessarias = math.ceil(qtd_necessaria / pecas_por_chapa)
-                    pecas_produzidas = chapas_necessarias * pecas_por_chapa
-                    
-                    distribuicao_produzida = {tamanho: min(qtd_necessaria, pecas_produzidas)}
-                    tamanhos_info = {tamanho: pecas_por_chapa}
-                
-                # Calcular kg utilizado para esta página
-                kg_pagina = DistribuicaoService.calcular_kg_risco(
-                    chapas_necessarias,
-                    medida.LARGURA,
-                    gramatura_metro
+            # Converter resultados para RiscoUtilizado
+            for alocacao in plano.alocacoes:
+                # Buscar medida original para obter largura/comprimento
+                medida_original = next(
+                    (m for m in risco_completo.medidas_por_pagina if m.pagina == alocacao.numero_pagina),
+                    None
                 )
                 
-                print(f"[DEBUG] Página {num_pagina} ({'dupla' if eh_dupla else 'simples'}): {quotas_pagina} → {chapas_necessarias} chapas, produz: {distribuicao_produzida}")
-                
                 riscos_utilizados.append(RiscoUtilizado(
-                    numero_pagina=num_pagina,
-                    tamanhos_na_pagina=tamanhos_info,
-                    eh_distribuicao_dupla=eh_dupla,
-                    quantidade_chapas=chapas_necessarias,
-                    distribuicao_produzida=distribuicao_produzida,
-                    kg_utilizado=kg_pagina,
+                    numero_pagina=alocacao.numero_pagina,
+                    tamanhos_na_pagina=alocacao.tamanhos_na_pagina,
+                    eh_distribuicao_dupla=alocacao.tipo_pagina == TipoPagina.DUPLA,
+                    quantidade_chapas=alocacao.chapas_alocadas,
+                    distribuicao_produzida=alocacao.producao_por_tamanho,
+                    kg_utilizado=alocacao.kg_utilizado,
                     gramatura_real=gramatura_real_peca,
-                    largura=medida.LARGURA,
-                    comprimento=medida.COMPRIMENTO
+                    largura=alocacao.largura or (medida_original.LARGURA if medida_original else None),
+                    comprimento=alocacao.comprimento or (medida_original.COMPRIMENTO if medida_original else None)
                 ))
-                
-                kg_gasto_total += kg_pagina
-                total_chapas += chapas_necessarias
+            
+            total_chapas = plano.total_chapas
+            producao_real = plano.producao_real
+            kg_gasto_teorico = plano.kg_gasto
+            saldo_nao_alocado = plano.saldo_nao_alocado
+            
+            # Log de excesso produzido (para análise)
+            if plano.excesso_total and any(v > 0 for v in plano.excesso_total.values()):
+                print(f"[DEBUG] Excesso produzido: {plano.excesso_total}")
         
-        # Fallback se nenhum risco foi gerado
-        if kg_gasto_total == 0:
-            kg_gasto_total = (total_distribuido * gramatura_real_peca) / 1000
+        # ========================================================================
+        # VERIFICAÇÃO FINAL
+        # ========================================================================
         
+        total_pecas_produzidas = sum(producao_real.values())
+        
+        if saldo_nao_alocado:
+            print(f"[DEBUG] AVISO: Saldo não alocado: {saldo_nao_alocado}")
+        
+        print(f"[DEBUG] === PLANO DE CORTE FINALIZADO ===")
         print(f"[DEBUG] Riscos gerados: {len(riscos_utilizados)}")
-        print(f"[DEBUG] Total de chapas: {total_chapas}, Kg gasto: {kg_gasto_total:.2f}")
+        print(f"[DEBUG] Total de chapas: {total_chapas}")
+        print(f"[DEBUG] Produção real: {producao_real} = {total_pecas_produzidas} peças")
+        print(f"[DEBUG] Kg gasto: {kg_gasto_teorico:.2f}")
+        print(f"[DEBUG] Kg disponível: {kg_disponivel_ajustado:.2f}")
         
         # Retornar resultado com as quotas proporcionais exatas
         return {
             'riscos_utilizados': riscos_utilizados,
             'distribuicao_final': quotas,  # ← QUOTAS NORMALIZADAS EXATAS
-            'kg_gasto': kg_gasto_total,  # ← Usar o kg calculado das páginas reais
-            'total_chapas': total_chapas,  # ← Usar total de chapas real
+            'kg_gasto': kg_gasto_teorico,  # ← Usar kg TEÓRICO baseado nas peças
+            'kg_gasto_plano_corte': kg_gasto_teorico,  # ← Agora é igual ao teórico
+            'total_chapas': total_chapas,
             'viavel': False,  # Não atende 100% da demanda
+            'plano_corte_aproximado': True,  # ← Flag indicando aproximação
             'demanda_restante': {t: demanda_original[t] - quotas[t] for t in demanda_original}
         }
     
@@ -910,5 +881,7 @@ class DistribuicaoService:
             tipo_ajuste=tipo_ajuste,
             gramatura_peca_inicial=risco.peso_medio_gramas_peca,
             gramatura_peca_real=gramatura_real,
-            mensagens=mensagens
+            mensagens=mensagens,
+            plano_corte_aproximado=resultado.get('plano_corte_aproximado', False),
+            kg_gasto_plano_corte=resultado.get('kg_gasto_plano_corte')
         )

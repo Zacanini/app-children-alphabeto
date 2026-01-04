@@ -94,6 +94,15 @@ class DistribuicaoResponse(BaseModel):
         default_factory=datetime.now,
         description="Data e hora do cálculo"
     )
+    plano_corte_aproximado: bool = Field(
+        default=False,
+        description="Indica se o plano de corte é aproximado (redistribuição proporcional foi aplicada)"
+    )
+    kg_gasto_plano_corte: Optional[float] = Field(
+        None,
+        ge=0,
+        description="Kg estimado pelo plano de corte (pode ultrapassar disponível, apenas informativo)"
+    )
 
 
 class SimulacaoCenarioRequest(BaseModel):

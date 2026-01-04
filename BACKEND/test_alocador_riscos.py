@@ -1,0 +1,552 @@
+"""
+Testes Unitários para o Motor de Alocação Inteligente de Riscos
+================================================================
+Testa cenários de borda e casos normais do alocador.
+
+Run: pytest test_alocador_riscos.py -v
+"""
+
+import pytest
+from services.alocador_riscos import (
+    SaldoTamanhos,
+    PaginaRisco,
+    ResultadoAlocacao,
+    PlanoCorte,
+    AlocadorRiscos,
+    TipoPagina,
+    criar_paginas_do_risco
+)
+
+
+class TestSaldoTamanhos:
+    """Testes para a classe SaldoTamanhos."""
+    
+    def test_criar_de_quotas(self):
+        """Testa criação a partir de quotas."""
+        quotas = {2: 22, 4: 49, 6: 51}
+        saldos = SaldoTamanhos.from_quotas(quotas)
+        
+        assert saldos.get_saldo(2) == 22
+        assert saldos.get_saldo(4) == 49
+        assert saldos.get_saldo(6) == 51
+        assert saldos.get_saldo(8) == 0  # Tamanho inexistente
+    
+    def test_tem_saldo(self):
+        """Testa verificação de saldo."""
+        quotas = {2: 22, 4: 0, 6: 51}
+        saldos = SaldoTamanhos.from_quotas(quotas)
+        
+        assert saldos.tem_saldo(2) is True
+        assert saldos.tem_saldo(4) is False  # Saldo zero
+        assert saldos.tem_saldo(6) is True
+        assert saldos.tem_saldo(8) is False  # Não existe
+    
+    def test_tem_algum_saldo(self):
+        """Testa verificação de algum saldo em lista."""
+        quotas = {2: 0, 4: 0, 6: 51}
+        saldos = SaldoTamanhos.from_quotas(quotas)
+        
+        assert saldos.tem_algum_saldo([2, 4]) is False
+        assert saldos.tem_algum_saldo([2, 6]) is True
+        assert saldos.tem_algum_saldo([6]) is True
+    
+    def test_consumir_dentro_saldo(self):
+        """Testa consumo dentro do saldo disponível."""
+        quotas = {2: 22, 4: 49}
+        saldos = SaldoTamanhos.from_quotas(quotas)
+        
+        consumido = saldos.consumir(2, 10)
+        
+        assert consumido == 10
+        assert saldos.get_saldo(2) == 12
+        assert saldos.get_excesso(2) == 0
+    
+    def test_consumir_excesso(self):
+        """Testa consumo que gera excesso."""
+        quotas = {2: 22}
+        saldos = SaldoTamanhos.from_quotas(quotas)
+        
+        consumido = saldos.consumir(2, 30)  # Consome 30 com saldo de 22
+        
+        assert consumido == 30
+        assert saldos.get_saldo(2) == 0
+        assert saldos.get_excesso(2) == 8  # Excesso de 8
+    
+    def test_consumir_exato(self):
+        """Testa consumo exato do saldo."""
+        quotas = {2: 22}
+        saldos = SaldoTamanhos.from_quotas(quotas)
+        
+        consumido = saldos.consumir(2, 22)
+        
+        assert consumido == 22
+        assert saldos.get_saldo(2) == 0
+        assert saldos.get_excesso(2) == 0
+    
+    def test_total_nao_alocado(self):
+        """Testa cálculo do total não alocado."""
+        quotas = {2: 22, 4: 49, 6: 51}
+        saldos = SaldoTamanhos.from_quotas(quotas)
+        
+        saldos.consumir(2, 10)
+        saldos.consumir(4, 49)
+        
+        assert saldos.total_nao_alocado() == 12 + 0 + 51  # 63
+    
+    def test_total_excesso(self):
+        """Testa cálculo do total de excesso."""
+        quotas = {2: 22, 4: 49}
+        saldos = SaldoTamanhos.from_quotas(quotas)
+        
+        saldos.consumir(2, 30)  # Excesso de 8
+        saldos.consumir(4, 55)  # Excesso de 6
+        
+        assert saldos.total_excesso() == 14
+
+
+class TestPaginaRisco:
+    """Testes para a classe PaginaRisco."""
+    
+    def test_pagina_simples(self):
+        """Testa criação de página simples."""
+        pagina = PaginaRisco(
+            numero=1,
+            tamanhos_pecas_por_chapa={4: 4},
+            tipo=TipoPagina.SIMPLES
+        )
+        
+        assert pagina.numero == 1
+        assert pagina.tamanhos == [4]
+        assert pagina.eh_dupla is False
+        assert pagina.pecas_por_chapa(4) == 4
+    
+    def test_pagina_dupla(self):
+        """Testa criação de página dupla."""
+        pagina = PaginaRisco(
+            numero=6,
+            tamanhos_pecas_por_chapa={2: 1, 12: 3},
+            tipo=TipoPagina.DUPLA
+        )
+        
+        assert pagina.numero == 6
+        assert set(pagina.tamanhos) == {2, 12}
+        assert pagina.eh_dupla is True
+        assert pagina.pecas_por_chapa(2) == 1
+        assert pagina.pecas_por_chapa(12) == 3
+    
+    def test_maior_tamanho_ordem(self):
+        """Testa ordenação por maior tamanho."""
+        pagina_12 = PaginaRisco(
+            numero=6,
+            tamanhos_pecas_por_chapa={2: 1, 12: 3},
+            tipo=TipoPagina.DUPLA
+        )
+        
+        pagina_10 = PaginaRisco(
+            numero=5,
+            tamanhos_pecas_por_chapa={4: 2, 10: 2},
+            tipo=TipoPagina.DUPLA
+        )
+        
+        assert pagina_12.maior_tamanho_ordem() > pagina_10.maior_tamanho_ordem()
+
+
+class TestAlocadorRiscos:
+    """Testes para a classe AlocadorRiscos."""
+    
+    def setup_method(self):
+        """Setup comum para os testes."""
+        # Gramatura típica: 138.89g por peça, 35kg disponível
+        self.gramatura_peca = 138.89
+        self.kg_disponivel = 35.0
+    
+    def test_alocar_pagina_simples_basico(self):
+        """Testa alocação básica de página simples."""
+        alocador = AlocadorRiscos(self.gramatura_peca, self.kg_disponivel)
+        quotas = {4: 7}  # Preciso de 7 peças tamanho 4
+        
+        paginas = [
+            PaginaRisco(
+                numero=1,
+                tamanhos_pecas_por_chapa={4: 4},  # 4 peças por chapa
+                tipo=TipoPagina.SIMPLES
+            )
+        ]
+        
+        plano = alocador.alocar(paginas, quotas)
+        
+        # ceil(7/4) = 2 chapas, produz 8 peças
+        assert len(plano.alocacoes) == 1
+        assert plano.alocacoes[0].chapas_alocadas == 2
+        assert plano.alocacoes[0].producao_por_tamanho[4] == 8
+        assert plano.producao_real[4] == 8
+        assert plano.excesso_total.get(4, 0) == 1  # Excesso de 1
+    
+    def test_alocar_pagina_simples_exato(self):
+        """Testa alocação quando quantidade é múltiplo exato."""
+        alocador = AlocadorRiscos(self.gramatura_peca, self.kg_disponivel)
+        quotas = {4: 8}  # Preciso de 8 peças (múltiplo de 4)
+        
+        paginas = [
+            PaginaRisco(
+                numero=1,
+                tamanhos_pecas_por_chapa={4: 4},
+                tipo=TipoPagina.SIMPLES
+            )
+        ]
+        
+        plano = alocador.alocar(paginas, quotas)
+        
+        # 8/4 = 2 chapas exatas
+        assert plano.alocacoes[0].chapas_alocadas == 2
+        assert plano.alocacoes[0].producao_por_tamanho[4] == 8
+        assert plano.excesso_total.get(4, 0) == 0
+    
+    def test_alocar_pagina_dupla_basico(self):
+        """Testa alocação básica de página dupla."""
+        alocador = AlocadorRiscos(self.gramatura_peca, self.kg_disponivel)
+        quotas = {2: 15, 12: 45}
+        
+        paginas = [
+            PaginaRisco(
+                numero=6,
+                tamanhos_pecas_por_chapa={2: 1, 12: 3},  # 1 peça tam 2, 3 peças tam 12 por chapa
+                tipo=TipoPagina.DUPLA
+            )
+        ]
+        
+        plano = alocador.alocar(paginas, quotas)
+        
+        # Tamanho limitante: 2 com 15 peças / 1 = 15 chapas
+        # ou 12 com 45 peças / 3 = 15 chapas
+        # min(15, 15) = 15 chapas
+        assert len(plano.alocacoes) == 1
+        assert plano.alocacoes[0].chapas_alocadas == 15
+        assert plano.alocacoes[0].producao_por_tamanho[2] == 15
+        assert plano.alocacoes[0].producao_por_tamanho[12] == 45
+    
+    def test_alocar_pagina_dupla_tamanho_limitante(self):
+        """Testa quando um tamanho limita o outro."""
+        alocador = AlocadorRiscos(self.gramatura_peca, self.kg_disponivel)
+        quotas = {2: 10, 12: 45}  # Tam 2 limita: só dá pra 10 chapas
+        
+        paginas = [
+            PaginaRisco(
+                numero=6,
+                tamanhos_pecas_por_chapa={2: 1, 12: 3},
+                tipo=TipoPagina.DUPLA
+            )
+        ]
+        
+        plano = alocador.alocar(paginas, quotas)
+        
+        # Tamanho 2 limita: 10/1 = 10 chapas
+        # Produz: tam 2 = 10, tam 12 = 30
+        assert plano.alocacoes[0].chapas_alocadas == 10
+        assert plano.alocacoes[0].producao_por_tamanho[2] == 10
+        assert plano.alocacoes[0].producao_por_tamanho[12] == 30
+    
+    def test_alocar_combinado_dupla_simples(self):
+        """Testa alocação combinada de página dupla + simples."""
+        alocador = AlocadorRiscos(self.gramatura_peca, self.kg_disponivel)
+        quotas = {2: 22, 12: 47}
+        
+        paginas = [
+            PaginaRisco(
+                numero=6,
+                tamanhos_pecas_por_chapa={2: 1, 12: 3},
+                tipo=TipoPagina.DUPLA
+            ),
+            PaginaRisco(
+                numero=1,
+                tamanhos_pecas_por_chapa={2: 4},
+                tipo=TipoPagina.SIMPLES
+            )
+        ]
+        
+        plano = alocador.alocar(paginas, quotas)
+        
+        # Página 6 (dupla): floor(22/1)=22 ou floor(47/3)=15 → min=15 chapas
+        # Produz: tam 2=15, tam 12=45
+        # Saldo após dupla: tam 2=7, tam 12=2
+        
+        # Página 1 (simples): ceil(7/4)=2 chapas
+        # Produz: tam 2=8 (excesso de 1)
+        
+        assert len(plano.alocacoes) == 2
+        
+        # Verificar produção total
+        assert plano.producao_real[2] == 15 + 8  # 23
+        assert plano.producao_real[12] == 45
+    
+    def test_alocar_ordem_duplas_maior_primeiro(self):
+        """Testa que páginas duplas são processadas na ordem correta."""
+        alocador = AlocadorRiscos(self.gramatura_peca, self.kg_disponivel)
+        quotas = {2: 10, 10: 20, 12: 30}
+        
+        paginas = [
+            PaginaRisco(
+                numero=5,
+                tamanhos_pecas_por_chapa={2: 1, 10: 2},  # Maior tamanho: 10
+                tipo=TipoPagina.DUPLA
+            ),
+            PaginaRisco(
+                numero=6,
+                tamanhos_pecas_por_chapa={2: 1, 12: 3},  # Maior tamanho: 12
+                tipo=TipoPagina.DUPLA
+            )
+        ]
+        
+        plano = alocador.alocar(paginas, quotas)
+        
+        # Página 6 (tem 12) deve ser processada primeiro
+        assert plano.alocacoes[0].numero_pagina == 6
+        assert plano.alocacoes[1].numero_pagina == 5
+    
+    def test_alocar_saldo_zero(self):
+        """Testa comportamento com saldo zero."""
+        alocador = AlocadorRiscos(self.gramatura_peca, self.kg_disponivel)
+        quotas = {4: 0}  # Saldo já é zero
+        
+        paginas = [
+            PaginaRisco(
+                numero=1,
+                tamanhos_pecas_por_chapa={4: 4},
+                tipo=TipoPagina.SIMPLES
+            )
+        ]
+        
+        plano = alocador.alocar(paginas, quotas)
+        
+        # Não deve alocar nada
+        assert len(plano.alocacoes) == 0
+        assert plano.total_chapas == 0
+    
+    def test_alocar_kg_viavel(self):
+        """Testa verificação de kg viável."""
+        # 10 peças * 138.89g = 1388.9g = 1.39kg
+        alocador = AlocadorRiscos(self.gramatura_peca, kg_disponivel=2.0)
+        quotas = {4: 10}
+        
+        paginas = [
+            PaginaRisco(
+                numero=1,
+                tamanhos_pecas_por_chapa={4: 4},
+                tipo=TipoPagina.SIMPLES
+            )
+        ]
+        
+        plano = alocador.alocar(paginas, quotas)
+        
+        # ceil(10/4) = 3 chapas, produz 12 peças
+        # 12 * 138.89 / 1000 = 1.67kg
+        assert plano.kg_gasto < 2.0
+        assert plano.viavel is True
+    
+    def test_alocar_multiplas_paginas_mesmo_tamanho(self):
+        """Testa múltiplas páginas para o mesmo tamanho."""
+        alocador = AlocadorRiscos(self.gramatura_peca, self.kg_disponivel)
+        quotas = {4: 100}
+        
+        paginas = [
+            PaginaRisco(
+                numero=1,
+                tamanhos_pecas_por_chapa={4: 4},
+                tipo=TipoPagina.SIMPLES
+            ),
+            PaginaRisco(
+                numero=2,
+                tamanhos_pecas_por_chapa={4: 5},  # Outra página com mais peças por chapa
+                tipo=TipoPagina.SIMPLES
+            )
+        ]
+        
+        plano = alocador.alocar(paginas, quotas)
+        
+        # Primeira página: ceil(100/4) = 25 chapas, produz 100 peças
+        # Segunda página: saldo zerado, não aloca
+        # Obs: O alocador processa na ordem, então pode haver variação
+        assert plano.total_pecas >= 100
+    
+    def test_calculo_kg_correto(self):
+        """Testa se o cálculo de kg está correto."""
+        alocador = AlocadorRiscos(gramatura_peca=100.0, kg_disponivel=50.0)
+        quotas = {4: 10}
+        
+        paginas = [
+            PaginaRisco(
+                numero=1,
+                tamanhos_pecas_por_chapa={4: 5},
+                tipo=TipoPagina.SIMPLES
+            )
+        ]
+        
+        plano = alocador.alocar(paginas, quotas)
+        
+        # 2 chapas * 5 peças = 10 peças
+        # 10 * 100g / 1000 = 1.0 kg
+        assert plano.alocacoes[0].chapas_alocadas == 2
+        assert abs(plano.kg_gasto - 1.0) < 0.01
+
+
+class TestCenarioCompleto:
+    """Testes de cenário completo simulando o caso real do usuário."""
+    
+    def test_cenario_252_pecas(self):
+        """
+        Testa o cenário real: 252 peças, 35kg disponíveis.
+        Quotas: {2: 22, 4: 49, 6: 51, 8: 49, 10: 34, 12: 47}
+        """
+        gramatura_peca = 138.89  # 35kg / 252 peças * 1000
+        kg_disponivel = 35.0
+        
+        alocador = AlocadorRiscos(gramatura_peca, kg_disponivel)
+        
+        quotas = {2: 22, 4: 49, 6: 51, 8: 49, 10: 34, 12: 47}
+        
+        # Simular estrutura do risco
+        paginas = [
+            # Páginas simples
+            PaginaRisco(numero=1, tamanhos_pecas_por_chapa={2: 4}, tipo=TipoPagina.SIMPLES),
+            PaginaRisco(numero=2, tamanhos_pecas_por_chapa={4: 4}, tipo=TipoPagina.SIMPLES),
+            PaginaRisco(numero=3, tamanhos_pecas_por_chapa={6: 4}, tipo=TipoPagina.SIMPLES),
+            PaginaRisco(numero=4, tamanhos_pecas_por_chapa={8: 3}, tipo=TipoPagina.SIMPLES),
+            PaginaRisco(numero=5, tamanhos_pecas_por_chapa={10: 3}, tipo=TipoPagina.SIMPLES),
+            # Página dupla: 12 e 2
+            PaginaRisco(numero=6, tamanhos_pecas_por_chapa={2: 1, 12: 3}, tipo=TipoPagina.DUPLA),
+        ]
+        
+        plano = alocador.alocar(paginas, quotas)
+        
+        # Verificações básicas
+        assert len(plano.alocacoes) > 0
+        assert plano.total_chapas > 0
+        
+        # Kg gasto deve ser <= disponível (ou próximo)
+        # Pode haver pequeno excesso devido ao ceil()
+        assert plano.kg_gasto <= kg_disponivel * 1.1  # Tolerância de 10%
+        
+        # Produção deve cobrir ou superar quotas
+        for tam, quota in quotas.items():
+            producao = plano.producao_real.get(tam, 0)
+            # Permite pequeno déficit se saldo não foi completamente alocado
+            assert producao >= quota * 0.9, f"Tamanho {tam}: produziu {producao}, esperado >= {quota * 0.9}"
+        
+        print(f"\n=== RESULTADO DO CENÁRIO 252 PEÇAS ===")
+        print(f"Total chapas: {plano.total_chapas}")
+        print(f"Kg gasto: {plano.kg_gasto:.2f}")
+        print(f"Produção real: {plano.producao_real}")
+        print(f"Total peças: {plano.total_pecas}")
+        print(f"Saldo não alocado: {plano.saldo_nao_alocado}")
+        print(f"Excesso: {plano.excesso_total}")
+    
+    def test_dupla_processa_antes_simples(self):
+        """
+        Verifica que a página dupla processa o tamanho 2 antes da página simples.
+        """
+        gramatura_peca = 138.89
+        kg_disponivel = 35.0
+        
+        alocador = AlocadorRiscos(gramatura_peca, kg_disponivel)
+        
+        # Cenário: 22 peças tam 2, 47 peças tam 12
+        quotas = {2: 22, 12: 47}
+        
+        paginas = [
+            PaginaRisco(numero=1, tamanhos_pecas_por_chapa={2: 4}, tipo=TipoPagina.SIMPLES),
+            PaginaRisco(numero=6, tamanhos_pecas_por_chapa={2: 1, 12: 3}, tipo=TipoPagina.DUPLA),
+        ]
+        
+        plano = alocador.alocar(paginas, quotas)
+        
+        # Página 6 (dupla) deve ser processada primeiro
+        # floor(22/1) = 22, floor(47/3) = 15 → min = 15 chapas
+        # Produz: tam 2 = 15, tam 12 = 45
+        
+        # Saldo restante: tam 2 = 7, tam 12 = 2
+        
+        # Página 1 (simples): ceil(7/4) = 2 chapas → produz 8
+        
+        # Verificar que dupla foi primeiro
+        assert plano.alocacoes[0].numero_pagina == 6
+        assert plano.alocacoes[0].tipo_pagina == TipoPagina.DUPLA
+        
+        # Verificar produção
+        assert plano.producao_real[12] == 45
+        assert plano.producao_real[2] >= 22  # 15 + 8 = 23
+
+
+class TestEdgeCases:
+    """Testes de casos de borda."""
+    
+    def test_sem_paginas(self):
+        """Testa alocação sem páginas."""
+        alocador = AlocadorRiscos(100.0, 50.0)
+        quotas = {4: 10}
+        
+        plano = alocador.alocar([], quotas)
+        
+        assert len(plano.alocacoes) == 0
+        assert plano.total_chapas == 0
+        assert plano.kg_gasto == 0.0
+        assert plano.saldo_nao_alocado == {4: 10}
+    
+    def test_sem_quotas(self):
+        """Testa alocação sem quotas."""
+        alocador = AlocadorRiscos(100.0, 50.0)
+        quotas = {}
+        
+        paginas = [
+            PaginaRisco(numero=1, tamanhos_pecas_por_chapa={4: 4}, tipo=TipoPagina.SIMPLES)
+        ]
+        
+        plano = alocador.alocar(paginas, quotas)
+        
+        assert len(plano.alocacoes) == 0
+    
+    def test_quota_uma_peca(self):
+        """Testa quota de apenas uma peça."""
+        alocador = AlocadorRiscos(100.0, 50.0)
+        quotas = {4: 1}
+        
+        paginas = [
+            PaginaRisco(numero=1, tamanhos_pecas_por_chapa={4: 4}, tipo=TipoPagina.SIMPLES)
+        ]
+        
+        plano = alocador.alocar(paginas, quotas)
+        
+        # ceil(1/4) = 1 chapa, produz 4 peças
+        assert plano.alocacoes[0].chapas_alocadas == 1
+        assert plano.producao_real[4] == 4
+        assert plano.excesso_total.get(4, 0) == 3
+    
+    def test_gramatura_zero(self):
+        """Testa com gramatura zero (edge case)."""
+        alocador = AlocadorRiscos(0.0, 50.0)
+        quotas = {4: 10}
+        
+        paginas = [
+            PaginaRisco(numero=1, tamanhos_pecas_por_chapa={4: 4}, tipo=TipoPagina.SIMPLES)
+        ]
+        
+        plano = alocador.alocar(paginas, quotas)
+        
+        assert plano.kg_gasto == 0.0
+    
+    def test_kg_disponivel_zero(self):
+        """Testa com kg disponível zero."""
+        alocador = AlocadorRiscos(100.0, 0.0)
+        quotas = {4: 10}
+        
+        paginas = [
+            PaginaRisco(numero=1, tamanhos_pecas_por_chapa={4: 4}, tipo=TipoPagina.SIMPLES)
+        ]
+        
+        plano = alocador.alocar(paginas, quotas)
+        
+        # Ainda deve alocar, mas kg não será viável
+        assert plano.total_pecas >= 10
+
+
+if __name__ == "__main__":
+    pytest.main([__file__, "-v"])
