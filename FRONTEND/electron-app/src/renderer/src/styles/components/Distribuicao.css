@@ -948,23 +948,91 @@
 /* Grid layout for riscos cards */
 .riscos-detalhes-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 1.5rem;
+  width: 100%;
 }
 
 .risco-card {
   background-color: var(--card-bg);
   border: 1px solid var(--border-color);
-  border-left: 4px solid #FF8A65;
-  padding: 1.25rem;
   border-radius: 10px;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
   transition: all 0.2s ease;
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
 .risco-card:hover {
-  box-shadow: 0 4px 12px rgba(255, 138, 101, 0.15);
-  border-color: #FF8A65;
+  box-shadow: 0 4px 12px rgba(117, 117, 117, 0.2);
+  border-color: #616161;
+}
+
+/* Header do card com título da página */
+.risco-card-header {
+  background: linear-gradient(135deg, #757575 0%, #616161 100%);
+  padding: 0.75rem 1rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.risco-pagina {
+  color: white;
+  font-weight: 700;
+  font-size: 1rem;
+  letter-spacing: 0.3px;
+}
+
+.risco-badge-dupla {
+  background-color: rgba(255, 255, 255, 0.2);
+  color: white;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+/* Body do card com informações */
+.risco-card-body {
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  flex: 1;
+}
+
+.risco-info-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.1);
+}
+
+.risco-info-item:last-child {
+  border-bottom: none;
+}
+
+.risco-label {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.risco-value {
+  color: var(--text-color);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: right;
+  word-break: break-word;
 }
 
 [data-theme="light"] .risco-card,
@@ -973,22 +1041,9 @@
   border-color: #e0e0e0;
 }
 
-.risco-card h5 {
-  margin: 0 0 0.75rem 0;
-  color: var(--text-color);
-  font-size: 1.125rem;
-}
-
-.risco-card ul {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-.risco-card li {
-  padding: 0.25rem 0;
-  color: var(--text-color);
-  font-size: 0.9375rem;
+[data-theme="light"] .risco-card-header,
+:root:not([data-theme="dark"]) .risco-card-header {
+  background: linear-gradient(135deg, #6b6b6b 0%, #5a5a5a 100%);
 }
 
 /* Responsividade */
@@ -1060,6 +1115,11 @@
 
   .info-grid {
     grid-template-columns: 1fr;
+  }
+
+  .riscos-detalhes-grid {
+    grid-template-columns: 1fr;
+    gap: 1rem;
   }
 
   .counter-icon {
@@ -1250,17 +1310,35 @@
 }
 
 .tabela-comparativa thead tr {
-  background: linear-gradient(135deg, #FF8A65 0%, #FF7043 100%);
+  background: linear-gradient(135deg, #757575 0%, #616161 100%);
 }
 
 .tabela-comparativa th {
   color: white;
   font-weight: 600;
-  padding: 0.875rem 1rem;
+  padding: 0.875rem 0.75rem;
   text-align: center;
   font-size: 0.8rem;
   text-transform: uppercase;
   letter-spacing: 0.6px;
+}
+
+/* Estilos para tabela transposta */
+.tabela-transposta th.col-metrica {
+  text-align: left;
+  width: 120px;
+  min-width: 120px;
+}
+
+.tabela-transposta th.col-tamanho {
+  min-width: 80px;
+  width: auto;
+}
+
+.tabela-transposta th.col-total {
+  min-width: 90px;
+  width: 90px;
+  font-weight: 700;
 }
 
 .tabela-comparativa tbody tr {
@@ -1269,55 +1347,63 @@
 }
 
 .tabela-comparativa tbody tr:hover {
-  background-color: rgba(255, 138, 101, 0.05);
+  background-color: rgba(117, 117, 117, 0.05);
 }
 
 .tabela-comparativa tbody tr.row-nao-atendido {
-  background-color: rgba(255, 193, 7, 0.06);
+  background-color: rgba(189, 189, 189, 0.08);
 }
 
 .tabela-comparativa tbody tr.row-nao-atendido:hover {
-  background-color: rgba(255, 193, 7, 0.12);
+  background-color: rgba(189, 189, 189, 0.15);
 }
 
 .tabela-comparativa td {
-  padding: 0.875rem 1rem;
+  padding: 0.875rem 0.75rem;
   text-align: center;
   color: var(--text-primary);
   font-size: 0.95rem;
 }
 
-/* Colunas específicas */
-.col-tamanho {
-  width: 12%;
+/* Colunas específicas para tabela transposta */
+.tabela-transposta td.col-metrica {
+  text-align: left;
   font-weight: 600;
+  background-color: rgba(189, 189, 189, 0.08);
+  width: 120px;
+  min-width: 120px;
+}
+
+.tabela-transposta td.col-valor {
   text-align: center;
-}
-
-.tamanho-text {
-  display: inline-block;
-  font-weight: 600;
-  font-size: 1rem;
-}
-
-.col-demandado {
-  width: 18%;
+  min-width: 80px;
   font-weight: 500;
 }
 
-.col-mix {
-  width: 17%;
-  font-weight: 500;
+.tabela-transposta td.col-total {
+  text-align: center;
+  font-weight: 700;
+  background-color: rgba(117, 117, 117, 0.1);
+  min-width: 90px;
+  width: 90px;
 }
 
-.col-produzido {
-  width: 27%;
-  font-weight: 500;
+/* Estilos para cabeçalho transposto */
+.tabela-transposta th.col-metrica {
+  text-align: left;
+  width: 120px;
+  min-width: 120px;
 }
 
-.col-diferenca {
-  width: 26%;
-  font-weight: 500;
+.tabela-transposta th.col-tamanho {
+  min-width: 80px;
+  width: auto;
+}
+
+.tabela-transposta th.col-total {
+  min-width: 90px;
+  width: 90px;
+  font-weight: 700;
 }
 
 .valor-ok {
@@ -1346,15 +1432,15 @@
   font-weight: 600;
 }
 
-/* Footer da tabela */
+/* Footer da tabela (não usado mais no layout transposto) */
 .tabela-comparativa tfoot tr.row-total {
-  background: linear-gradient(90deg, rgba(255, 138, 101, 0.1) 0%, rgba(255, 112, 67, 0.08) 100%);
+  background: linear-gradient(90deg, rgba(117, 117, 117, 0.1) 0%, rgba(97, 97, 97, 0.08) 100%);
   border-top: 2px solid var(--border-color);
   font-weight: 700;
 }
 
 .tabela-comparativa tfoot td {
-  padding: 1rem 1rem;
+  padding: 1rem 0.75rem;
   font-weight: 700;
   font-size: 0.95rem;
   color: var(--text-primary);
@@ -1367,9 +1453,9 @@
   gap: 1rem;
   margin-top: 1.5rem;
   padding: 1rem 1.25rem;
-  background: linear-gradient(135deg, rgba(255, 193, 7, 0.15) 0%, rgba(255, 193, 7, 0.1) 100%);
-  border: 1px solid rgba(255, 193, 7, 0.4);
-  border-left: 4px solid #ffc107;
+  background: linear-gradient(135deg, rgba(189, 189, 189, 0.15) 0%, rgba(189, 189, 189, 0.1) 100%);
+  border: 1px solid rgba(189, 189, 189, 0.4);
+  border-left: 4px solid #BDBDBD;
   border-radius: 8px;
 }
 
@@ -1497,11 +1583,11 @@
 }
 
 [data-theme='dark'] .tabela-comparativa tbody tr.row-nao-atendido {
-  background-color: rgba(255, 193, 7, 0.12);
+  background-color: rgba(189, 189, 189, 0.12);
 }
 
 [data-theme='dark'] .tabela-comparativa tbody tr.row-nao-atendido:hover {
-  background-color: rgba(255, 193, 7, 0.2);
+  background-color: rgba(189, 189, 189, 0.2);
 }
 
 [data-theme='dark'] .tamanho-badge {
@@ -1519,8 +1605,8 @@
 }
 
 [data-theme='dark'] .alerta-redistribuicao {
-  background: linear-gradient(135deg, rgba(255, 193, 7, 0.2) 0%, rgba(255, 193, 7, 0.15) 100%);
-  border-color: rgba(255, 193, 7, 0.6);
+  background: linear-gradient(135deg, rgba(189, 189, 189, 0.2) 0%, rgba(189, 189, 189, 0.15) 100%);
+  border-color: rgba(189, 189, 189, 0.6);
 }
 
 [data-theme='dark'] .resumo-consumo {
@@ -1530,5 +1616,23 @@
 [data-theme='dark'] .resumo-item {
   background: #1e1e1e;
   border-color: #3a3a3a;
+}
+
+/* Dark mode - Estilos para tabela transposta */
+[data-theme='dark'] .tabela-transposta td.col-metrica {
+  background-color: rgba(189, 189, 189, 0.12);
+}
+
+[data-theme='dark'] .tabela-transposta td.col-total {
+  background-color: rgba(117, 117, 117, 0.15);
+}
+
+/* Dark mode - Estilos para tabela transposta */
+[data-theme='dark'] .tabela-transposta td.col-metrica {
+  background-color: rgba(189, 189, 189, 0.12);
+}
+
+[data-theme='dark'] .tabela-transposta td.col-total {
+  background-color: rgba(117, 117, 117, 0.15);
 }
 

@@ -848,34 +848,53 @@ function Distribuicao(): React.JSX.Element {
           </div>
         </div>
 
-        {/* Tabela Comparativa NOVA - Demanda vs Possível */}
+        {/* Tabela Comparativa TRANSPOSTA - Demanda vs Possível */}
         <div className="comparacao-producao-nova">
           <h4>📊 Demanda vs Produção:</h4>
           <div className="tabela-wrapper">
-            <table className="tabela-comparativa">
+            <table className="tabela-comparativa tabela-transposta">
               <thead>
                 <tr>
-                  <th className="col-tamanho">Tamanho</th>
-                  <th className="col-demandado">Desejado</th>
-                  <th className="col-mix">Mix %</th>
-                  <th className="col-produzido">Possível</th>
-                  <th className="col-diferenca">Diferença</th>
+                  <th className="col-metrica">Métrica</th>
+                  {comparacaoItems.map((item) => (
+                    <th key={item.tamanho} className="col-tamanho">
+                      {item.tamanho}
+                    </th>
+                  ))}
+                  <th className="col-total">Total</th>
                 </tr>
               </thead>
               <tbody>
-                {comparacaoItems.map((item) => (
-                  <tr 
-                    key={item.tamanho}
-                    className={!item.atendido ? 'row-nao-atendido' : ''}
-                  >
-                    <td className="col-tamanho">
-                      <span className="tamanho-text">{item.tamanho}</span>
+                {/* Linha: Desejado */}
+                <tr>
+                  <td className="col-metrica"><strong>Desejado</strong></td>
+                  {comparacaoItems.map((item) => (
+                    <td key={item.tamanho} className="col-valor">
+                      {item.demandado}
                     </td>
-                    <td className="col-demandado">{item.demandado}</td>
-                    <td className="col-mix">
+                  ))}
+                  <td className="col-total"><strong>{totalDemandado}</strong></td>
+                </tr>
+
+                {/* Linha: Mix % */}
+                <tr>
+                  <td className="col-metrica"><strong>Mix %</strong></td>
+                  {comparacaoItems.map((item) => (
+                    <td key={item.tamanho} className="col-valor">
                       {item.percentualMix.toFixed(1)}%
                     </td>
-                    <td className={`col-produzido ${!item.atendido ? 'valor-reduzido' : 'valor-ok'}`}>
+                  ))}
+                  <td className="col-total"><strong>100%</strong></td>
+                </tr>
+
+                {/* Linha: Possível */}
+                <tr className={comparacaoItems.some(item => !item.atendido) ? 'row-nao-atendido' : ''}>
+                  <td className="col-metrica"><strong>Possível</strong></td>
+                  {comparacaoItems.map((item) => (
+                    <td 
+                      key={item.tamanho} 
+                      className={`col-valor ${!item.atendido ? 'valor-reduzido' : 'valor-ok'}`}
+                    >
                       {item.produzido}
                       {!item.atendido && (
                         <span className="reducao-icon" title="Quantidade reduzida por falta de tecido">
@@ -883,28 +902,31 @@ function Distribuicao(): React.JSX.Element {
                         </span>
                       )}
                     </td>
-                    <td className={`col-diferenca ${item.diferenca < 0 ? 'diferenca-negativa' : 'diferenca-positiva'}`}>
-                      {item.diferenca > 0 && '+'}{item.diferenca}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr className="row-total">
-                  <td className="col-tamanho"><strong>Total</strong></td>
-                  <td className="col-demandado"><strong>{totalDemandado}</strong></td>
-                  <td className="col-mix"><strong>100%</strong></td>
-                  <td className={`col-produzido ${totalProduzido < totalDemandado ? 'valor-reduzido' : 'valor-ok'}`}>
+                  ))}
+                  <td className={`col-total ${totalProduzido < totalDemandado ? 'valor-reduzido' : 'valor-ok'}`}>
                     <strong>{totalProduzido}</strong>
                   </td>
-                  <td className={`col-diferenca ${(totalProduzido - totalDemandado) < 0 ? 'diferenca-negativa' : 'diferenca-positiva'}`}>
+                </tr>
+
+                {/* Linha: Diferença */}
+                <tr>
+                  <td className="col-metrica"><strong>Diferença</strong></td>
+                  {comparacaoItems.map((item) => (
+                    <td 
+                      key={item.tamanho} 
+                      className={`col-valor ${item.diferenca < 0 ? 'diferenca-negativa' : 'diferenca-positiva'}`}
+                    >
+                      {item.diferenca > 0 && '+'}{item.diferenca}
+                    </td>
+                  ))}
+                  <td className={`col-total ${(totalProduzido - totalDemandado) < 0 ? 'diferenca-negativa' : 'diferenca-positiva'}`}>
                     <strong>
                       {totalProduzido - totalDemandado > 0 && '+'}
                       {totalProduzido - totalDemandado}
                     </strong>
                   </td>
                 </tr>
-              </tfoot>
+              </tbody>
             </table>
           </div>
 
@@ -966,32 +988,42 @@ function Distribuicao(): React.JSX.Element {
           <div className="riscos-detalhes-grid">
             {resultado.riscos_utilizados.map((risco, index) => (
               <div key={index} className="risco-card">
-                <h5>
-                  Página {risco.numero_pagina}
-                  {risco.eh_distribuicao_dupla && ' 🔄 (Distribuição Dupla)'}
-                </h5>
-                <ul>
-                  <li><strong>Chapas:</strong> {risco.quantidade_chapas}</li>
-                  <li>
-                    <strong>Tamanhos:</strong>{' '}
-                    {Object.entries(risco.tamanhos_na_pagina)
-                      .map(([t, q]) => `${t} (${q}x)`)
-                      .join(', ')}
-                  </li>
-                  <li>
-                    <strong>Produção:</strong>{' '}
-                    {Object.entries(risco.distribuicao_produzida)
-                      .map(([t, q]) => `${t}: ${q}`)
-                      .join(', ')}
-                  </li>
-                  <li>
-                    <strong>Kg Utilizado:</strong>{' '}
-                    {distribuicaoService.formatKg(risco.kg_utilizado)}
-                  </li>
-                  <li>
-                    <strong>Gramatura Real:</strong> {risco.gramatura_real.toFixed(2)} g/m
-                  </li>
-                </ul>
+                <div className="risco-card-header">
+                  <span className="risco-pagina">Página {risco.numero_pagina}</span>
+                  {risco.eh_distribuicao_dupla && (
+                    <span className="risco-badge-dupla">🔄 Dupla</span>
+                  )}
+                </div>
+                <div className="risco-card-body">
+                  <div className="risco-info-item">
+                    <span className="risco-label">Chapas:</span>
+                    <span className="risco-value">{risco.quantidade_chapas}</span>
+                  </div>
+                  <div className="risco-info-item">
+                    <span className="risco-label">Tamanhos:</span>
+                    <span className="risco-value">
+                      {Object.entries(risco.tamanhos_na_pagina)
+                        .map(([t, q]) => `${t} (${q}x)`)
+                        .join(', ')}
+                    </span>
+                  </div>
+                  <div className="risco-info-item">
+                    <span className="risco-label">Produção:</span>
+                    <span className="risco-value">
+                      {Object.entries(risco.distribuicao_produzida)
+                        .map(([t, q]) => `${t}: ${q}`)
+                        .join(', ')}
+                    </span>
+                  </div>
+                  <div className="risco-info-item">
+                    <span className="risco-label">Kg Utilizado:</span>
+                    <span className="risco-value">{distribuicaoService.formatKg(risco.kg_utilizado)}</span>
+                  </div>
+                  <div className="risco-info-item">
+                    <span className="risco-label">Gramatura:</span>
+                    <span className="risco-value">{risco.gramatura_real.toFixed(2)} g/m</span>
+                  </div>
+                </div>
               </div>
             ))}
           </div>
