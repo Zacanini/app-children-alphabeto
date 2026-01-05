@@ -1,0 +1,277 @@
+"""
+Serviço de Anotação de PDFs
+===========================
+Responsável por adicionar anotações visuais em PDFs de riscos de corte.
+
+Princípios SOLID aplicados:
+- SRP: Apenas responsável por anotar PDFs
+- OCP: Pode ser estendido para novos tipos de anotação
+- DIP: Depende de abstrações (base64 in/out)
+
+Biblioteca: PyMuPDF (fitz) - leve e eficiente para anotações simples
+"""
+
+import fitz  # PyMuPDF
+import base64
+from dataclasses import dataclass
+from typing import Dict, List, Optional
+from io import BytesIO
+
+
+@dataclass
+class AnotacaoPagina:
+    """
+    DTO para informações de anotação de uma página.
+    
+    Attributes:
+        numero_pagina: Número da página (1-indexed)
+        kg_utilizado: Kg de tecido utilizado
+        quantidade_chapas: Quantidade de chapas cortadas
+        tamanhos_str: String descritiva dos tamanhos (ex: "2 (1x), 12 (3x)")
+        producao_str: String descritiva da produção (ex: "2: 15, 12: 45")
+    """
+    numero_pagina: int
+    kg_utilizado: float
+    quantidade_chapas: int
+    tamanhos_str: Optional[str] = None
+    producao_str: Optional[str] = None
+
+
+class PdfAnnotatorError(Exception):
+    """Exceção específica para erros de anotação de PDF."""
+    pass
+
+
+class PdfAnnotatorService:
+    """
+    Serviço para adicionar anotações visuais em PDFs de riscos de corte.
+    
+    Responsabilidade: Anotar PDFs com informações de corte (Kg, Chapas)
+    de forma visível e não destrutiva.
+    """
+    
+    # Configurações padrão de estilo
+    FONT_SIZE = 24  # Tamanho da fonte
+    FONT_COLOR = (1, 0, 0)  # Vermelho (RGB normalizado 0-1)
+    FONT_NAME = "helv"  # Helvetica (built-in do PDF)
+    MARGIN_BOTTOM = 30  # Margem inferior em pontos
+    LINE_SPACING = 28  # Espaçamento entre linhas
+    
+    def __init__(
+        self,
+        font_size: int = FONT_SIZE,
+        font_color: tuple = FONT_COLOR,
+        margin_bottom: int = MARGIN_BOTTOM
+    ):
+        """
+        Inicializa o serviço com configurações customizáveis.
+        
+        Args:
+            font_size: Tamanho da fonte em pontos
+            font_color: Cor da fonte em RGB (0-1)
+            margin_bottom: Margem inferior em pontos
+        """
+        self.font_size = font_size
+        self.font_color = font_color
+        self.margin_bottom = margin_bottom
+    
+    def anotar_pdf(
+        self,
+        pdf_base64: str,
+        anotacoes: List[AnotacaoPagina]
+    ) -> str:
+        """
+        Adiciona anotações visuais em um PDF.
+        
+        Adiciona na parte inferior de cada página especificada:
+        - Kg Utilizado: X.XX kg
+        - Chapas: XX
+        
+        Args:
+            pdf_base64: PDF original codificado em base64
+            anotacoes: Lista de anotações por página
+            
+        Returns:
+            PDF anotado codificado em base64
+            
+        Raises:
+            PdfAnnotatorError: Se o PDF estiver corrompido ou inválido
+        """
+        try:
+            # Decodificar PDF
+            pdf_bytes = base64.b64decode(pdf_base64)
+        except Exception as e:
+            raise PdfAnnotatorError(f"Erro ao decodificar PDF base64: {str(e)}")
+        
+        try:
+            # Abrir PDF com PyMuPDF
+            doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+        except Exception as e:
+            raise PdfAnnotatorError(
+                f"PDF corrompido ou formato inválido. Não foi possível abrir o documento: {str(e)}"
+            )
+        
+        try:
+            # Criar mapa de anotações por número de página
+            anotacoes_map: Dict[int, AnotacaoPagina] = {
+                a.numero_pagina: a for a in anotacoes
+            }
+            
+            # Processar cada página que tem anotação
+            for anotacao in anotacoes:
+                # PyMuPDF usa índice 0-based, mas numero_pagina é 1-based
+                page_index = anotacao.numero_pagina - 1
+                
+                if page_index < 0 or page_index >= len(doc):
+                    print(f"[PdfAnnotator] Aviso: Página {anotacao.numero_pagina} não existe no PDF")
+                    continue
+                
+                page = doc[page_index]
+                self._adicionar_anotacao_pagina(page, anotacao)
+            
+            # Salvar PDF anotado em memória
+            output_buffer = BytesIO()
+            doc.save(output_buffer, garbage=4, deflate=True)  # Otimizar tamanho
+            doc.close()
+            
+            # Retornar como base64
+            output_buffer.seek(0)
+            pdf_anotado_bytes = output_buffer.read()
+            return base64.b64encode(pdf_anotado_bytes).decode('utf-8')
+            
+        except PdfAnnotatorError:
+            raise
+        except Exception as e:
+            doc.close()
+            raise PdfAnnotatorError(f"Erro ao processar PDF: {str(e)}")
+    
+    def _adicionar_anotacao_pagina(
+        self,
+        page: fitz.Page,
+        anotacao: AnotacaoPagina
+    ) -> None:
+        """
+        Adiciona anotação visual em uma página específica.
+        
+        Posiciona o texto na parte inferior da página, centralizado.
+        
+        Args:
+            page: Página do PyMuPDF
+            anotacao: Dados da anotação
+        """
+        # Obter dimensões da página
+        rect = page.rect
+        page_width = rect.width
+        page_height = rect.height
+        
+        # Preparar textos
+        linha1 = f"Kg Utilizado: {anotacao.kg_utilizado:.2f} kg"
+        linha2 = f"Chapas: {anotacao.quantidade_chapas}"
+        
+        # Opcional: adicionar produção se disponível
+        if anotacao.producao_str:
+            linha3 = f"Produção: {anotacao.producao_str}"
+        else:
+            linha3 = None
+        
+        # Calcular posições Y (de baixo para cima)
+        y_base = page_height - self.margin_bottom
+        
+        # Inserir textos (de baixo para cima)
+        linhas = [linha1, linha2]
+        if linha3:
+            linhas.append(linha3)
+        
+        # Inverter para inserir de baixo para cima
+        linhas.reverse()
+        
+        for i, texto in enumerate(linhas):
+            # Calcular posição Y
+            y_pos = y_base - (i * self.LINE_SPACING)
+            
+            # Calcular largura do texto para centralizar
+            text_width = fitz.get_text_length(
+                texto,
+                fontname=self.FONT_NAME,
+                fontsize=self.font_size
+            )
+            x_pos = (page_width - text_width) / 2
+            
+            # Criar ponto de inserção
+            point = fitz.Point(x_pos, y_pos)
+            
+            # Adicionar texto (type: ignore para tipagem incompleta do PyMuPDF)
+            page.insert_text(  # type: ignore
+                point,
+                texto,
+                fontname=self.FONT_NAME,
+                fontsize=self.font_size,
+                color=self.font_color,
+                overlay=True  # Sobrepor ao conteúdo existente
+            )
+        
+        # Adicionar uma linha separadora acima das anotações
+        linha_y = y_base - (len(linhas) * self.LINE_SPACING) - 10
+        margin_x = 50
+        
+        # Desenhar linha horizontal (type: ignore para tipagem incompleta do PyMuPDF)
+        page.draw_line(  # type: ignore
+            fitz.Point(margin_x, linha_y),
+            fitz.Point(page_width - margin_x, linha_y),
+            color=self.font_color,
+            width=1.5
+        )
+    
+    def validar_pdf(self, pdf_base64: str) -> bool:
+        """
+        Valida se um PDF base64 é válido e pode ser processado.
+        
+        Args:
+            pdf_base64: PDF codificado em base64
+            
+        Returns:
+            True se válido, False caso contrário
+        """
+        try:
+            pdf_bytes = base64.b64decode(pdf_base64)
+            doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+            is_valid = doc.page_count > 0
+            doc.close()
+            return is_valid
+        except Exception:
+            return False
+
+
+def criar_anotacoes_de_riscos_detalhados(riscos_detalhados: list) -> List[AnotacaoPagina]:
+    """
+    Função utilitária para converter riscos_detalhados do histórico
+    para lista de AnotacaoPagina.
+    
+    Args:
+        riscos_detalhados: Lista de RiscoDetalhadoHistorico
+        
+    Returns:
+        Lista de AnotacaoPagina
+    """
+    anotacoes = []
+    
+    for risco in riscos_detalhados:
+        # Suportar tanto dict quanto objeto
+        if isinstance(risco, dict):
+            anotacoes.append(AnotacaoPagina(
+                numero_pagina=risco.get('numero_pagina', 0),
+                kg_utilizado=risco.get('kg_utilizado', 0.0),
+                quantidade_chapas=risco.get('quantidade_chapas', 0),
+                tamanhos_str=risco.get('tamanhos_str'),
+                producao_str=risco.get('producao_str')
+            ))
+        else:
+            anotacoes.append(AnotacaoPagina(
+                numero_pagina=risco.numero_pagina,
+                kg_utilizado=risco.kg_utilizado,
+                quantidade_chapas=risco.quantidade_chapas,
+                tamanhos_str=getattr(risco, 'tamanhos_str', None),
+                producao_str=getattr(risco, 'producao_str', None)
+            ))
+    
+    return anotacoes

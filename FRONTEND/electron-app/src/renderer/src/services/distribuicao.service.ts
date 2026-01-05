@@ -170,6 +170,61 @@ class DistribuicaoService {
   }
 
   // ============================================
+  // DOWNLOAD DE PDF ANOTADO
+  // ============================================
+
+  /**
+   * Baixa o PDF do risco de corte com anotações de Kg e Chapas
+   * @param historicoId ID do registro de histórico
+   * @returns Objeto com pdf_base64 e nome_arquivo
+   */
+  async baixarCortePdf(historicoId: number): Promise<{ pdf_base64: string; nome_arquivo: string; paginas_anotadas: number }> {
+    try {
+      const response = await api.get<{ pdf_base64: string; nome_arquivo: string; paginas_anotadas: number }>(
+        `/distribuicao/historico/${historicoId}/baixar-corte`
+      )
+      return response.data
+    } catch (error) {
+      if (this.isAxiosError(error)) {
+        throw new Error(error.response?.data?.detail || 'Erro ao baixar PDF do corte')
+      }
+      throw new Error('Erro desconhecido ao baixar PDF do corte')
+    }
+  }
+
+  /**
+   * Faz download do PDF anotado como arquivo
+   * @param historicoId ID do registro de histórico
+   */
+  async downloadCortePdf(historicoId: number): Promise<void> {
+    try {
+      const { pdf_base64, nome_arquivo } = await this.baixarCortePdf(historicoId)
+      
+      // Converter base64 para blob
+      const byteCharacters = atob(pdf_base64)
+      const byteNumbers = new Uint8Array(byteCharacters.length)
+      for (let i = 0; i < byteCharacters.length; i++) {
+        byteNumbers[i] = byteCharacters.charCodeAt(i)
+      }
+      const blob = new Blob([byteNumbers], { type: 'application/pdf' })
+      
+      // Criar link de download
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = nome_arquivo
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      
+      // Limpar URL do objeto
+      URL.revokeObjectURL(url)
+    } catch (error) {
+      throw error
+    }
+  }
+
+  // ============================================
   // UTILITIES
   // ============================================
 

@@ -4,6 +4,7 @@ Endpoints para cálculo de viabilidade e otimização de distribuição
 """
 
 from fastapi import APIRouter, HTTPException, status, Depends, Body
+from fastapi.responses import JSONResponse
 from typing import Dict, List
 
 from models.distribuicao import DistribuicaoRequest, DistribuicaoResponse
@@ -14,6 +15,11 @@ from models.distribuicao_historico import (
     RiscoDetalhadoHistorico
 )
 from services.distribuicao_service import DistribuicaoService
+from services.pdf_annotator_service import (
+    PdfAnnotatorService,
+    PdfAnnotatorError,
+    criar_anotacoes_de_riscos_detalhados
+)
 from repository.risco_corte_repository import RiscoCorteRepository
 from repository.distribuicao_historico_repository import DistribuicaoHistoricoRepository
 from middlewares.auth_middleware import get_current_user
@@ -26,6 +32,7 @@ router = APIRouter(prefix="/distribuicao", tags=["Distribuição de Tecido"])
 distribuicao_service = DistribuicaoService()
 risco_corte_repo = RiscoCorteRepository()
 distribuicao_historico_repo = DistribuicaoHistoricoRepository()
+pdf_annotator_service = PdfAnnotatorService()
 
 
 # ============================================
@@ -297,4 +304,94 @@ async def deletar_historico(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Erro ao deletar registro: {str(e)}"
+        )
+
+
+# ============================================
+# ENDPOINT DE DOWNLOAD DE PDF ANOTADO
+# ============================================
+
+@router.get("/historico/{id}/baixar-corte", status_code=status.HTTP_200_OK)
+async def baixar_corte_pdf(
+    id: int,
+    current_user: TokenData = Depends(get_current_user)
+):
+    """
+    Gera e retorna o PDF do risco de corte com anotações de Kg e Chapas.
+    
+    Para cada página utilizada na distribuição, adiciona na parte inferior:
+    - Kg Utilizado
+    - Quantidade de Chapas
+    - Produção por tamanho
+    
+    **Parâmetros:**
+    - `id`: ID do registro de histórico de distribuição
+    
+    **Retorno:**
+    - `pdf_base64`: PDF anotado codificado em base64
+    - `nome_arquivo`: Nome sugerido para o arquivo
+    
+    **Códigos de Erro:**
+    - 404: Registro não encontrado ou PDF não disponível
+    - 422: PDF corrompido ou inválido
+    - 500: Erro interno no processamento
+    """
+    try:
+        # 1. Buscar registro do histórico
+        historico = distribuicao_historico_repo.buscar_por_id(id)
+        
+        if not historico:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Registro de distribuição com ID {id} não encontrado"
+            )
+        
+        # 2. Buscar PDF do risco de corte associado
+        pdf_base64 = risco_corte_repo.buscar_pdf_por_id(historico.risco_corte_id)
+        
+        if not pdf_base64:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"PDF do risco de corte não encontrado. O arquivo pode ter sido removido ou não foi salvo originalmente."
+            )
+        
+        # 3. Criar anotações a partir dos riscos detalhados
+        anotacoes = criar_anotacoes_de_riscos_detalhados(
+            [r.dict() if hasattr(r, 'dict') else r for r in historico.riscos_detalhados]
+        )
+        
+        if not anotacoes:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Nenhum risco detalhado encontrado para anotar no PDF"
+            )
+        
+        # 4. Anotar PDF
+        try:
+            pdf_anotado = pdf_annotator_service.anotar_pdf(pdf_base64, anotacoes)
+        except PdfAnnotatorError as e:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Não foi possível processar o PDF: {str(e)}. O arquivo pode estar corrompido."
+            )
+        
+        # 5. Gerar nome do arquivo
+        nome_base = historico.nome_arquivo_risco.replace('.pdf', '')
+        nome_arquivo = f"{nome_base}_CORTE_{id}.pdf"
+        
+        return JSONResponse(
+            content={
+                "pdf_base64": pdf_anotado,
+                "nome_arquivo": nome_arquivo,
+                "paginas_anotadas": len(anotacoes)
+            }
+        )
+        
+    except HTTPException:
+        raise
+        
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Erro ao gerar PDF anotado: {str(e)}"
         )

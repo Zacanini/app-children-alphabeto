@@ -17,6 +17,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
   const [selectedItem, setSelectedItem] = useState<DistribuicaoHistoricoResponse | null>(null)
   const [showModal, setShowModal] = useState(false)
   const [loadingDetalhes, setLoadingDetalhes] = useState(false)
+  const [downloadingId, setDownloadingId] = useState<number | null>(null)
 
   // Carregar histórico ao montar componente
   useEffect(() => {
@@ -75,6 +76,20 @@ function HistoricoDistribuicao(): React.JSX.Element {
       }
     } catch (err: any) {
       alert(err.message || 'Erro ao deletar registro')
+    }
+  }
+
+  const baixarCorte = async (id: number): Promise<void> => {
+    setDownloadingId(id)
+    setError('')
+
+    try {
+      await distribuicaoService.downloadCortePdf(id)
+    } catch (err: any) {
+      setError(err.message || 'Erro ao baixar PDF do corte')
+      alert(err.message || 'Erro ao baixar PDF do corte')
+    } finally {
+      setDownloadingId(null)
     }
   }
 
@@ -155,6 +170,14 @@ function HistoricoDistribuicao(): React.JSX.Element {
                     </span>
                   </td>
                   <td className="acoes-cell">
+                    <button
+                      onClick={() => baixarCorte(item.id)}
+                      className="btn-download"
+                      disabled={downloadingId === item.id}
+                      title="Baixar PDF com anotações de corte"
+                    >
+                      {downloadingId === item.id ? '⬇️...' : '⬇️ Corte'}
+                    </button>
                     <button
                       onClick={() => abrirDetalhes(item.id)}
                       className="btn-ver"
@@ -322,6 +345,13 @@ function HistoricoDistribuicao(): React.JSX.Element {
             <div className="modal-footer">
               <button onClick={fecharModal} className="btn-secondary">
                 Fechar
+              </button>
+              <button
+                onClick={() => baixarCorte(selectedItem.id)}
+                className="btn-primary"
+                disabled={downloadingId === selectedItem.id}
+              >
+                {downloadingId === selectedItem.id ? '⬇️ Baixando...' : '⬇️ Baixar Corte PDF'}
               </button>
               <button
                 onClick={() => deletarRegistro(selectedItem.id)}
