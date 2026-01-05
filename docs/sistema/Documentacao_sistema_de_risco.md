@@ -1,6 +1,6 @@
 # Manual do Usuário - Sistema de Calculo do Risco
 
-## Versão 1.0
+## Versão 1.1 - Janeiro 2026
 
 ---
 
@@ -85,6 +85,21 @@ Com esses dados, o sistema calcula automaticamente a área total de tecido utili
 **Múltiplos Modelos no Mesmo Arquivo:**
 Se o seu arquivo PDF contém mais de um modelo, o sistema identifica automaticamente cada um deles e permite que você calcule o peso médio para todos de uma vez.
 
+**Como Funciona:**
+- O sistema detecta automaticamente quando há diferentes modelos no mesmo PDF
+- Agrupa as páginas por modelo usando o identificador "M" ou "modelo_base"
+- Calcula o peso médio individualmente para cada modelo
+- Salva cada modelo como um registro separado no histórico
+- Todos os registros compartilham o mesmo PDF original
+
+**Exemplo:**
+Se seu PDF contém:
+- Páginas 1-3: Modelo A (Camisa Básica)
+- Páginas 4-6: Modelo B (Camisa Social)
+- Páginas 7-9: Modelo C (Camisa Polo)
+
+O sistema criará 3 registros separados, um para cada modelo, todos utilizando a mesma gramatura informada.
+
 #### Etapa 2: Informar a Gramatura do Tecido
 
 1. Revise as informações extraídas do arquivo
@@ -168,10 +183,26 @@ O histórico mantém um registro completo de todos os cálculos de peso médio r
 Se você precisar consultar o arquivo PDF original:
 
 1. Localize o risco na lista
-2. Clique no botão "Ver PDF"
+2. Clique no botão "👁️ Ver PDF"
 3. O arquivo será exibido diretamente no sistema
 
 **Nota:** Esta função só está disponível se o arquivo original foi salvo junto com o cálculo.
+
+#### Excluindo Riscos do Histórico
+
+Se um risco de corte não for mais necessário:
+
+1. Selecione os riscos desejados marcando as caixas de seleção
+2. Clique no botão **"🗑️ Deletar Selecionados"** no topo da página
+3. Confirme a exclusão quando solicitado
+
+**Atenção:** 
+- Esta ação não pode ser desfeita
+- **Não será possível deletar riscos que estão sendo usados em distribuições salvas**
+- Para deletar um risco usado em distribuições, primeiro delete as distribuições relacionadas
+
+**Alternativa - Exclusão Individual:**
+- Você também pode clicar no botão "🗑️" na linha do risco específico para deletá-lo individualmente
 
 #### Atualizando a Lista
 
@@ -241,16 +272,16 @@ Se você pediu 100 peças tamanho 6, mas o risco de corte produz 3 peças tamanh
    
 **O que o sistema faz:**
 - Calcula automaticamente o peso líquido de tecido disponível
-- Desconta a tara (peso do tubete) de cada rolo - padrão de 1kg por rolo
-- Aplica o fator de perda de 3% sobre o peso líquido
-- Exibe quanto tecido estará efetivamente disponível para produção
+- Desconta a **tara padrão de 1kg por rolo** (peso do tubete/embalagem)
+- O kg disponível final já está ajustado e pronto para uso nos cálculos
+- Não há perda percentual adicional aplicada
 
 **Exemplo:**
 - 5 rolos de 30kg cada = 150kg bruto
 - Tara de 5 rolos (5 × 1kg) = 5kg
-- Peso líquido = 145kg
-- Perda de 3% = 4,35kg
-- **Tecido disponível para produção = 140,65kg**
+- **Tecido disponível (líquido) = 145kg**
+
+**Importante:** O sistema já considera que o peso informado inclui embalagem. Se você já tem o peso líquido, pode informar 1 rolo com o peso total líquido e o sistema apenas descontará 1kg de tara.
 
 4. Clique em "Avançar"
 
@@ -324,13 +355,13 @@ Uma tabela detalhada mostrando:
 ##### Resumo de Consumo
 
 Esta seção mostra:
-- **Kg Disponível Inicial**: Quantidade de tecido que havia antes de descontar perdas
-- **Perda de Tecido**: Perda padrão de 3% do processo
-- **Kg Ajustado**: Tecido disponível após descontar a perda
+- **Kg Disponível Inicial**: Quantidade de tecido informada (já com tara descontada)
+- **Perda de Tecido**: Exibido como 0 kg (não há perda percentual fixa aplicada)
+- **Kg Ajustado**: Igual ao kg disponível inicial (sem perda adicional)
 - **Kg Efetivamente Gasto**: Quanto será consumido na produção
 - **Kg Sobrando**: Quanto restará após a produção
 - **Total de Chapas**: Quantas páginas do risco serão cortadas
-- **Utilização**: Percentual de aproveitamento do tecido
+- **Utilização**: Percentual de aproveitamento do tecido disponível
 
 **Indicador de Utilização:**
 - Acima de 90%: ⚠️ Muito próximo do limite - pouca margem de segurança
@@ -405,6 +436,7 @@ O Histórico de Distribuições funciona como um arquivo completo de todo o plan
 - Verificar o que foi planejado para produção em datas específicas
 - Auditar e validar decisões de produção passadas
 - Gerar relatórios comparativos entre diferentes períodos
+- **Baixar o PDF do risco com anotações de corte** para levar ao chão de fábrica
 
 ### Como usar - Passo a Passo
 
@@ -423,6 +455,39 @@ O Histórico de Distribuições funciona como um arquivo completo de todo o plan
 | **Kg Utilizado** | Quanto foi consumido |
 | **Aproveitamento** | Percentual de uso do tecido |
 | **Data** | Quando o cálculo foi realizado |
+| **Ações** | Botões para Ver Detalhes e Baixar Corte |
+
+#### Baixando o PDF do Risco com Anotações
+
+Uma das funcionalidades mais úteis do histórico é a possibilidade de baixar o PDF do risco de corte com informações anotadas diretamente no documento:
+
+1. Localize a distribuição desejada na lista
+2. Clique no botão **"⬇️ Corte"** na linha correspondente
+3. O sistema processará o PDF e iniciará o download automaticamente
+
+**O que o PDF anotado contém?**
+
+O sistema adiciona automaticamente na parte inferior de cada página do risco:
+- **Kg Utilizado**: Quantidade exata de tecido consumida naquela página
+- **Quantidade de Chapas**: Número de chapas necessárias daquela página específica
+
+**Formatação das Anotações:**
+- Fonte: Vermelha de 24pt (alta visibilidade)
+- Posição: Parte inferior da página
+- Linha separadora entre o conteúdo original e as anotações
+
+**Por que isso é útil?**
+- **Praticidade no Chão de Fábrica**: O operador pode consultar diretamente no PDF quantas chapas cortar de cada página
+- **Rastreabilidade**: As informações ficam permanentemente vinculadas ao documento de corte
+- **Redução de Erros**: Elimina a necessidade de consultar dados em sistemas separados durante o corte
+- **Documentação Completa**: O PDF se torna um documento autossuficiente com todas as informações necessárias
+
+**Estados do Botão:**
+- Clicável: Pronto para download
+- "Baixando...": Download em andamento (aguarde)
+- Desabilitado: Se o PDF original não estiver disponível
+
+**Nota Importante:** O download só funcionará se o PDF original do risco foi salvo quando o cálculo de peso médio foi realizado.
 
 #### Visualizando Detalhes Completos
 
@@ -444,6 +509,9 @@ A mesma tabela "Demanda vs. Produção" com todas as colunas:
 - Mix %
 - Possível
 - Diferença
+
+##### Botão Baixar Corte PDF
+No rodapé do modal de detalhes, você encontra o botão **"⬇️ Baixar Corte PDF"** que permite baixar o PDF com as anotações sem fechar a janela de detalhes.
 
 ##### Resumo de Recursos
 - Kg disponível inicial
@@ -467,15 +535,24 @@ Informações de como o risco foi utilizado:
 - ✅ **Tecido Suficiente**: Produção completamente atendida
 - ❌ **Tecido Insuficiente**: Redistribuição proporcional foi aplicada
 
-#### Excluindo Registros
+#### Excluindo Distribuições do Histórico
 
-Se um registro não for mais necessário:
+Se um registro de distribuição não for mais necessário:
 
 1. Localize a distribuição na lista
-2. Clique no botão "Excluir" (ícone de lixeira)
-3. Confirme a exclusão
+2. Clique no botão **"🗑️ Excluir"** na linha correspondente
+3. Confirme a exclusão quando solicitado
 
 **Atenção:** Esta ação não pode ser desfeita. Certifique-se de que realmente não precisa mais dessas informações.
+
+**Quando Usar:**
+- Distribuições de teste ou experimentais
+- Registros criados por engano
+- Dados de planejamentos que não foram executados
+
+**O que é Deletado:**
+- Apenas o registro da distribuição no histórico
+- O risco de corte original permanece intacto e pode ser usado em novas distribuições
 
 #### Atualizando a Lista
 
@@ -518,12 +595,9 @@ R: Sim! Se o seu PDF contém vários modelos, o sistema identifica automaticamen
 
 R: Quando não há tecido suficiente, o sistema aplica a redistribuição proporcional, que mantém o mix (proporção) original mas ajusta as quantidades para o que é possível produzir.
 
-**P: Como o sistema calcula a perda de 3%?**
+**P: O sistema aplica alguma perda percentual no tecido?**
 
-R: Esta é uma perda padrão da indústria têxtil que considera:
-- Perdas nas pontas do tecido
-- Ajustes de encaixe
-- Pequenas imperfeições que podem inutilizar trechos do tecido
+R: Não. O sistema não aplica perda percentual fixa. O único desconto automático é a **tara de 1kg por rolo** (peso do tubete/embalagem). Se você precisar considerar perdas adicionais do processo, informe um kg disponível já descontado ou utilize menos rolos/peso no cálculo inicial.
 
 **P: O que é o "Mix %" mostrado na tabela de resultados?**
 
@@ -541,6 +615,14 @@ R: Não. O sistema mantém exatamente a proporção (mix) que você definiu na d
 
 R: As linhas amarelas indicam tamanhos onde a produção possível é menor que a demanda solicitada. O ícone ⚠️ alerta visualmente esta situação.
 
+**P: Posso baixar o PDF do risco com as informações de corte?**
+
+R: Sim! No histórico de distribuições, cada registro possui um botão "⬇️ Corte" que baixa o PDF do risco original com anotações automáticas mostrando o Kg utilizado e a quantidade de chapas necessárias por página. As anotações aparecem em vermelho na parte inferior de cada página do PDF.
+
+**P: Por que não consigo baixar o PDF de corte de algumas distribuições?**
+
+R: O download do PDF anotado só está disponível se o arquivo PDF original foi salvo junto com o cálculo de peso médio do risco. Distribuições que usam riscos cujo PDF não foi armazenado não terão esta opção disponível.
+
 ### Sobre os Históricos
 
 **P: Por quanto tempo os registros ficam salvos?**
@@ -549,7 +631,7 @@ R: Os registros ficam salvos permanentemente até que sejam excluídos manualmen
 
 **P: Posso exportar os dados do histórico?**
 
-R: Atualmente o sistema permite apenas a visualização interna. Você pode fazer capturas de tela dos relatórios para documentação externa.
+R: Atualmente o sistema permite a visualização interna e o download do PDF de corte com anotações. Você pode fazer capturas de tela dos relatórios para documentação externa adicional.
 
 **P: Outros usuários podem ver meus cálculos salvos?**
 
@@ -587,11 +669,13 @@ R: Este termo aparece quando uma página do risco contém dois ou mais tamanhos 
 
 **Chapa**: Uma folha completa do risco de corte. Cada chapa produz um conjunto específico de peças conforme definido no risco.
 
+**Download de Corte**: Funcionalidade que permite baixar o PDF do risco com anotações automáticas de Kg utilizado e quantidade de chapas por página, facilitando o trabalho no chão de fábrica.
+
 **Gramatura**: Peso do tecido por metro quadrado, medido em gramas (g/m²). Define o quanto o tecido é pesado ou leve.
 
 **Mix de Tamanhos**: Proporção percentual de cada tamanho em relação ao total da produção. Exemplo: 30% P, 40% M, 30% G.
 
-**Perda de Tecido**: Percentual de tecido que é naturalmente perdido no processo de corte e montagem. O padrão da indústria é 3%.
+**Perda de Tecido**: Sempre exibida como 0 kg no sistema, pois não há aplicação de perda percentual fixa. O único desconto automático é a tara de 1kg por rolo.
 
 **Redistribuição Proporcional**: Processo de ajustar as quantidades de produção mantendo o mix original quando não há tecido suficiente para a demanda total.
 
@@ -618,9 +702,25 @@ Para dúvidas, sugestões ou suporte técnico, entre em contato com nossa equipe
 
 **Versão do Manual:** 1.0  
 
-**Última Atualização:** Dezembro 2025
+**Última Atualização:** Janeiro 2026 (v1.1)
 
-**Sistema:** Calculo do Risco v1.0
+**Sistema:** Calculo do Risco v1.1
+
+---
+
+### Histórico de Atualizações
+
+**v1.1 - Janeiro 2026**
+- ✨ Nova funcionalidade: Download de PDF com anotações de corte
+- Anotações automáticas de Kg utilizado e quantidade de chapas por página
+- Botão "Baixar Corte" no histórico de distribuições
+- Formatação visual em vermelho 24pt para alta visibilidade no chão de fábrica
+
+**v1.0 - Dezembro 2025**
+- Versão inicial do sistema
+- Cálculo de peso médio por peça
+- Distribuição otimizada de tecido
+- Histórico de riscos e distribuições
 
 ---
 
