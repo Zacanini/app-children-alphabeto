@@ -1627,12 +1627,287 @@
   background-color: rgba(117, 117, 117, 0.15);
 }
 
-/* Dark mode - Estilos para tabela transposta */
-[data-theme='dark'] .tabela-transposta td.col-metrica {
-  background-color: rgba(189, 189, 189, 0.12);
+/* ============================================
+   ESTILOS MELHORADOS PARA CARDS DE RISCOS
+   ============================================ */
+
+/* Info de ordem de processamento */
+.riscos-ordem-info {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  background: rgba(117, 117, 117, 0.08);
+  border-radius: 8px;
+  border-left: 3px solid #757575;
 }
 
-[data-theme='dark'] .tabela-transposta td.col-total {
-  background-color: rgba(117, 117, 117, 0.15);
+/* Card melhorado */
+.risco-card-melhorado {
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
 }
 
+.risco-card-melhorado:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+/* Badge de ordem circular */
+.risco-ordem-badge {
+  font-size: 0.7rem;
+  background: rgba(255, 255, 255, 0.25);
+  color: white;
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  margin-right: 8px;
+}
+
+/* Seção de Produção em Destaque */
+.risco-producao-destaque {
+  background: linear-gradient(135deg, rgba(76, 175, 80, 0.1) 0%, rgba(76, 175, 80, 0.05) 100%);
+  border-top: 1px solid rgba(76, 175, 80, 0.2);
+  border-bottom: 1px solid rgba(76, 175, 80, 0.2);
+  padding: 1rem;
+}
+
+.producao-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  color: #4CAF50;
+  font-weight: 600;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.producao-icon {
+  width: 18px;
+  height: 18px;
+  stroke: #4CAF50;
+}
+
+.producao-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.producao-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem;
+  min-width: 140px;
+}
+
+.producao-tamanho {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-right: 0.5rem;
+  border-right: 1px solid var(--border-color);
+}
+
+.producao-tamanho .tamanho-label {
+  font-size: 0.65rem;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+}
+
+.producao-tamanho .tamanho-valor {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--text-color);
+}
+
+.producao-quantidade {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+}
+
+.producao-quantidade .quantidade-valor {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: #4CAF50;
+  line-height: 1;
+}
+
+.producao-quantidade .quantidade-label {
+  font-size: 0.65rem;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+}
+
+.producao-diferenca {
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  min-width: 40px;
+  text-align: center;
+}
+
+.producao-diferenca.positiva {
+  background: rgba(76, 175, 80, 0.15);
+  color: #4CAF50;
+}
+
+.producao-diferenca.negativa {
+  background: rgba(244, 67, 54, 0.15);
+  color: #F44336;
+}
+
+.producao-diferenca.neutra {
+  background: rgba(158, 158, 158, 0.15);
+  color: #9E9E9E;
+}
+
+/* Grid de informações secundárias */
+.risco-info-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.75rem;
+}
+
+.risco-card-melhorado .risco-info-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  background: rgba(128, 128, 128, 0.05);
+  border-radius: 6px;
+  border-bottom: none;
+}
+
+.info-icon {
+  width: 16px;
+  height: 16px;
+  stroke: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.info-content {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.risco-card-melhorado .risco-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.risco-card-melhorado .risco-value {
+  font-size: 0.9rem;
+  text-align: left;
+}
+
+/* Dark mode para cards melhorados */
+[data-theme='dark'] .risco-producao-destaque {
+  background: linear-gradient(135deg, rgba(76, 175, 80, 0.15) 0%, rgba(76, 175, 80, 0.08) 100%);
+}
+
+[data-theme='dark'] .producao-item {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+[data-theme='dark'] .producao-quantidade .quantidade-valor {
+  color: #81C784;
+}
+
+[data-theme='dark'] .producao-diferenca.positiva {
+  background: rgba(76, 175, 80, 0.2);
+  color: #81C784;
+}
+
+[data-theme='dark'] .producao-diferenca.negativa {
+  background: rgba(244, 67, 54, 0.2);
+  color: #EF5350;
+}
+
+[data-theme='dark'] .risco-card-melhorado .risco-info-item {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+/* Info do Corte Original - Distribuicao */
+.risco-corte-info {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  background: rgba(156, 39, 176, 0.08);
+  border-bottom: 1px solid rgba(156, 39, 176, 0.15);
+}
+
+.corte-header {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: #9C27B0;
+  font-weight: 600;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+}
+
+.corte-icon {
+  width: 16px;
+  height: 16px;
+  stroke: #9C27B0;
+  flex-shrink: 0;
+}
+
+.corte-tamanhos {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-color);
+}
+
+[data-theme='dark'] .risco-corte-info {
+  background: rgba(186, 104, 200, 0.12);
+  border-color: rgba(186, 104, 200, 0.2);
+}
+
+[data-theme='dark'] .corte-header {
+  color: #CE93D8;
+}
+
+[data-theme='dark'] .corte-icon {
+  stroke: #CE93D8;
+}
+
+[data-theme='dark'] .corte-tamanhos {
+  color: #E1BEE7;
+}
+
+/* Responsividade para cards melhorados */
+@media (max-width: 768px) {
+  .risco-info-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .producao-items {
+    flex-direction: column;
+  }
+  
+  .producao-item {
+    min-width: 100%;
+  }
+}

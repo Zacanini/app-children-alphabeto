@@ -839,11 +839,11 @@ function Distribuicao(): React.JSX.Element {
             {resultado.viavel ? '✓' : '⚠'}
           </div>
           <div className="status-content">
-            <h3>{resultado.viavel ? 'Tecido Suficiente' : 'Tecido Insuficiente'}</h3>
+            <h3>{resultado.viavel ? 'Tecido Suficiente' : 'Tecido Insuficiente para produção desejada'}</h3>
             <p>
               {resultado.viavel
                 ? 'Há tecido suficiente para produzir toda a demanda solicitada.'
-                : 'Não há tecido suficiente - redistribuição proporcional aplicada.'}
+                : 'A quantidade de tecido disponível não atende a demanda total. Foi aplicada redistribuição proporcional.'}
             </p>
           </div>
         </div>
@@ -1009,61 +1009,106 @@ function Distribuicao(): React.JSX.Element {
 
         {/* Detalhes dos Riscos Utilizados */}
         <div className="riscos-detalhes">
-          <h4>Riscos Utilizados:</h4>
-          <p className="riscos-ordem-info" style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
+          <h4>✂️ Plano de Corte - Riscos Utilizados:</h4>
+          <p className="riscos-ordem-info">
             Ordem de processamento: páginas duplas primeiro (maior tamanho), depois simples (maior tamanho)
           </p>
           <div className="riscos-detalhes-grid">
             {resultado.riscos_utilizados.map((risco, index) => (
-              <div key={index} className="risco-card">
+              <div key={index} className="risco-card risco-card-melhorado">
                 <div className="risco-card-header">
-                  <span className="risco-ordem" style={{ 
-                    fontSize: '0.7rem', 
-                    background: 'var(--primary)', 
-                    color: 'white', 
-                    borderRadius: '50%', 
-                    width: '20px', 
-                    height: '20px', 
-                    display: 'inline-flex', 
-                    alignItems: 'center', 
-                    justifyContent: 'center',
-                    marginRight: '8px'
-                  }}>
-                    {index + 1}
-                  </span>
+                  <span className="risco-ordem-badge">{index + 1}</span>
                   <span className="risco-pagina">Página {risco.numero_pagina}</span>
                   {risco.eh_distribuicao_dupla && (
                     <span className="risco-badge-dupla">🔄 Dupla</span>
                   )}
                 </div>
+                
+                {/* Seção de Produção em Destaque */}
+                <div className="risco-producao-destaque">
+                  <div className="producao-header">
+                    <svg className="producao-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                    </svg>
+                    <span>Produção Calculada</span>
+                  </div>
+                  <div className="producao-items">
+                    {Object.entries(risco.distribuicao_produzida).map(([tamanho, quantidade]) => {
+                      const demandado = resultado.demanda_original[tamanho] || 0
+                      const produzidoTotal = resultado.distribuicao_final[tamanho] || 0
+                      // Calcular proporção desta página em relação ao total produzido do tamanho
+                      const diferenca = produzidoTotal - demandado
+                      
+                      return (
+                        <div key={tamanho} className="producao-item">
+                          <div className="producao-tamanho">
+                            <span className="tamanho-label">Tam</span>
+                            <span className="tamanho-valor">{tamanho}</span>
+                          </div>
+                          <div className="producao-quantidade">
+                            <span className="quantidade-valor">{quantidade}</span>
+                            <span className="quantidade-label">peças</span>
+                          </div>
+                          <div className={`producao-diferenca ${diferenca > 0 ? 'positiva' : diferenca < 0 ? 'negativa' : 'neutra'}`}>
+                            {diferenca > 0 ? '+' : ''}{diferenca}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+                
+                {/* Informação do Corte Original - Peças por Chapa */}
+                <div className="risco-corte-info">
+                  <div className="corte-header">
+                    <svg className="corte-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <circle cx="6" cy="6" r="3"/>
+                      <circle cx="6" cy="18" r="3"/>
+                      <line x1="20" y1="4" x2="8.12" y2="15.88"/>
+                      <line x1="14.47" y1="14.48" x2="20" y2="20"/>
+                      <line x1="8.12" y1="8.12" x2="12" y2="12"/>
+                    </svg>
+                    <span>Peças por Chapa:</span>
+                  </div>
+                  <div className="corte-tamanhos">
+                    {Object.entries(risco.tamanhos_na_pagina)
+                      .map(([tam, qtd]) => `${tam} (${qtd}x)`)
+                      .join(', ')}
+                  </div>
+                </div>
+
+                {/* Informações Secundárias */}
                 <div className="risco-card-body">
-                  <div className="risco-info-item">
-                    <span className="risco-label">Chapas:</span>
-                    <span className="risco-value">{risco.quantidade_chapas}</span>
-                  </div>
-                  <div className="risco-info-item">
-                    <span className="risco-label">Tamanhos:</span>
-                    <span className="risco-value">
-                      {Object.entries(risco.tamanhos_na_pagina)
-                        .map(([t, q]) => `${t} (${q}x)`)
-                        .join(', ')}
-                    </span>
-                  </div>
-                  <div className="risco-info-item">
-                    <span className="risco-label">Produção:</span>
-                    <span className="risco-value">
-                      {Object.entries(risco.distribuicao_produzida)
-                        .map(([t, q]) => `${t}: ${q}`)
-                        .join(', ')}
-                    </span>
-                  </div>
-                  <div className="risco-info-item">
-                    <span className="risco-label">Kg Utilizado:</span>
-                    <span className="risco-value">{distribuicaoService.formatKg(risco.kg_utilizado)}</span>
-                  </div>
-                  <div className="risco-info-item">
-                    <span className="risco-label">Gramatura:</span>
-                    <span className="risco-value">{risco.gramatura_real.toFixed(2)} g/m</span>
+                  <div className="risco-info-grid">
+                    <div className="risco-info-item">
+                      <svg className="info-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <rect x="3" y="3" width="18" height="18" rx="2"/>
+                        <path d="M3 9h18M9 21V9"/>
+                      </svg>
+                      <div className="info-content">
+                        <span className="risco-label">Chapas</span>
+                        <span className="risco-value">{risco.quantidade_chapas}</span>
+                      </div>
+                    </div>
+                    <div className="risco-info-item">
+                      <svg className="info-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+                      </svg>
+                      <div className="info-content">
+                        <span className="risco-label">Kg Utilizado</span>
+                        <span className="risco-value">{distribuicaoService.formatKg(risco.kg_utilizado)}</span>
+                      </div>
+                    </div>
+                    <div className="risco-info-item">
+                      <svg className="info-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <circle cx="12" cy="12" r="10"/>
+                        <path d="M12 6v6l4 2"/>
+                      </svg>
+                      <div className="info-content">
+                        <span className="risco-label">Gramatura</span>
+                        <span className="risco-value">{risco.gramatura_real.toFixed(2)} g/m</span>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>

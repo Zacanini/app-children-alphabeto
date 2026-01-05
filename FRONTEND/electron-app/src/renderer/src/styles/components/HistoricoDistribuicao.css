@@ -225,9 +225,9 @@
 .modal-content {
   background-color: var(--card-bg);
   border-radius: 16px;
-  max-width: 900px;
+  max-width: 1200px;
   width: 100%;
-  max-height: 90vh;
+  max-height: 95vh;
   overflow-y: auto;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
   animation: modalSlideIn 0.3s ease-out;
@@ -249,20 +249,21 @@
   justify-content: space-between;
   align-items: center;
   padding: 1.5rem 2rem;
-  border-bottom: 2px solid #e0e0e0;
+  border-bottom: none;
+  background: linear-gradient(135deg, #FF8A65 0%, #FF7043 100%);
 }
 
 .modal-header h3 {
   margin: 0;
-  color: var(--text-color);
+  color: white;
 }
 
 .btn-close {
-  background: none;
-  border: 2px solid var(--text-secondary);
+  background: rgba(255, 255, 255, 0.2);
+  border: 2px solid rgba(255, 255, 255, 0.5);
   font-size: 1.25rem;
   cursor: pointer;
-  color: var(--text-color);
+  color: white;
   width: 36px;
   height: 36px;
   display: flex;
@@ -274,16 +275,9 @@
 }
 
 .btn-close:hover {
-  background-color: #dc3545;
-  border-color: #dc3545;
+  background-color: rgba(255, 255, 255, 0.3);
+  border-color: white;
   color: white;
-}
-
-/* Light mode: more visible close button */
-[data-theme="light"] .btn-close,
-:root:not([data-theme="dark"]) .btn-close {
-  border-color: #333;
-  color: #333;
 }
 
 .modal-body {
@@ -624,4 +618,615 @@
 
 [data-theme="dark"] .historico-distribuicao .risco-header strong {
   color: #FFAB91;
+}
+/* ============================================
+   BOTÕES PROFISSIONAIS COM ÍCONES SVG
+   ============================================ */
+
+.btn-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.875rem;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 600;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.btn-icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.btn-download-pro {
+  background: linear-gradient(135deg, #4CAF50 0%, #43A047 100%);
+  color: white;
+}
+
+.btn-download-pro:hover:not(:disabled) {
+  background: linear-gradient(135deg, #43A047 0%, #388E3C 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(76, 175, 80, 0.3);
+}
+
+.btn-ver-pro {
+  background: linear-gradient(135deg, #FF8A65 0%, #FF7043 100%);
+  color: white;
+}
+
+.btn-ver-pro:hover:not(:disabled) {
+  background: linear-gradient(135deg, #FF7043 0%, #F4511E 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(255, 138, 101, 0.3);
+}
+
+.btn-deletar-pro {
+  background: linear-gradient(135deg, #ef5350 0%, #e53935 100%);
+  color: white;
+}
+
+.btn-deletar-pro:hover {
+  background: linear-gradient(135deg, #e53935 0%, #c62828 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(239, 83, 80, 0.3);
+}
+
+.btn-secondary-pro {
+  background: linear-gradient(135deg, #757575 0%, #616161 100%);
+  color: white;
+}
+
+.btn-secondary-pro:hover {
+  background: linear-gradient(135deg, #616161 0%, #424242 100%);
+}
+
+.btn-primary-pro {
+  background: linear-gradient(135deg, #4CAF50 0%, #43A047 100%);
+  color: white;
+  padding: 0.75rem 1.25rem;
+  font-size: 0.9rem;
+}
+
+.btn-primary-pro:hover:not(:disabled) {
+  background: linear-gradient(135deg, #43A047 0%, #388E3C 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(76, 175, 80, 0.3);
+}
+
+.btn-primary-pro:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.btn-danger-pro {
+  background: linear-gradient(135deg, #ef5350 0%, #e53935 100%);
+  color: white;
+  padding: 0.75rem 1.25rem;
+  font-size: 0.9rem;
+}
+
+.btn-danger-pro:hover {
+  background: linear-gradient(135deg, #e53935 0%, #c62828 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(239, 83, 80, 0.3);
+}
+
+/* ============================================
+   RESUMO DE CONSUMO VISUAL
+   ============================================ */
+
+.consumo-visual {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.consumo-barra-container {
+  width: 100%;
+}
+
+.consumo-barra-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  margin-bottom: 0.5rem;
+}
+
+.consumo-barra {
+  height: 32px;
+  background: rgba(128, 128, 128, 0.15);
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  position: relative;
+}
+
+.consumo-barra-gasto {
+  height: 100%;
+  background: linear-gradient(135deg, #FF8A65 0%, #FF7043 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: width 0.5s ease;
+  min-width: fit-content;
+}
+
+.barra-texto {
+  color: white;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0 0.75rem;
+  white-space: nowrap;
+}
+
+.consumo-barra-sobrando {
+  height: 100%;
+  background: linear-gradient(135deg, #4CAF50 0%, #43A047 100%);
+  opacity: 0.5;
+}
+
+.consumo-metricas {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem;
+}
+
+.metrica-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  transition: all 0.2s ease;
+}
+
+.metrica-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.metrica-icon {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+.metrica-disponivel .metrica-icon { stroke: #2196F3; }
+.metrica-perda .metrica-icon { stroke: #FF9800; }
+.metrica-gasto .metrica-icon { stroke: #FF7043; }
+.metrica-sobra .metrica-icon { stroke: #4CAF50; }
+
+.metrica-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.metrica-valor {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--text-color);
+  line-height: 1.2;
+}
+
+.metrica-perda .metrica-valor { color: #FF9800; }
+.metrica-sobra .metrica-valor { color: #4CAF50; }
+
+.metrica-label {
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+/* ============================================
+   TABELA TRANSPOSTA
+   ============================================ */
+
+.tabela-transposta-container {
+  overflow-x: auto;
+  margin-top: 1rem;
+}
+
+.tabela-transposta {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--card-bg);
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+}
+
+.tabela-transposta td {
+  padding: 0.75rem 1rem;
+  text-align: center;
+  border-bottom: 1px solid var(--border-color);
+  font-weight: 500;
+  font-size: 0.95rem;
+  color: var(--text-color);
+}
+
+.tabela-transposta tr:last-child td {
+  border-bottom: none;
+}
+
+.tabela-transposta .col-metrica {
+  background: linear-gradient(135deg, #FF8A65 0%, #FF7043 100%);
+  color: white;
+  font-weight: 700;
+  text-align: left;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+  letter-spacing: 0.5px;
+  min-width: 100px;
+}
+
+.tabela-transposta .col-tamanho {
+  font-weight: 700;
+  background: rgba(255, 138, 101, 0.1);
+}
+
+.tabela-transposta .col-total {
+  background: rgba(117, 117, 117, 0.1);
+  font-weight: 700;
+  border-left: 2px solid var(--border-color);
+}
+
+.tabela-transposta .row-diferenca td {
+  font-weight: 700;
+}
+
+.tabela-transposta .text-success { color: #4CAF50; }
+.tabela-transposta .text-danger { color: #F44336; }
+.tabela-transposta .text-warning { color: #FF9800; }
+
+/* ============================================
+   CARDS DE RISCOS MELHORADOS (MODAL)
+   ============================================ */
+
+.riscos-ordem-info {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  background: rgba(117, 117, 117, 0.08);
+  border-radius: 8px;
+  border-left: 3px solid #757575;
+}
+
+.riscos-lista-modal {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 1rem;
+}
+
+.risco-card-modal {
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  transition: all 0.2s ease;
+}
+
+.risco-card-modal:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1);
+  border-color: #FF8A65;
+}
+
+.risco-card-header-modal {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  background: linear-gradient(135deg, #FF8A65 0%, #FF7043 100%);
+  color: white;
+}
+
+.risco-ordem-badge {
+  font-size: 0.7rem;
+  background: rgba(255, 255, 255, 0.25);
+  color: white;
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+}
+
+.risco-card-header-modal strong {
+  font-size: 0.85rem;
+  flex: 1;
+}
+
+.risco-producao-destaque-modal {
+  background: linear-gradient(135deg, rgba(76, 175, 80, 0.1) 0%, rgba(76, 175, 80, 0.05) 100%);
+  border-bottom: 1px solid rgba(76, 175, 80, 0.2);
+  padding: 0.875rem 1rem;
+}
+
+.producao-header-modal {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: #4CAF50;
+  font-weight: 600;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 0.5rem;
+}
+
+.producao-items-modal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.producao-item-modal {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.producao-tam-label,
+.producao-qtd-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.375rem 0.5rem;
+}
+
+.producao-tam-label {
+  background: rgba(255, 138, 101, 0.15);
+  border-right: 1px solid var(--border-color);
+}
+
+.producao-qtd-label {
+  background: rgba(76, 175, 80, 0.1);
+}
+
+.tam-key,
+.qtd-key {
+  font-size: 0.6rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.tam-value {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #FF7043;
+}
+
+.qtd-value {
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: #4CAF50;
+}
+
+.risco-info-grid-modal {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+}
+
+/* Info do Corte Original */
+.risco-corte-info-modal {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  background: rgba(156, 39, 176, 0.08);
+  border-bottom: 1px solid rgba(156, 39, 176, 0.15);
+}
+
+.corte-header-modal {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: #9C27B0;
+  font-weight: 600;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+}
+
+.corte-icon {
+  stroke: #9C27B0;
+  flex-shrink: 0;
+}
+
+.corte-tamanhos {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-color);
+}
+
+[data-theme="dark"] .risco-corte-info-modal {
+  background: rgba(186, 104, 200, 0.12);
+  border-color: rgba(186, 104, 200, 0.2);
+}
+
+[data-theme="dark"] .corte-header-modal {
+  color: #CE93D8;
+}
+
+[data-theme="dark"] .corte-icon {
+  stroke: #CE93D8;
+}
+
+[data-theme="dark"] .corte-tamanhos {
+  color: #E1BEE7;
+}
+
+.risco-info-item-modal {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.375rem;
+  background: rgba(128, 128, 128, 0.05);
+  border-radius: 6px;
+}
+
+.risco-info-item-modal .info-icon {
+  width: 14px;
+  height: 14px;
+  stroke: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.risco-info-item-modal .info-content {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.risco-info-item-modal .risco-label {
+  font-size: 0.65rem;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.risco-info-item-modal .risco-value {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-color);
+}
+
+/* ============================================
+   DARK MODE - NOVOS ESTILOS
+   ============================================ */
+
+[data-theme="dark"] .consumo-barra {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+[data-theme="dark"] .metrica-card {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+[data-theme="dark"] .metrica-disponivel .metrica-valor { color: #64B5F6; }
+[data-theme="dark"] .metrica-perda .metrica-valor { color: #FFB74D; }
+[data-theme="dark"] .metrica-gasto .metrica-valor { color: #FFAB91; }
+[data-theme="dark"] .metrica-sobra .metrica-valor { color: #81C784; }
+
+[data-theme="dark"] .tabela-transposta {
+  border-color: #3a3a3a;
+}
+
+[data-theme="dark"] .tabela-transposta td {
+  border-color: #3a3a3a;
+}
+
+[data-theme="dark"] .tabela-transposta .col-tamanho {
+  background: rgba(255, 138, 101, 0.15);
+}
+
+[data-theme="dark"] .tabela-transposta .col-total {
+  background: rgba(117, 117, 117, 0.2);
+  border-left-color: #3a3a3a;
+}
+
+[data-theme="dark"] .tabela-transposta .text-success { color: #81C784; }
+[data-theme="dark"] .tabela-transposta .text-danger { color: #FF8A80; }
+[data-theme="dark"] .tabela-transposta .text-warning { color: #FFB74D; }
+
+/* Linha Demandado com texto branco no dark mode */
+[data-theme="dark"] .tabela-transposta tr:nth-child(2) td:not(.col-metrica) {
+  color: #ffffff;
+}
+
+/* Coluna Total na linha Produzido com cor amarela */
+[data-theme="dark"] .tabela-transposta tr:nth-child(3) td.col-total {
+  color: #FFD54F;
+}
+
+[data-theme="dark"] .risco-card-modal {
+  border-color: #3a3a3a;
+}
+
+[data-theme="dark"] .risco-producao-destaque-modal {
+  background: linear-gradient(135deg, rgba(76, 175, 80, 0.15) 0%, rgba(76, 175, 80, 0.08) 100%);
+}
+
+[data-theme="dark"] .producao-item-modal {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+[data-theme="dark"] .producao-tam-label {
+  background: rgba(255, 138, 101, 0.2);
+}
+
+[data-theme="dark"] .producao-qtd-label {
+  background: rgba(76, 175, 80, 0.15);
+}
+
+[data-theme="dark"] .tam-value { color: #FFAB91; }
+[data-theme="dark"] .qtd-value { color: #81C784; }
+
+[data-theme="dark"] .risco-info-item-modal {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+/* ============================================
+   RESPONSIVIDADE
+   ============================================ */
+
+@media (max-width: 1000px) {
+  .consumo-metricas {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .consumo-metricas {
+    grid-template-columns: 1fr;
+  }
+  
+  .riscos-lista-modal {
+    grid-template-columns: 1fr;
+  }
+  
+  .risco-info-grid-modal {
+    grid-template-columns: 1fr;
+  }
+  
+  .acoes-cell {
+    flex-direction: column;
+    gap: 0.375rem;
+  }
+  
+  .btn-action span {
+    display: none;
+  }
+  
+  .btn-action {
+    padding: 0.5rem;
+    justify-content: center;
+  }
 }
