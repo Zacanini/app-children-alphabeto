@@ -277,13 +277,22 @@ class AlocadorRiscos:
         saldos: SaldoTamanhos
     ) -> Optional[ResultadoAlocacao]:
         """
-        Aloca chapas para uma página dupla usando floor().
+        Aloca chapas para uma página dupla com lógica inteligente.
         
         Lógica:
-        - Calcula chapas necessárias para cada tamanho (saldo / pecas_por_chapa)
-        - Usa o MÍNIMO (tamanho limitante determina quantas chapas cortar)
-        - Produz fisicamente (chapas * pecas_por_chapa) para cada tamanho
-        - Registra excesso se produção > saldo
+        - Identifica o tamanho com maior saldo (maior demanda) e o mais eficiente (mais peças/chapa)
+        - Se o tamanho prioritário É o mais eficiente → prioriza ele (floor do saldo dele)
+        - Se o tamanho prioritário NÃO é o mais eficiente → usa MIN para não causar excesso absurdo
+        
+        Exemplo:
+        - Página {2: 1, 12: 3} com quotas {2: 20, 12: 68}
+          - Tam 12 tem maior demanda E mais peças/chapa → prioriza: 68//3=22 chapas
+          - Produz: 22 tam2, 66 tam12 ✓
+        
+        - Página {4: 1, 10: 3} com quotas {4: 65, 10: 47}
+          - Tam 4 tem maior demanda, mas tam 10 tem mais peças/chapa
+          - Usa MIN: min(65//1, 47//3) = min(65, 15) = 15 chapas
+          - Produz: 15 tam4, 45 tam10 ✓ (não explode tam10)
         
         Returns:
             ResultadoAlocacao ou None se não há o que alocar
@@ -296,18 +305,41 @@ class AlocadorRiscos:
         
         # Calcular chapas para cada tamanho que tem saldo
         chapas_por_tamanho = {}
+        saldos_por_tamanho = {}
+        pecas_por_chapa = {}
+        
         for tam in tamanhos_com_saldo:
             saldo = saldos.get_saldo(tam)
             pecas = pagina.pecas_por_chapa(tam)
+            saldos_por_tamanho[tam] = saldo
+            pecas_por_chapa[tam] = pecas
             if pecas > 0:
-                # floor() = não ultrapassar saldo "significativamente"
+                # floor() = não ultrapassar saldo para este tamanho
                 chapas_por_tamanho[tam] = saldo // pecas
         
         if not chapas_por_tamanho:
             return None
         
-        # Mínimo de chapas (tamanho limitante)
-        chapas_a_cortar = min(chapas_por_tamanho.values())
+        # Identificar tamanho com maior saldo (maior demanda)
+        tamanho_maior_saldo = max(saldos_por_tamanho.keys(), key=lambda t: saldos_por_tamanho[t])
+        
+        # Identificar tamanho mais eficiente (mais peças por chapa)
+        tamanho_mais_eficiente = max(tamanhos_com_saldo, key=lambda t: pecas_por_chapa.get(t, 0))
+        
+        if tamanho_maior_saldo == tamanho_mais_eficiente:
+            # O tamanho prioritário também é o mais eficiente
+            # Priorizar ele para maximizar sua produção
+            chapas_a_cortar = chapas_por_tamanho.get(tamanho_maior_saldo, 0)
+            self._log(f"Página {pagina.numero} (dupla): prioriza tam {tamanho_maior_saldo} "
+                      f"(saldo={saldos_por_tamanho[tamanho_maior_saldo]}, "
+                      f"pecas/chapa={pecas_por_chapa[tamanho_maior_saldo]}), "
+                      f"chapas={chapas_a_cortar}")
+        else:
+            # O tamanho com maior demanda NÃO é o mais eficiente
+            # Usar MIN para evitar excesso absurdo no tamanho mais eficiente
+            chapas_a_cortar = min(chapas_por_tamanho.values())
+            self._log(f"Página {pagina.numero} (dupla): usa MIN (tam {tamanho_maior_saldo} tem mais demanda "
+                      f"mas tam {tamanho_mais_eficiente} é mais eficiente), chapas={chapas_a_cortar}")
         
         if chapas_a_cortar <= 0:
             # Se floor deu 0, mas ainda há saldo, podemos fazer 1 chapa

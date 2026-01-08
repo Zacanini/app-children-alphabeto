@@ -226,9 +226,18 @@ class TestAlocadorRiscos:
         assert plano.alocacoes[0].producao_por_tamanho[12] == 45
     
     def test_alocar_pagina_dupla_tamanho_limitante(self):
-        """Testa quando um tamanho limita o outro."""
+        """
+        Testa quando tamanho com maior demanda NÃO é o mais eficiente.
+        
+        Quotas: {2: 45, 12: 10} - tam 2 tem mais demanda mas menos peças/chapa
+        Página: {2: 1, 12: 3} - tam 12 é mais eficiente
+        
+        Deve usar MIN para não explodir tam 12:
+        - min(45//1, 10//3) = min(45, 3) = 3 chapas
+        - Produz: tam 2 = 3, tam 12 = 9
+        """
         alocador = AlocadorRiscos(self.gramatura_peca, self.kg_disponivel)
-        quotas = {2: 10, 12: 45}  # Tam 2 limita: só dá pra 10 chapas
+        quotas = {2: 45, 12: 10}  # Tam 2 tem mais demanda mas menos peças/chapa
         
         paginas = [
             PaginaRisco(
@@ -240,11 +249,11 @@ class TestAlocadorRiscos:
         
         plano = alocador.alocar(paginas, quotas)
         
-        # Tamanho 2 limita: 10/1 = 10 chapas
-        # Produz: tam 2 = 10, tam 12 = 30
-        assert plano.alocacoes[0].chapas_alocadas == 10
-        assert plano.alocacoes[0].producao_por_tamanho[2] == 10
-        assert plano.alocacoes[0].producao_por_tamanho[12] == 30
+        # Usa MIN porque tam 2 (maior demanda) != tam 12 (mais eficiente)
+        # min(45, 3) = 3 chapas
+        assert plano.alocacoes[0].chapas_alocadas == 3
+        assert plano.alocacoes[0].producao_por_tamanho[2] == 3
+        assert plano.alocacoes[0].producao_por_tamanho[12] == 9
     
     def test_alocar_combinado_dupla_simples(self):
         """Testa alocação combinada de página dupla + simples."""
@@ -546,6 +555,87 @@ class TestEdgeCases:
         
         # Ainda deve alocar, mas kg não será viável
         assert plano.total_pecas >= 10
+
+
+class TestCenarioRedistribuicao:
+    """Testes para cenários de redistribuição onde demanda > capacidade."""
+    
+    def test_priorizacao_tamanho_maior_demanda(self):
+        """
+        Testa cenário: tamanho com maior demanda É o mais eficiente.
+        
+        Quotas: {2: 20, 12: 68}
+        Página: {2: 1, 12: 3} - tam 12 tem mais demanda E mais peças/chapa
+        
+        Deve priorizar tam 12:
+        - Chapas = 68 // 3 = 22
+        - Produz: tam 2 = 22 (+2), tam 12 = 66 (-2)
+        """
+        alocador = AlocadorRiscos(134.0, 50.0)  # gramatura 134g/peça
+        quotas = {2: 20, 12: 68}
+        
+        paginas = [
+            PaginaRisco(
+                numero=6,
+                tamanhos_pecas_por_chapa={2: 1, 12: 3},
+                tipo=TipoPagina.DUPLA
+            )
+        ]
+        
+        plano = alocador.alocar(paginas, quotas)
+        
+        # Tamanho 12 é priorizado (maior demanda E mais eficiente)
+        # Chapas = 68 // 3 = 22
+        assert plano.alocacoes[0].chapas_alocadas == 22
+        assert plano.alocacoes[0].producao_por_tamanho[2] == 22  # +2 do esperado
+        assert plano.alocacoes[0].producao_por_tamanho[12] == 66  # -2 do esperado
+        
+        # Verificar saldo não alocado: tamanho 12 ficou com 2 não alocadas
+        assert plano.saldo_nao_alocado.get(12, 0) == 2
+        
+        # Total produzido: 22 + 66 = 88 peças
+        assert plano.total_pecas == 88
+    
+    def test_cenario_completo_redistribuicao_262_pecas(self):
+        """
+        Reproduz cenário: quotas redistribuídas com páginas duplas.
+        
+        Quotas: {2: 37, 4: 65, 6: 47, 8: 66, 10: 47, 12: 62}
+        
+        Páginas:
+        - Página 6 (dupla): {2: 1, 12: 3} → tam 12 priorizado (mais demanda E mais eficiente)
+        - Página 5 (dupla): {4: 1, 10: 3} → usa MIN (tam 4 mais demanda, tam 10 mais eficiente)
+        """
+        alocador = AlocadorRiscos(134.0, 45.0)
+        quotas = {2: 37, 4: 65, 6: 47, 8: 66, 10: 47, 12: 62}
+        
+        paginas = [
+            PaginaRisco(numero=6, tamanhos_pecas_por_chapa={2: 1, 12: 3}, tipo=TipoPagina.DUPLA),
+            PaginaRisco(numero=5, tamanhos_pecas_por_chapa={4: 1, 10: 3}, tipo=TipoPagina.DUPLA),
+            PaginaRisco(numero=4, tamanhos_pecas_por_chapa={8: 4}, tipo=TipoPagina.SIMPLES),
+            PaginaRisco(numero=3, tamanhos_pecas_por_chapa={6: 4}, tipo=TipoPagina.SIMPLES),
+            PaginaRisco(numero=2, tamanhos_pecas_por_chapa={4: 4}, tipo=TipoPagina.SIMPLES),
+            PaginaRisco(numero=1, tamanhos_pecas_por_chapa={2: 4}, tipo=TipoPagina.SIMPLES),
+        ]
+        
+        plano = alocador.alocar(paginas, quotas)
+        
+        # Página 6: tam 12 priorizado (62 > 37 E 3 > 1)
+        # Chapas = 62 // 3 = 20 → produz 20 tam 2, 60 tam 12
+        pag6 = next(a for a in plano.alocacoes if a.numero_pagina == 6)
+        assert pag6.chapas_alocadas == 20
+        assert pag6.producao_por_tamanho[2] == 20
+        assert pag6.producao_por_tamanho[12] == 60
+        
+        # Página 5: usa MIN (tam 4 tem mais demanda=65, tam 10 mais eficiente=3)
+        # min(65//1, 47//3) = min(65, 15) = 15 chapas → produz 15 tam 4, 45 tam 10
+        pag5 = next(a for a in plano.alocacoes if a.numero_pagina == 5)
+        assert pag5.chapas_alocadas == 15
+        assert pag5.producao_por_tamanho[4] == 15
+        assert pag5.producao_por_tamanho[10] == 45
+        
+        # Verificar que não extrapolou drasticamente
+        assert plano.producao_real[10] <= 50  # Não pode ser 195!
 
 
 if __name__ == "__main__":
