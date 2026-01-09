@@ -2,7 +2,7 @@ import { app, shell, BrowserWindow, ipcMain } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/logo.svg?asset'
-import { spawn, ChildProcess } from 'child_process'
+import { spawn, ChildProcess, execSync } from 'child_process'
 import { existsSync } from 'fs'
 
 // Variável global para manter referência ao processo do backend
@@ -14,7 +14,7 @@ function startBackend(): void {
   // Em produção, o backend está em: <pasta-do-exe>/resources/app.asar.unpacked/resources/backend/
   // Em desenvolvimento, está em: electron-app/resources/backend/
   const resourcesPath = app.isPackaged
-    ? join(process.resourcesPath, 'resources', 'backend')
+    ? join(process.resourcesPath, 'app.asar.unpacked', 'resources', 'backend')
     : join(__dirname, '../../resources/backend');
 
   const backendExe = join(
@@ -88,6 +88,14 @@ function createWindow(): void {
     mainWindow.show()
   })
 
+  // Atalho F12 para abrir DevTools (funciona em dev e producao)
+  mainWindow.webContents.on('before-input-event', (event, input) => {
+    if (input.key === 'F12') {
+      mainWindow.webContents.toggleDevTools()
+      event.preventDefault()
+    }
+  })
+
   mainWindow.webContents.setWindowOpenHandler((details) => {
     shell.openExternal(details.url)
     return { action: 'deny' }
@@ -124,8 +132,8 @@ app.whenReady().then(() => {
   if (process.env.SKIP_BACKEND !== 'true') {
     startBackend();
   } else {
-    console.log('⚠️ Backend automático desabilitado (SKIP_BACKEND=true)');
-    console.log('💡 Certifique-se de rodar o backend manualmente na porta 8000');
+    console.log('[AVISO] Backend automatico desabilitado (SKIP_BACKEND=true)');
+    console.log('[DICA] Certifique-se de rodar o backend manualmente na porta 8000');
   }
 
   createWindow()
@@ -148,16 +156,36 @@ app.on('window-all-closed', () => {
 
 // GARANTA QUE O BACKEND SEJA ENCERRADO AO FECHAR O APP
 app.on('will-quit', () => {
+  killBackend();
+});
+
+app.on('before-quit', () => {
+  killBackend();
+});
+
+// Funcao para matar o backend de forma robusta
+function killBackend(): void {
   if (backendProcess) {
     console.log('Encerrando processo do backend...');
+    const pid = backendProcess.pid;
     try {
-      backendProcess.kill();
+      // No Windows, usamos taskkill para garantir que o processo seja morto
+      if (process.platform === 'win32' && pid) {
+        try {
+          execSync(`taskkill /PID ${pid} /T /F`, { windowsHide: true });
+          console.log('Backend encerrado via taskkill');
+        } catch {
+          // Ignora erro se processo ja foi encerrado
+        }
+      } else {
+        backendProcess.kill('SIGTERM');
+      }
     } catch (err) {
       console.error('Erro ao encerrar o backend:', err);
     }
     backendProcess = null;
   }
-});
+}
 
 // In this file you can include the rest of your app's specific main process
 // code. You can also put them in separate files and require them here.

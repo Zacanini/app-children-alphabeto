@@ -778,58 +778,48 @@ class DistribuicaoService:
         if not risco:
             raise ValueError(f"Risco com ID {request.risco_corte_id} não encontrado")
         
-        mensagens.append(f"✓ Risco '{risco.nome_arquivo}' carregado com sucesso")
+        mensagens.append(f"[OK] Risco '{risco.nome_arquivo}' carregado com sucesso")
         
         # 2. Calcular perda e kg ajustado
         perda = self.calcular_perda(request.kg_disponivel, risco.gramatura_metro)
         kg_ajustado = self.calcular_kg_disponivel_ajustado(request.kg_disponivel, perda)
         
-        mensagens.append(f"✓ Perda calculada: {perda:.2f} kg")
-        mensagens.append(f"✓ Kg disponível ajustado: {kg_ajustado:.2f} kg")
+        mensagens.append(f"[OK] Perda calculada: {perda:.2f} kg")
+        mensagens.append(f"[OK] Kg disponivel ajustado: {kg_ajustado:.2f} kg")
         
         # 3. Analisar risco
         risco_analise = self.analisar_risco(risco)
-        mensagens.append(f"✓ Risco analisado: {len(risco_analise['paginas_duplas'])} páginas duplas, "
-                        f"{len(risco_analise['paginas_simples'])} páginas simples")
+        mensagens.append(f"[OK] Risco analisado: {len(risco_analise['paginas_duplas'])} paginas duplas, "
+                        f"{len(risco_analise['paginas_simples'])} paginas simples")
         
         tipo_ajuste = "nenhum"
         gramatura_real = None
         houve_ajuste = False
         
         # ========================================================================
-        # FLUXO CORRIGIDO: SEMPRE OTIMIZAR PRIMEIRO, DEPOIS VERIFICAR VIABILIDADE
+        # FLUXO CORRIGIDO: USAR ALOCADOR INTELIGENTE DIRETAMENTE
         # ========================================================================
         
         demanda_total = sum(request.demanda_tamanhos.values())
         
-        print(f"[DEBUG] === OTIMIZAÇÃO INICIAL ===")
-        print(f"[DEBUG] Demanda total: {demanda_total} peças")
-        print(f"[DEBUG] Kg disponível: {kg_ajustado:.2f} kg")
+        print(f"[DEBUG] === DISTRIBUICAO ===")
+        print(f"[DEBUG] Demanda total: {demanda_total} pecas")
+        print(f"[DEBUG] Kg disponivel: {kg_ajustado:.2f} kg")
+        print(f"[DEBUG] Peso medio por peca: {risco.peso_medio_gramas_peca}g")
         
-        # 4. SEMPRE otimizar primeiro para ver o resultado real
-        resultado = self.otimizar_distribuicao(
-            request.demanda_tamanhos,
-            risco_analise,
-            kg_ajustado,
-            risco.gramatura_metro,
-            risco
-        )
+        # 4. Calcular quantas pecas sao POSSIVEIS com o kg disponivel
+        pecas_possiveis = int((kg_ajustado * 1000) / risco.peso_medio_gramas_peca)
+        print(f"[DEBUG] Pecas possiveis com o tecido: {pecas_possiveis}")
         
-        total_produzido = sum(resultado['distribuicao_final'].values())
-        print(f"[DEBUG] Resultado inicial: {total_produzido} peças produzidas (viável: {resultado['viavel']})")
+        # 5. Determinar se ha escassez
+        houve_escassez = pecas_possiveis < demanda_total
         
-        # 5. VERIFICAR SE É INVIÁVEL (ESCASSEZ)
-        # Se não conseguiu atender toda a demanda OU gastou mais que o disponível
-        if not resultado['viavel'] or resultado['kg_gasto'] > kg_ajustado or total_produzido < demanda_total:
-            print(f"[DEBUG] ⚠ ESCASSEZ DETECTADA!")
-            print(f"[DEBUG] - Viável: {resultado['viavel']}")
-            print(f"[DEBUG] - Kg gasto: {resultado['kg_gasto']:.2f} / {kg_ajustado:.2f}")
-            print(f"[DEBUG] - Produzido: {total_produzido} / {demanda_total}")
+        if houve_escassez:
+            print(f"[DEBUG] ESCASSEZ: demanda {demanda_total} > possivel {pecas_possiveis}")
+            mensagens.append(f"[ATENCAO] Escassez detectada: {demanda_total} desejadas, {pecas_possiveis} possiveis")
+            mensagens.append("[INFO] Aplicando redistribuicao proporcional (Hamilton/Hare)...")
             
-            mensagens.append(f"⚠ Escassez detectada: {demanda_total} desejadas, apenas {total_produzido} possíveis com otimização inicial")
-            mensagens.append("📊 Aplicando redistribuição proporcional (Hamilton/Hare) para todas as páginas...")
-            
-            # RECALCULAR com redistribuição proporcional
+            # Usar redistribuicao proporcional (Hamilton/Hare)
             resultado = DistribuicaoService.redistribuir_proporcional(
                 request.demanda_tamanhos,
                 kg_ajustado,
@@ -837,7 +827,7 @@ class DistribuicaoService:
                 risco_analise,
                 risco.gramatura_metro,
                 risco,
-                pecas_possiveis_override=total_produzido
+                pecas_possiveis_override=pecas_possiveis
             )
             
             tipo_ajuste = "redistribuicao_proporcional"
@@ -845,21 +835,29 @@ class DistribuicaoService:
             gramatura_real = risco.peso_medio_gramas_peca
             
             total_redistribuido = sum(resultado['distribuicao_final'].values())
-            mensagens.append(f"✓ Redistribuição aplicada: {total_redistribuido} peças distribuídas proporcionalmente")
-            print(f"[DEBUG] Após redistribuição: {total_redistribuido} peças")
+            mensagens.append(f"[OK] Redistribuicao aplicada: {total_redistribuido} pecas")
+            print(f"[DEBUG] Apos redistribuicao: {total_redistribuido} pecas")
+        else:
+            print(f"[DEBUG] SEM ESCASSEZ: demanda {demanda_total} <= possivel {pecas_possiveis}")
+            
+            # Usar demanda original - o alocador vai gerar o plano otimo
+            resultado = DistribuicaoService.redistribuir_proporcional(
+                request.demanda_tamanhos,
+                kg_ajustado,
+                risco.peso_medio_gramas_peca,
+                risco_analise,
+                risco.gramatura_metro,
+                risco,
+                pecas_possiveis_override=demanda_total
+            )
         
-        # 6. Se ainda não viável, apenas informar
-        if not resultado['viavel'] and resultado['kg_gasto'] > kg_ajustado:
-            mensagens.append("⚠ Tecido insuficiente para atender toda a demanda")
-            mensagens.append("ℹ️ A distribuição mostra o máximo possível com o tecido disponível")
-        
-        # 8. Construir response
-        viavel_final = resultado['viavel'] and resultado['kg_gasto'] <= kg_ajustado
+        # 6. Verificar viabilidade final baseada no kg REAL gasto
+        viavel_final = resultado['kg_gasto'] <= kg_ajustado
         
         if viavel_final:
-            mensagens.append("✅ Distribuição viável! Produção pode ser realizada.")
+            mensagens.append("[SUCESSO] Distribuicao viavel! Producao pode ser realizada.")
         else:
-            mensagens.append("❌ Distribuição inviável com tecido disponível.")
+            mensagens.append("[ATENCAO] Tecido insuficiente para atender toda a demanda")
         
         kg_sobrando = max(0, kg_ajustado - resultado['kg_gasto'])
         

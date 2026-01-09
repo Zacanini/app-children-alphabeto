@@ -1,6 +1,6 @@
 """
-Repositório para gerenciamento de Histórico de Distribuições
-Implementa padrão Repository para isolamento da camada de dados
+Repositorio para gerenciamento de Historico de Distribuicoes
+Implementa padrao Repository para isolamento da camada de dados
 """
 
 import sqlite3
@@ -14,19 +14,20 @@ from models.distribuicao_historico import (
     DistribuicaoHistoricoListItem,
     RiscoDetalhadoHistorico
 )
+from utils.paths import get_database_path
 
 
 class DistribuicaoHistoricoRepository:
-    """Repositório para operações CRUD de Histórico de Distribuições"""
+    """Repositorio para operacoes CRUD de Historico de Distribuicoes"""
     
-    def __init__(self, db_path: str = "database.db"):
+    def __init__(self, db_path: str = None):
         """
-        Inicializa o repositório
+        Inicializa o repositorio
         
         Args:
-            db_path: Caminho para o arquivo SQLite
+            db_path: Caminho para o arquivo SQLite (usa padrao se None)
         """
-        self.db_path = db_path
+        self.db_path = db_path or get_database_path()
         self._criar_tabela()
     
     def _get_connection(self) -> sqlite3.Connection:

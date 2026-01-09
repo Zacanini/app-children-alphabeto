@@ -2,8 +2,15 @@ from fastapi import FastAPI, UploadFile, File, Depends, Body, Query
 from fastapi.middleware.cors import CORSMiddleware
 import fitz  # Importa o PyMuPDF
 import io      # Usado para ler o arquivo em memória
+import sys
 from fastapi.responses import StreamingResponse
 from datetime import datetime
+
+# Forcar encoding UTF-8 no stdout/stderr para evitar erros no Windows
+if sys.platform == 'win32':
+    import codecs
+    sys.stdout = codecs.getwriter('utf-8')(sys.stdout.buffer, 'replace')
+    sys.stderr = codecs.getwriter('utf-8')(sys.stderr.buffer, 'replace')
 
 from routes.routes import setup_routes
 from middlewares.auth_middleware import get_current_user

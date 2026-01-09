@@ -54,6 +54,7 @@ function Distribuicao(): React.JSX.Element {
     if (riscoSelecionado) {
       carregarTamanhosDoRisco()
     }
+    return undefined
   }, [riscoSelecionado])
 
   // Limpar mensagem de sucesso após 5 segundos
@@ -62,8 +63,9 @@ function Distribuicao(): React.JSX.Element {
       const timer = setTimeout(() => {
         setSuccessMessage('')
       }, 5000)
-      return () => clearTimeout(timer)
+      return (): void => { clearTimeout(timer) }
     }
+    return undefined
   }, [successMessage])
 
   // ============================================

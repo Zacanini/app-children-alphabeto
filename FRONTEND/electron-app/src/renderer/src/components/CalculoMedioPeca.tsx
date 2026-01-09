@@ -246,7 +246,6 @@ function CalculoMedioPeca(): React.JSX.Element {
           ) {
             // Construir array de grades
             let grades: GradeItem[] = []
-            let totalPecas = 0
             
             if (parsed.grades && parsed.grades.length > 0) {
               // Usar grades do backend (multi-grade)
@@ -254,12 +253,10 @@ function CalculoMedioPeca(): React.JSX.Element {
                 tamanho: g.tamanho,
                 quantidade: g.quantidade
               }))
-              totalPecas = grades.reduce((acc, g) => acc + g.quantidade, 0)
             } else if (parsed.T && parsed.P) {
               // Fallback: criar grade única a partir de T/P
               const quantidade = parseInt(parsed.P)
               grades = [{ tamanho: parsed.T, quantidade }]
-              totalPecas = quantidade
             }
             
             const medida: MedidaPagina = {
@@ -580,11 +577,13 @@ function CalculoMedioPeca(): React.JSX.Element {
   }
 
   // NOVO: Obter distribuição de tamanhos para um modelo específico
-  const getDistribuicaoModelo = (modeloBase: string): DistribuicaoTamanho[] => {
+  const _getDistribuicaoModelo = (modeloBase: string): DistribuicaoTamanho[] => {
     const grupo = modelosAgrupados.find(g => g.modelo_base === modeloBase)
     if (!grupo) return []
     return calcularDistribuicao(grupo.medidas)
   }
+  // Função reservada para uso futuro
+  void _getDistribuicaoModelo
 
   // ====================
   // RENDER

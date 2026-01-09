@@ -1,6 +1,6 @@
 """
-Repositório para gerenciamento de Riscos de Corte
-Implementa padrão Repository para isolamento da camada de dados
+Repositorio para gerenciamento de Riscos de Corte
+Implementa padrao Repository para isolamento da camada de dados
 """
 
 import sqlite3
@@ -17,19 +17,20 @@ from models.risco_corte import (
     DistribuicaoTamanho,
     CalculoIntermediario
 )
+from utils.paths import get_database_path
 
 
 class RiscoCorteRepository:
-    """Repositório para operações CRUD de Riscos de Corte"""
+    """Repositorio para operacoes CRUD de Riscos de Corte"""
     
-    def __init__(self, db_path: str = "database.db"):
+    def __init__(self, db_path: str = None):
         """
-        Inicializa o repositório
+        Inicializa o repositorio
         
         Args:
-            db_path: Caminho para o arquivo SQLite
+            db_path: Caminho para o arquivo SQLite (usa padrao se None)
         """
-        self.db_path = db_path
+        self.db_path = db_path or get_database_path()
         self._criar_tabela()
     
     def _get_connection(self) -> sqlite3.Connection:

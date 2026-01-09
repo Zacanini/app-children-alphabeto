@@ -6,6 +6,12 @@
     "src/renderer/src/**/*.tsx",
     "src/preload/*.d.ts"
   ],
+  "exclude": [
+    "src/renderer/src/**/_deprecated/**",
+    "src/renderer/src/components/_deprecated/**",
+    "src/renderer/src/contexts/_deprecated/**",
+    "src/renderer/src/services/_deprecated/**"
+  ],
   "compilerOptions": {
     "composite": true,
     "jsx": "react-jsx",
