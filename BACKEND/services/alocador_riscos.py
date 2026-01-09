@@ -237,12 +237,34 @@ class AlocadorRiscos:
         """
         self.gramatura_peca = gramatura_peca
         self.kg_disponivel = kg_disponivel
+        self._kg_gasto_acumulado = 0.0  # Rastreia kg gasto durante alocação
         self._debug = True  # Ativar logs de debug
     
     def _log(self, mensagem: str):
         """Log de debug."""
         if self._debug:
             print(f"[AlocadorRiscos] {mensagem}")
+    
+    def _kg_restante(self) -> float:
+        """Retorna kg ainda disponível para alocação."""
+        return max(0, self.kg_disponivel - self._kg_gasto_acumulado)
+    
+    def _chapas_que_cabem_no_kg(self, total_pecas_por_chapa: int) -> int:
+        """
+        Calcula quantas chapas cabem no kg restante.
+        
+        Args:
+            total_pecas_por_chapa: Total de peças produzidas por chapa
+            
+        Returns:
+            Número máximo de chapas que cabem no kg restante
+        """
+        if total_pecas_por_chapa <= 0:
+            return 0
+        kg_por_chapa = self._calcular_kg(total_pecas_por_chapa)
+        if kg_por_chapa <= 0:
+            return 0
+        return int(self._kg_restante() / kg_por_chapa)
     
     def _calcular_kg(self, num_pecas: int) -> float:
         """Calcula kg para um número de peças."""
@@ -329,17 +351,25 @@ class AlocadorRiscos:
         if tamanho_maior_saldo == tamanho_mais_eficiente:
             # O tamanho prioritário também é o mais eficiente
             # Priorizar ele para maximizar sua produção
-            chapas_a_cortar = chapas_por_tamanho.get(tamanho_maior_saldo, 0)
+            chapas_desejadas = chapas_por_tamanho.get(tamanho_maior_saldo, 0)
             self._log(f"Página {pagina.numero} (dupla): prioriza tam {tamanho_maior_saldo} "
                       f"(saldo={saldos_por_tamanho[tamanho_maior_saldo]}, "
                       f"pecas/chapa={pecas_por_chapa[tamanho_maior_saldo]}), "
-                      f"chapas={chapas_a_cortar}")
+                      f"chapas_desejadas={chapas_desejadas}")
         else:
             # O tamanho com maior demanda NÃO é o mais eficiente
             # Usar MIN para evitar excesso absurdo no tamanho mais eficiente
-            chapas_a_cortar = min(chapas_por_tamanho.values())
+            chapas_desejadas = min(chapas_por_tamanho.values())
             self._log(f"Página {pagina.numero} (dupla): usa MIN (tam {tamanho_maior_saldo} tem mais demanda "
-                      f"mas tam {tamanho_mais_eficiente} é mais eficiente), chapas={chapas_a_cortar}")
+                      f"mas tam {tamanho_mais_eficiente} é mais eficiente), chapas_desejadas={chapas_desejadas}")
+        
+        # LIMITAR AO KG DISPONÍVEL
+        total_pecas_por_chapa = sum(pagina.tamanhos_pecas_por_chapa.values())
+        chapas_que_cabem = self._chapas_que_cabem_no_kg(total_pecas_por_chapa)
+        chapas_a_cortar = min(chapas_desejadas, chapas_que_cabem)
+        
+        self._log(f"Página {pagina.numero} (dupla): limite kg -> chapas_que_cabem={chapas_que_cabem}, "
+                  f"chapas_a_cortar={chapas_a_cortar}")
         
         if chapas_a_cortar <= 0:
             # Se floor deu 0, mas ainda há saldo, podemos fazer 1 chapa
@@ -368,8 +398,11 @@ class AlocadorRiscos:
         
         kg = self._calcular_kg(sum(producao.values()))
         
+        # Atualizar kg gasto acumulado
+        self._kg_gasto_acumulado += kg
+        
         self._log(f"Página {pagina.numero} (dupla): {chapas_a_cortar} chapas, "
-                  f"produz {producao}, kg={kg:.2f}")
+                  f"produz {producao}, kg={kg:.2f}, kg_acumulado={self._kg_gasto_acumulado:.2f}")
         
         return ResultadoAlocacao(
             numero_pagina=pagina.numero,
@@ -417,7 +450,19 @@ class AlocadorRiscos:
         pecas_por_chapa = pagina.pecas_por_chapa(tamanho)
         
         # ceil() = garantir que produzimos pelo menos o saldo
-        chapas_a_cortar = math.ceil(saldo / pecas_por_chapa)
+        chapas_desejadas = math.ceil(saldo / pecas_por_chapa)
+        
+        # LIMITAR AO KG DISPONÍVEL
+        chapas_que_cabem = self._chapas_que_cabem_no_kg(pecas_por_chapa)
+        chapas_a_cortar = min(chapas_desejadas, chapas_que_cabem)
+        
+        self._log(f"Página {pagina.numero} (simples, tam {tamanho}): saldo={saldo}, "
+                  f"chapas_desejadas={chapas_desejadas}, chapas_que_cabem={chapas_que_cabem}, "
+                  f"chapas_a_cortar={chapas_a_cortar}")
+        
+        if chapas_a_cortar <= 0:
+            self._log(f"Página {pagina.numero} (simples, tam {tamanho}): sem kg disponível, pulando")
+            return None
         
         # Produção física
         producao_fisica = chapas_a_cortar * pecas_por_chapa
@@ -446,8 +491,12 @@ class AlocadorRiscos:
         
         kg = self._calcular_kg(producao_fisica)
         
+        # Atualizar kg gasto acumulado
+        self._kg_gasto_acumulado += kg
+        
         self._log(f"Página {pagina.numero} (simples, tam {tamanho}): {chapas_a_cortar} chapas, "
-                  f"produz {producao_fisica}, excesso={excesso}, absorvido={excesso_absorvido}, kg={kg:.2f}")
+                  f"produz {producao_fisica}, excesso={excesso}, absorvido={excesso_absorvido}, "
+                  f"kg={kg:.2f}, kg_acumulado={self._kg_gasto_acumulado:.2f}")
         
         return ResultadoAlocacao(
             numero_pagina=pagina.numero,
@@ -534,6 +583,9 @@ class AlocadorRiscos:
         self._log(f"Quotas: {quotas}")
         self._log(f"Páginas: {len(paginas)}")
         self._log(f"Kg disponível: {self.kg_disponivel:.2f}")
+        
+        # Resetar kg gasto acumulado
+        self._kg_gasto_acumulado = 0.0
         
         saldos = SaldoTamanhos.from_quotas(quotas)
         alocacoes: List[ResultadoAlocacao] = []

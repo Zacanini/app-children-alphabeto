@@ -19,7 +19,15 @@ import type {
 } from '../types/distribuicao.types'
 import '../styles/components/Distribuicao.css'
 
-const TARA_POR_ROLO_KG = 1
+/**
+ * Calcula a tara por rolo baseado na gramatura do tecido.
+ * Fórmula: gramatura_metro / 1000 = kg por metro de tecido
+ * Cada rolo "perde" aproximadamente 1 metro de tecido na emenda.
+ */
+const calcularTaraPorRolo = (gramaturaMetro: number): number => {
+  if (!gramaturaMetro || gramaturaMetro <= 0) return 1 // fallback para 1kg se não tiver gramatura
+  return gramaturaMetro / 1000
+}
 
 function Distribuicao(): React.JSX.Element {
   // Estado do wizard
@@ -163,7 +171,10 @@ function Distribuicao(): React.JSX.Element {
       return
     }
 
-    const kgAposTara = kg - rollQty * TARA_POR_ROLO_KG
+    const taraPorRolo = riscoSelecionado?.gramatura_metro 
+      ? calcularTaraPorRolo(riscoSelecionado.gramatura_metro) 
+      : 1
+    const kgAposTara = kg - rollQty * taraPorRolo
     if (kgAposTara <= 0) {
       setErrorMessage('Kg disponível após descontar a tara dos rolos deve ser maior que zero')
       return
@@ -200,7 +211,10 @@ function Distribuicao(): React.JSX.Element {
     try {
       const kgBase = parseFloat(kgDisponivel)
       const rollQty = parseInt(rollQuantity || '0')
-      const kgDisponivelAjustado = kgBase - rollQty * TARA_POR_ROLO_KG
+      const taraPorRolo = riscoSelecionado?.gramatura_metro 
+        ? calcularTaraPorRolo(riscoSelecionado.gramatura_metro) 
+        : 1
+      const kgDisponivelAjustado = kgBase - rollQty * taraPorRolo
 
       if (isNaN(kgDisponivelAjustado) || kgDisponivelAjustado <= 0) {
         setErrorMessage('Kg disponível após tara deve ser maior que zero')
@@ -601,7 +615,7 @@ function Distribuicao(): React.JSX.Element {
           <div className="form-group">
             <label htmlFor="roll-qty-input" className="form-label-required">
               Quantidade de Rolos:
-              <span className="tooltip-icon" title="Informe quantos rolos serão usados. Cada rolo tem tara fixa de 1 kg.">
+              <span className="tooltip-icon" title={`Informe quantos rolos serão usados. Tara por rolo: ${riscoSelecionado?.gramatura_metro ? (riscoSelecionado.gramatura_metro / 1000).toFixed(2) : '1'} kg (gramatura/1000)`}>
                 ℹ️
               </span>
             </label>
@@ -629,7 +643,9 @@ function Distribuicao(): React.JSX.Element {
               )}
             </div>
             <small className="form-hint">
-              Tara total aplicada: {rollQuantity ? parseInt(rollQuantity || '0') * TARA_POR_ROLO_KG : 0} kg
+              Tara total aplicada: {rollQuantity && riscoSelecionado?.gramatura_metro 
+                ? (parseInt(rollQuantity || '0') * calcularTaraPorRolo(riscoSelecionado.gramatura_metro)).toFixed(2) 
+                : rollQuantity ? parseInt(rollQuantity || '0') : 0} kg
             </small>
           </div>
 
@@ -640,7 +656,10 @@ function Distribuicao(): React.JSX.Element {
               {(() => {
                 const kgBase = parseFloat(kgDisponivel)
                 const qty = parseInt(rollQuantity || '0') || 0
-                const taraTotal = qty * TARA_POR_ROLO_KG
+                const taraPorRolo = riscoSelecionado?.gramatura_metro 
+                  ? calcularTaraPorRolo(riscoSelecionado.gramatura_metro) 
+                  : 1
+                const taraTotal = qty * taraPorRolo
                 const kgAposTara = kgBase - taraTotal
                 return (
                   <>
