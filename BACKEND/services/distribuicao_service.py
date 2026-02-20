@@ -5,19 +5,22 @@ Implementa lógica de otimização de recursos e distribuição de tamanhos
 
 import math
 from typing import Dict, List, Tuple, Optional
+from fastapi import Depends
 from models.distribuicao import (
     DistribuicaoRequest,
     DistribuicaoResponse,
     RiscoUtilizado
 )
 from models.risco_corte import RiscoCorteResponse, MedidaPagina
-from repository.risco_corte_repository import RiscoCorteRepository
+from repository.risco_corte_repository import RiscoCorteRepository, get_risco_corte_repository
 
 # Motor de alocação inteligente (SOLID)
+from models.domain.distribuicao_domain import (
+    PaginaRisco,
+    TipoPagina
+)
 from services.alocador_riscos import (
     AlocadorRiscos,
-    PaginaRisco,
-    TipoPagina,
     criar_paginas_do_risco
 )
 
@@ -883,3 +886,8 @@ class DistribuicaoService:
             plano_corte_aproximado=resultado.get('plano_corte_aproximado', False),
             kg_gasto_plano_corte=resultado.get('kg_gasto_plano_corte')
         )
+
+
+def get_distribuicao_service(repository=Depends(get_risco_corte_repository)) -> DistribuicaoService:
+    """Dependency provider para DistribuicaoService"""
+    return DistribuicaoService(repository=repository)

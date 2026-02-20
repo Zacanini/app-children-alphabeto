@@ -13,7 +13,7 @@ from models.risco_corte import (
     ModeloGrupo,
     RiscoCorteMultiplosResponse
 )
-from services.risco_corte_service import RiscoCorteService
+from services.risco_corte_service import RiscoCorteService, get_risco_corte_service
 from middlewares.auth_middleware import get_current_user
 from models.user import TokenData
 from pydantic import BaseModel, Field
@@ -49,14 +49,14 @@ router = APIRouter(
     dependencies=[Depends(get_current_user)]  # Todas as rotas requerem autenticação
 )
 
-# Instância do serviço
-risco_corte_service = RiscoCorteService()
+# Instância do serviço removida em favor de Injeção de Dependências
 
 
 @router.post("/calcular", response_model=RiscoCorteResponse, status_code=status.HTTP_201_CREATED)
 async def calcular_peso_medio(
     request: CalcularPesoMedioRequest,
-    current_user: TokenData = Depends(get_current_user)
+    current_user: TokenData = Depends(get_current_user),
+    risco_corte_service: RiscoCorteService = Depends(get_risco_corte_service)
 ):
     """
     Calcula o peso médio por peça a partir das medidas extraídas do PDF.
@@ -98,7 +98,8 @@ async def calcular_peso_medio(
 @router.post("/calcular-multiplos", response_model=RiscoCorteMultiplosResponse, status_code=status.HTTP_201_CREATED)
 async def calcular_peso_medio_multiplos_modelos(
     request: CalcularPesoMedioMultiplosRequest,
-    current_user: TokenData = Depends(get_current_user)
+    current_user: TokenData = Depends(get_current_user),
+    risco_corte_service: RiscoCorteService = Depends(get_risco_corte_service)
 ):
     """
     Calcula o peso médio por peça para múltiplos modelos em um único PDF.
@@ -146,7 +147,8 @@ async def calcular_peso_medio_multiplos_modelos(
 async def listar_historico(
     limite: int = 100,
     offset: int = 0,
-    current_user: TokenData = Depends(get_current_user)
+    current_user: TokenData = Depends(get_current_user),
+    risco_corte_service: RiscoCorteService = Depends(get_risco_corte_service)
 ):
     """
     Lista o histórico de riscos de corte calculados.
@@ -174,7 +176,8 @@ async def listar_historico(
 async def listar_riscos(
     limite: int = 100,
     offset: int = 0,
-    current_user: TokenData = Depends(get_current_user)
+    current_user: TokenData = Depends(get_current_user),
+    risco_corte_service: RiscoCorteService = Depends(get_risco_corte_service)
 ):
     """
     Lista todos os riscos de corte disponíveis (alias para /historico).
@@ -187,13 +190,14 @@ async def listar_riscos(
     - Lista simplificada com informações principais de cada risco
     - Ordenada por data de criação (mais recente primeiro)
     """
-    return await listar_historico(limite, offset, current_user)
+    return await listar_historico(limite, offset, current_user, risco_corte_service)
 
 
 @router.get("/{risco_id}", response_model=RiscoCorteResponse)
 async def buscar_risco_por_id(
     risco_id: int,
-    current_user: TokenData = Depends(get_current_user)
+    current_user: TokenData = Depends(get_current_user),
+    risco_corte_service: RiscoCorteService = Depends(get_risco_corte_service)
 ):
     """
     Busca um risco de corte específico por ID.
@@ -226,7 +230,8 @@ async def buscar_risco_por_id(
 @router.get("/{risco_id}/pdf")
 async def obter_pdf_risco(
     risco_id: int,
-    current_user: TokenData = Depends(get_current_user)
+    current_user: TokenData = Depends(get_current_user),
+    risco_corte_service: RiscoCorteService = Depends(get_risco_corte_service)
 ):
     """Retorna o PDF em base64 para um risco específico"""
     try:
@@ -250,7 +255,8 @@ async def obter_pdf_risco(
 @router.delete("/{risco_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def deletar_risco(
     risco_id: int,
-    current_user: TokenData = Depends(get_current_user)
+    current_user: TokenData = Depends(get_current_user),
+    risco_corte_service: RiscoCorteService = Depends(get_risco_corte_service)
 ):
     """
     Deleta um risco de corte do histórico.
@@ -282,7 +288,8 @@ async def deletar_risco(
 
 @router.get("/estatisticas/total", response_model=dict)
 async def obter_estatisticas(
-    current_user: TokenData = Depends(get_current_user)
+    current_user: TokenData = Depends(get_current_user),
+    risco_corte_service: RiscoCorteService = Depends(get_risco_corte_service)
 ):
     """
     Retorna estatísticas básicas sobre os riscos de corte.

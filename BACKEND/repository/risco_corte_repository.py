@@ -260,3 +260,8 @@ class RiscoCorteRepository:
         if not row:
             return None
         return row['pdf_base64']
+
+
+def get_risco_corte_repository() -> RiscoCorteRepository:
+    """Dependency provider para RiscoCorteRepository"""
+    return RiscoCorteRepository()

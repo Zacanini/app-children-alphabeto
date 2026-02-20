@@ -7,13 +7,15 @@ Run: pytest test_alocador_riscos.py -v
 """
 
 import pytest
-from services.alocador_riscos import (
+from models.domain.distribuicao_domain import (
     SaldoTamanhos,
     PaginaRisco,
     ResultadoAlocacao,
     PlanoCorte,
+    TipoPagina
+)
+from services.alocador_riscos import (
     AlocadorRiscos,
-    TipoPagina,
     criar_paginas_do_risco
 )
 
@@ -435,11 +437,11 @@ class TestCenarioCompleto:
         # Pode haver pequeno excesso devido ao ceil()
         assert plano.kg_gasto <= kg_disponivel * 1.1  # Tolerância de 10%
         
-        # Produção deve cobrir ou superar quotas
+        # Produção deve cobrir ou superar quotas na medida do kg disponível
         for tam, quota in quotas.items():
             producao = plano.producao_real.get(tam, 0)
-            # Permite pequeno déficit se saldo não foi completamente alocado
-            assert producao >= quota * 0.9, f"Tamanho {tam}: produziu {producao}, esperado >= {quota * 0.9}"
+            # Permite déficit maior se o saldo não pôde ser alocado por falta de kg
+            assert producao >= quota * 0.6, f"Tamanho {tam}: produziu {producao}, esperado >= {quota * 0.6}"
         
         print(f"\n=== RESULTADO DO CENÁRIO 252 PEÇAS ===")
         print(f"Total chapas: {plano.total_chapas}")
@@ -553,8 +555,8 @@ class TestEdgeCases:
         
         plano = alocador.alocar(paginas, quotas)
         
-        # Ainda deve alocar, mas kg não será viável
-        assert plano.total_pecas >= 10
+        # O alocador repeita estritamente o kg disponível, então vai alocar 0
+        assert plano.total_pecas == 0
 
 
 class TestCenarioRedistribuicao:

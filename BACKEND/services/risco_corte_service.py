@@ -5,6 +5,7 @@ Implementa a lógica de negócio para cálculo de peso médio por peça
 
 import math
 from typing import List, Dict, Tuple, Optional
+from fastapi import Depends
 from models.risco_corte import (
     RiscoCorteCreate,
     RiscoCorteResponse,
@@ -17,7 +18,7 @@ from models.risco_corte import (
     RiscoCorteMultiplosItem,
     RiscoCorteMultiplosResponse
 )
-from repository.risco_corte_repository import RiscoCorteRepository
+from repository.risco_corte_repository import RiscoCorteRepository, get_risco_corte_repository
 from utils.text_parser import TextParser
 
 
@@ -355,3 +356,8 @@ class RiscoCorteService:
     def buscar_pdf_por_id(self, risco_id: int) -> Optional[str]:
         """Retorna apenas o PDF em base64 para um risco"""
         return self.repository.buscar_pdf_por_id(risco_id)
+
+
+def get_risco_corte_service(repository=Depends(get_risco_corte_repository)) -> RiscoCorteService:
+    """Dependency provider para RiscoCorteService"""
+    return RiscoCorteService(repository=repository)

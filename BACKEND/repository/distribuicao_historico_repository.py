@@ -267,3 +267,8 @@ class DistribuicaoHistoricoRepository:
             )
             for row in rows
         ]
+
+
+def get_distribuicao_historico_repository() -> DistribuicaoHistoricoRepository:
+    """Dependency provider para DistribuicaoHistoricoRepository"""
+    return DistribuicaoHistoricoRepository()

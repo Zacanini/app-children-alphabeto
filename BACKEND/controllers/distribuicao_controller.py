@@ -14,25 +14,22 @@ from models.distribuicao_historico import (
     DistribuicaoHistoricoListItem,
     RiscoDetalhadoHistorico
 )
-from services.distribuicao_service import DistribuicaoService
+from services.distribuicao_service import DistribuicaoService, get_distribuicao_service
 from services.pdf_annotator_service import (
     PdfAnnotatorService,
     PdfAnnotatorError,
-    criar_anotacoes_de_riscos_detalhados
+    criar_anotacoes_de_riscos_detalhados,
+    get_pdf_annotator_service
 )
-from repository.risco_corte_repository import RiscoCorteRepository
-from repository.distribuicao_historico_repository import DistribuicaoHistoricoRepository
+from repository.risco_corte_repository import RiscoCorteRepository, get_risco_corte_repository
+from repository.distribuicao_historico_repository import DistribuicaoHistoricoRepository, get_distribuicao_historico_repository
 from middlewares.auth_middleware import get_current_user
 from models.user import TokenData
 
 
 router = APIRouter(prefix="/distribuicao", tags=["Distribuição de Tecido"])
 
-# Instâncias dos serviços
-distribuicao_service = DistribuicaoService()
-risco_corte_repo = RiscoCorteRepository()
-distribuicao_historico_repo = DistribuicaoHistoricoRepository()
-pdf_annotator_service = PdfAnnotatorService()
+# Instâncias dos serviços removidas a favor da Injeção de Dependência
 
 
 # ============================================
@@ -54,7 +51,8 @@ async def calcular_distribuicao(
             }
         }
     ),
-    current_user: TokenData = Depends(get_current_user)
+    current_user: TokenData = Depends(get_current_user),
+    distribuicao_service: DistribuicaoService = Depends(get_distribuicao_service)
 ):
     """
     Calcula a distribuição otimizada de tecido para produção.
@@ -175,7 +173,9 @@ async def obter_informacoes(
 @router.post("/historico/salvar", response_model=DistribuicaoHistoricoResponse, status_code=status.HTTP_201_CREATED)
 async def salvar_distribuicao(
     dados: DistribuicaoHistoricoCreate = Body(...),
-    current_user: TokenData = Depends(get_current_user)
+    current_user: TokenData = Depends(get_current_user),
+    risco_corte_repo: RiscoCorteRepository = Depends(get_risco_corte_repository),
+    distribuicao_historico_repo: DistribuicaoHistoricoRepository = Depends(get_distribuicao_historico_repository)
 ):
     """
     Salva uma distribuição calculada no histórico.
@@ -214,7 +214,8 @@ async def salvar_distribuicao(
 async def listar_historico(
     limit: int = 100,
     offset: int = 0,
-    current_user: TokenData = Depends(get_current_user)
+    current_user: TokenData = Depends(get_current_user),
+    distribuicao_historico_repo: DistribuicaoHistoricoRepository = Depends(get_distribuicao_historico_repository)
 ):
     """
     Lista o histórico de distribuições ordenado por data (mais recente primeiro).
@@ -240,7 +241,8 @@ async def listar_historico(
 @router.get("/historico/{id}", response_model=DistribuicaoHistoricoResponse, status_code=status.HTTP_200_OK)
 async def buscar_historico_por_id(
     id: int,
-    current_user: TokenData = Depends(get_current_user)
+    current_user: TokenData = Depends(get_current_user),
+    distribuicao_historico_repo: DistribuicaoHistoricoRepository = Depends(get_distribuicao_historico_repository)
 ):
     """
     Busca um registro de histórico pelo ID.
@@ -275,7 +277,8 @@ async def buscar_historico_por_id(
 @router.delete("/historico/{id}", status_code=status.HTTP_200_OK)
 async def deletar_historico(
     id: int,
-    current_user: TokenData = Depends(get_current_user)
+    current_user: TokenData = Depends(get_current_user),
+    distribuicao_historico_repo: DistribuicaoHistoricoRepository = Depends(get_distribuicao_historico_repository)
 ):
     """
     Deleta um registro de histórico pelo ID.
@@ -314,7 +317,10 @@ async def deletar_historico(
 @router.get("/historico/{id}/baixar-corte", status_code=status.HTTP_200_OK)
 async def baixar_corte_pdf(
     id: int,
-    current_user: TokenData = Depends(get_current_user)
+    current_user: TokenData = Depends(get_current_user),
+    distribuicao_historico_repo: DistribuicaoHistoricoRepository = Depends(get_distribuicao_historico_repository),
+    risco_corte_repo: RiscoCorteRepository = Depends(get_risco_corte_repository),
+    pdf_annotator_service: PdfAnnotatorService = Depends(get_pdf_annotator_service)
 ):
     """
     Gera e retorna o PDF do risco de corte com anotações de Kg e Chapas.

@@ -275,3 +275,8 @@ def criar_anotacoes_de_riscos_detalhados(riscos_detalhados: list) -> List[Anotac
             ))
     
     return anotacoes
+
+
+def get_pdf_annotator_service() -> PdfAnnotatorService:
+    """Dependency provider para PdfAnnotatorService"""
+    return PdfAnnotatorService()
