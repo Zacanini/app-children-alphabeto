@@ -11,12 +11,12 @@
 import React, { useState, useEffect } from 'react'
 import { isAxiosError } from 'axios'
 import api from '../services/api.service'
-import { 
-  useRiscoCorte, 
-  MedidaPagina, 
+import {
+  useRiscoCorte,
+  MedidaPagina,
   GradeItem,
-  DistribuicaoTamanho, 
-  ModeloGrupo, 
+  DistribuicaoTamanho,
+  ModeloGrupo,
   ModelosInfo,
   RiscoCorteMultiplosResponse
 } from '../contexts/RiscoCorteContext'
@@ -113,7 +113,7 @@ function CalculoMedioPeca(): React.JSX.Element {
   }))
   const modeloSelecionado = modeloAtivo
   const setModeloSelecionado = setModeloAtivo
-  
+
   // Mapa de medidas por modelo para acesso fácil
   const medidasPorModelo: Record<string, MedidaPagina[]> = {}
   for (const grupo of modelosAgrupados) {
@@ -226,16 +226,16 @@ function CalculoMedioPeca(): React.JSX.Element {
       }
 
       const medidas: MedidaPagina[] = []
-      
+
       for (const item of data.arrays.codigo) {
         console.log('📋 [PDF] Processando página:', item.page_number, item)
-        
+
         // Verificar se tem dados parseados E tem conteúdo
         if (item.parsed && item.has_content) {
           const parsed = item.parsed
-          
+
           console.log('✅ [PDF] Dados parseados encontrados:', parsed)
-          
+
           // Validar campos obrigatórios
           if (
             parsed.M &&
@@ -246,7 +246,7 @@ function CalculoMedioPeca(): React.JSX.Element {
           ) {
             // Construir array de grades
             let grades: GradeItem[] = []
-            
+
             if (parsed.grades && parsed.grades.length > 0) {
               // Usar grades do backend (multi-grade)
               grades = parsed.grades.map(g => ({
@@ -258,7 +258,7 @@ function CalculoMedioPeca(): React.JSX.Element {
               const quantidade = parseInt(parsed.P)
               grades = [{ tamanho: parsed.T, quantidade }]
             }
-            
+
             const medida: MedidaPagina = {
               pagina: item.page_number,
               M: parsed.M,
@@ -311,12 +311,12 @@ function CalculoMedioPeca(): React.JSX.Element {
       setNomeArquivo(selectedFile.name)
       setMedidasPorPagina(medidas)
       setDistribuicaoTamanhos(distribuicao)
-      
+
       // NOVO: Salvar informações de modelos
       if (data.modelos_info) {
         setModelosInfo(data.modelos_info)
         console.log('📊 [PDF] Modelos info:', data.modelos_info)
-        
+
         // Se tem múltiplos modelos, agrupar medidas por modelo
         if (data.modelos_info.tem_multiplos_modelos) {
           const grupos = agruparMedidasPorModelo(medidas, data.modelos_info)
@@ -333,7 +333,7 @@ function CalculoMedioPeca(): React.JSX.Element {
 
       // Avançar para próxima etapa
       setCurrentStep('gramatura')
-      
+
     } catch (error) {
       console.error('❌ [PDF] Erro ao processar:', error)
       if (isAxiosError(error)) {
@@ -354,7 +354,7 @@ function CalculoMedioPeca(): React.JSX.Element {
   const handleGramaturaChange = (event: React.ChangeEvent<HTMLInputElement>): void => {
     const value = event.target.value
     setGramaturaInput(value)
-    
+
     const numero = parseFloat(value)
     if (!isNaN(numero) && numero > 0) {
       setGramatura(numero)
@@ -388,7 +388,7 @@ function CalculoMedioPeca(): React.JSX.Element {
       if (temMultiplosModelos) {
         // NOVO FLUXO: Múltiplos modelos
         console.log('📊 [Cálculo] Processando MÚLTIPLOS modelos:', modelosAgrupados.length)
-        
+
         // Preparar grupos com comprimento_arredondado
         const gruposComLargura = modelosAgrupados.map(grupo => ({
           modelo_base: grupo.modelo_base,
@@ -410,10 +410,10 @@ function CalculoMedioPeca(): React.JSX.Element {
         console.log('📊 [Cálculo] Enviando para calcular-multiplos:', payloadMultiplos)
 
         const response = await api.post<RiscoCorteMultiplosResponse>(
-          '/api/riscos-corte/calcular-multiplos', 
+          '/api/riscos-corte/calcular-multiplos',
           payloadMultiplos
         )
-        
+
         console.log('✅ [Cálculo] Resultados múltiplos recebidos:', response.data)
         setResultadoMultiplos(response.data)
         setResultado(null) // Limpar resultado único
@@ -422,7 +422,7 @@ function CalculoMedioPeca(): React.JSX.Element {
       } else {
         // FLUXO ORIGINAL: Modelo único
         console.log('📊 [Cálculo] Processando modelo ÚNICO')
-        
+
         // Adicionar comprimento_arredondado a cada medida (ceil(COMPRIMENTO) + 3)
         const medidasComComprimentoArredondado = medidasPorPagina.map(medida => ({
           ...medida,
@@ -443,20 +443,20 @@ function CalculoMedioPeca(): React.JSX.Element {
         }
 
         const response = await api.post('/api/riscos-corte/calcular', payload)
-        
+
         console.log('✅ [Cálculo] Resultado recebido:', response.data)
         setResultado(response.data)
         setResultadoMultiplos(null) // Limpar resultados múltiplos
         setCurrentStep('resultado')
       }
-      
+
     } catch (error) {
       console.error('❌ [Cálculo] Erro ao calcular:', error)
       if (isAxiosError(error)) {
         const errorDetail = error.response?.data?.detail
         // Se detail é um array de erros de validação
         if (Array.isArray(errorDetail)) {
-          const errorMessages = errorDetail.map((err: any) => 
+          const errorMessages = errorDetail.map((err: any) =>
             `${err.loc?.join('.')} - ${err.msg}`
           ).join(', ')
           setErrorMessage(`Erro de validação: ${errorMessages}`)
@@ -499,7 +499,7 @@ function CalculoMedioPeca(): React.JSX.Element {
         await api.delete(`/api/riscos-corte/${resultado.id}`)
         alert('Resultado descartado')
       }
-      
+
       resetWizard()
       setSelectedFile(null)
       setGramaturaInput('')
@@ -534,7 +534,7 @@ function CalculoMedioPeca(): React.JSX.Element {
     }
 
     const distribuicao: DistribuicaoTamanho[] = []
-    
+
     for (const [tamanho, quantidade] of map.entries()) {
       distribuicao.push({
         tamanho,
@@ -547,7 +547,7 @@ function CalculoMedioPeca(): React.JSX.Element {
     distribuicao.sort((a, b) => {
       const aNum = parseInt(a.tamanho)
       const bNum = parseInt(b.tamanho)
-      
+
       if (!isNaN(aNum) && !isNaN(bNum)) {
         return aNum - bNum
       }
@@ -560,11 +560,11 @@ function CalculoMedioPeca(): React.JSX.Element {
   // NOVO: Agrupar medidas por modelo base
   const agruparMedidasPorModelo = (medidas: MedidaPagina[], info: ModelosInfo): ModeloGrupo[] => {
     const grupos: ModeloGrupo[] = []
-    
+
     for (const modeloBase of info.modelos_unicos) {
       const medidasDoModelo = medidas.filter(m => m.modelo_base === modeloBase)
       const paginasDoModelo = info.paginas_por_modelo[modeloBase] || []
-      
+
       grupos.push({
         modelo_base: modeloBase,
         paginas: paginasDoModelo,
@@ -572,7 +572,7 @@ function CalculoMedioPeca(): React.JSX.Element {
         quantidade_paginas: medidasDoModelo.length
       })
     }
-    
+
     return grupos
   }
 
@@ -592,29 +592,29 @@ function CalculoMedioPeca(): React.JSX.Element {
     <div className="calculo-medio-peca">
       <div className="wizard-header">
         <h2>Cálculo de Peso Médio por Peça</h2>
-        
+
         <div className="wizard-progress">
           <div className={`step ${currentStep === 'upload' ? 'active' : ''} ${['gramatura', 'revisao', 'resultado'].includes(currentStep) ? 'completed' : ''}`}>
             <div className="step-number">1</div>
             <div className="step-label">Upload PDF</div>
           </div>
-          
+
           <div className="progress-line"></div>
-          
+
           <div className={`step ${currentStep === 'gramatura' ? 'active' : ''} ${['revisao', 'resultado'].includes(currentStep) ? 'completed' : ''}`}>
             <div className="step-number">2</div>
             <div className="step-label">Gramatura</div>
           </div>
-          
+
           <div className="progress-line"></div>
-          
+
           <div className={`step ${currentStep === 'revisao' ? 'active' : ''} ${currentStep === 'resultado' ? 'completed' : ''}`}>
             <div className="step-number">3</div>
             <div className="step-label">Revisão</div>
           </div>
-          
+
           <div className="progress-line"></div>
-          
+
           <div className={`step ${currentStep === 'resultado' ? 'active' : ''}`}>
             <div className="step-number">4</div>
             <div className="step-label">Resultado</div>
@@ -636,8 +636,8 @@ function CalculoMedioPeca(): React.JSX.Element {
             <p className="step-description">
               O PDF deve conter as informações de medidas de cada página do risco.
             </p>
-            
-            <div 
+
+            <div
               className={`upload-area ${isDragging ? 'dragging' : ''} ${selectedFile ? 'has-file' : ''}`}
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
@@ -669,8 +669,8 @@ function CalculoMedioPeca(): React.JSX.Element {
                       <span className="file-name">{selectedFile.name}</span>
                       <span className="file-size">{(selectedFile.size / 1024).toFixed(1)} KB</span>
                     </div>
-                    <button 
-                      className="file-remove" 
+                    <button
+                      className="file-remove"
                       onClick={handleRemoveFile}
                       title="Remover arquivo"
                       disabled={isUploading}
@@ -717,7 +717,7 @@ function CalculoMedioPeca(): React.JSX.Element {
             <p className="step-description">
               Gramatura em gramas por metro (g/m). Este valor será usado para calcular o peso total.
             </p>
-            
+
             <div className="form-group">
               <label htmlFor="gramatura">Gramatura (g/m):</label>
               <input
@@ -730,7 +730,7 @@ function CalculoMedioPeca(): React.JSX.Element {
                 placeholder="Ex: 150.5"
               />
             </div>
-            
+
             <div className="info-box info-box-enhanced">
               <h4>📋 Resumo do PDF Processado</h4>
               <div className="info-grid-compact">
@@ -751,7 +751,7 @@ function CalculoMedioPeca(): React.JSX.Element {
                     <div className="info-item-compact">
                       <span className="info-label-compact">Tamanhos detectados:</span>
                       <span className="info-value-compact">
-                        {Array.from(new Set(medidasPorPagina.flatMap(m => 
+                        {Array.from(new Set(medidasPorPagina.flatMap(m =>
                           m.grades?.map(g => g.tamanho) || [m.T]
                         ))).sort((a, b) => {
                           const aNum = parseInt(a)
@@ -771,7 +771,7 @@ function CalculoMedioPeca(): React.JSX.Element {
                 )}
               </div>
             </div>
-            
+
             <div className="wizard-actions">
               <button onClick={goToPreviousStep} className="btn-secondary">
                 Voltar
@@ -791,7 +791,7 @@ function CalculoMedioPeca(): React.JSX.Element {
         {currentStep === 'revisao' && (
           <div className="step-content">
             <h3>3. Revise os dados antes de calcular</h3>
-            
+
             {/* Banner de múltiplos modelos */}
             {temMultiplosModelos && modelosDetectados.length > 0 && (
               <div className="multiplos-modelos-banner">
@@ -802,7 +802,7 @@ function CalculoMedioPeca(): React.JSX.Element {
                 </div>
               </div>
             )}
-            
+
             <div className="revisao-summary">
               <div className="summary-card">
                 <h4>Informações Gerais</h4>
@@ -811,7 +811,7 @@ function CalculoMedioPeca(): React.JSX.Element {
                 <p><strong>Páginas:</strong> {medidasPorPagina.length}</p>
                 <p><strong>Total de peças:</strong> {calcularTotalPecas(medidasPorPagina)}</p>
               </div>
-              
+
               {/* Se tem múltiplos modelos, mostrar tabs/acordeões por modelo */}
               {temMultiplosModelos && modelosDetectados.length > 0 ? (
                 <div className="modelos-tabs-container">
@@ -828,7 +828,7 @@ function CalculoMedioPeca(): React.JSX.Element {
                       </button>
                     ))}
                   </div>
-                  
+
                   {/* Conteúdo do modelo selecionado */}
                   {modeloSelecionado && medidasPorModelo[modeloSelecionado] && (
                     <div className="modelo-content">
@@ -837,7 +837,7 @@ function CalculoMedioPeca(): React.JSX.Element {
                         <p><strong>Páginas:</strong> {medidasPorModelo[modeloSelecionado].length}</p>
                         <p><strong>Total de peças:</strong> {calcularTotalPecas(medidasPorModelo[modeloSelecionado])}</p>
                       </div>
-                      
+
                       <div className="summary-card">
                         <h4>Medidas por Página</h4>
                         <div className="medidas-preview medidas-scrollable">
@@ -881,7 +881,7 @@ function CalculoMedioPeca(): React.JSX.Element {
                       ))}
                     </div>
                   </div>
-                  
+
                   <div className="summary-card">
                     <h4>Medidas por Página</h4>
                     <div className="medidas-preview medidas-scrollable">
@@ -910,7 +910,7 @@ function CalculoMedioPeca(): React.JSX.Element {
                 </>
               )}
             </div>
-            
+
             <div className="wizard-actions">
               <button onClick={goToPreviousStep} className="btn-secondary">
                 Voltar
@@ -930,7 +930,7 @@ function CalculoMedioPeca(): React.JSX.Element {
         {currentStep === 'resultado' && (resultado || resultadosMultiplos.length > 0) && (
           <div className="step-content">
             <h3>✅ Cálculo Concluído</h3>
-            
+
             {/* Resultados para múltiplos modelos */}
             {temMultiplosModelos && resultadosMultiplos.length > 0 ? (
               <>
@@ -941,7 +941,7 @@ function CalculoMedioPeca(): React.JSX.Element {
                     <p>Cada modelo terá seu peso médio salvo separadamente no histórico.</p>
                   </div>
                 </div>
-                
+
                 <div className="resultados-grid">
                   {resultadosMultiplos.map((res) => (
                     <div key={res.modelo_base} className="resultado-modelo-card">
@@ -949,12 +949,12 @@ function CalculoMedioPeca(): React.JSX.Element {
                         <span className="modelo-icon">📦</span>
                         <h4>{res.modelo_base}</h4>
                       </div>
-                      
+
                       <div className="peso-medio-destaque">
                         <div className="peso-valor">{res.resultado.peso_medio_gramas_peca} g</div>
                         <p className="peso-label">peso médio/peça</p>
                       </div>
-                      
+
                       <div className="modelo-detalhes">
                         <p><strong>Comprimento total:</strong> {res.resultado.largura_total_cm.toFixed(2)} cm</p>
                         <p><strong>Peso total:</strong> {res.resultado.peso_total_kg.toFixed(3)} kg</p>
@@ -978,7 +978,7 @@ function CalculoMedioPeca(): React.JSX.Element {
                     </p>
                   </div>
                 </div>
-                
+
                 <div className="resultado-detalhes">
                   <div className="detalhe-card">
                     <h5>Informações do Cálculo</h5>
@@ -987,17 +987,62 @@ function CalculoMedioPeca(): React.JSX.Element {
                     <p><strong>Quantidade de peças:</strong> {resultado.quantidade_total_pecas}</p>
                     <p><strong>Gramatura utilizada:</strong> {resultado.gramatura_metro} g/m</p>
                   </div>
-                  
+
                   <div className="detalhe-card">
                     <h5>Cálculos Intermediários</h5>
                     <p><strong>Peso médio sem segurança:</strong> {resultado.calculos_intermediarios.peso_medio_sem_seguranca.toFixed(2)} g</p>
                     <p><strong>Margem de segurança:</strong> +1g</p>
-                    <p><strong>Peso final:</strong> {resultado.calculos_intermediarios.peso_medio_final} g</p>
+                    <p><strong>Peso final (média):</strong> {resultado.calculos_intermediarios.peso_medio_final} g</p>
                   </div>
+
+                  {/* Tabela de Gramatura por Tamanho */}
+                  {resultado.gramatura_por_tamanho && Object.keys(resultado.gramatura_por_tamanho).length > 0 && (
+                    <div className="detalhe-card gramatura-por-tamanho-card">
+                      <h5>📊 Gramatura Real por Tamanho</h5>
+                      <p className="card-subtitle">Consumo individual de tecido por peça de cada tamanho</p>
+                      <table className="gramatura-table">
+                        <thead>
+                          <tr>
+                            <th>Tamanho</th>
+                            <th>Peças</th>
+                            <th>Gramatura/Peça</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {resultado.distribuicao_tamanhos
+                            .sort((a, b) => {
+                              const aNum = parseInt(a.tamanho)
+                              const bNum = parseInt(b.tamanho)
+                              if (!isNaN(aNum) && !isNaN(bNum)) return aNum - bNum
+                              return a.tamanho.localeCompare(b.tamanho)
+                            })
+                            .map((dist) => {
+                              const gram = resultado.gramatura_por_tamanho?.[dist.tamanho]
+                              return (
+                                <tr key={dist.tamanho}>
+                                  <td className="tamanho-cell">{dist.tamanho}</td>
+                                  <td className="qtd-cell">{dist.quantidade}</td>
+                                  <td className="gram-cell">
+                                    {gram ? `${gram.toFixed(1)}g` : `${resultado.peso_medio_gramas_peca}g`}
+                                  </td>
+                                </tr>
+                              )
+                            })}
+                        </tbody>
+                        <tfoot>
+                          <tr>
+                            <td><strong>Média</strong></td>
+                            <td><strong>{resultado.quantidade_total_pecas}</strong></td>
+                            <td><strong>{resultado.peso_medio_gramas_peca}g</strong></td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
+                  )}
                 </div>
               </>
             ) : null}
-            
+
             <div className="wizard-actions final">
               <button onClick={handleDescartarResultado} className="btn-danger">
                 Descartar{temMultiplosModelos && resultadosMultiplos.length > 1 ? ' Todos' : ''}
@@ -1006,9 +1051,9 @@ function CalculoMedioPeca(): React.JSX.Element {
                 Confirmar e Salvar{temMultiplosModelos && resultadosMultiplos.length > 1 ? ` (${resultadosMultiplos.length} registros)` : ''}
               </button>
             </div>
-            
+
             <p className="resultado-info">
-              {temMultiplosModelos && resultadosMultiplos.length > 0 
+              {temMultiplosModelos && resultadosMultiplos.length > 0
                 ? `Os ${resultadosMultiplos.length} resultados foram automaticamente salvos no histórico. Você pode descartá-los ou confirmá-los.`
                 : 'O resultado foi automaticamente salvo no histórico. Você pode descartá-lo ou confirmá-lo para continuar.'
               }

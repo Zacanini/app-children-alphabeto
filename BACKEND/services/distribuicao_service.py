@@ -661,13 +661,27 @@ class DistribuicaoService:
         
         print(f"[DEBUG] === GERANDO PLANO DE CORTE (Motor Inteligente) ===")
         print(f"[DEBUG] Quotas calculadas: {quotas}")
-        print(f"[DEBUG] Gramatura por peça: {gramatura_real_peca:.2f}g")
+        print(f"[DEBUG] Gramatura por peça (média): {gramatura_real_peca:.2f}g")
         print(f"[DEBUG] Kg disponível: {kg_disponivel_ajustado:.2f}kg")
         
-        # Inicializar alocador inteligente
+        # Obter gramatura por tamanho do risco (se disponível)
+        gram_por_tam: Dict[int, float] = {}
+        if hasattr(risco_completo, 'calculos_intermediarios') and risco_completo.calculos_intermediarios:
+            gram_dict = risco_completo.calculos_intermediarios.gramatura_por_tamanho
+            if gram_dict:
+                # Converter chaves string -> int para compatibilidade com quotas do alocador
+                for k, v in gram_dict.items():
+                    try:
+                        gram_por_tam[int(k)] = v
+                    except (ValueError, TypeError):
+                        pass
+                print(f"[DEBUG] Gramatura por tamanho: {gram_por_tam}")
+        
+        # Inicializar alocador inteligente com gramatura por tamanho
         alocador = AlocadorRiscos(
             gramatura_peca=gramatura_real_peca,
-            kg_disponivel=kg_disponivel_ajustado
+            kg_disponivel=kg_disponivel_ajustado,
+            gramatura_por_tamanho=gram_por_tam
         )
         
         # Converter páginas do risco para o formato do alocador

@@ -219,6 +219,7 @@ class RiscoCorteRepository:
             peso_total_kg=row['peso_total_kg'],
             quantidade_total_pecas=row['quantidade_total_pecas'],
             peso_medio_gramas_peca=row['peso_medio_gramas_peca'],
+            gramatura_por_tamanho=calculos.gramatura_por_tamanho or {},
             medidas_por_pagina=medidas,
             distribuicao_tamanhos=distribuicao,
             calculos_intermediarios=calculos,

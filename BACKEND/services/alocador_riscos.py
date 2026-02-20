@@ -45,16 +45,19 @@ class AlocadorRiscos:
     4. Verifica se kg gasto <= kg disponível
     """
     
-    def __init__(self, gramatura_peca: float, kg_disponivel: float):
+    def __init__(self, gramatura_peca: float, kg_disponivel: float,
+                 gramatura_por_tamanho: Optional[Dict[int, float]] = None):
         """
         Inicializa o alocador.
         
         Args:
-            gramatura_peca: Gramatura por peça em gramas
+            gramatura_peca: Gramatura por peça em gramas (fallback/média)
             kg_disponivel: Kg disponível para alocação
+            gramatura_por_tamanho: Gramatura real por tamanho {tamanho: gramas}
         """
         self.gramatura_peca = gramatura_peca
         self.kg_disponivel = kg_disponivel
+        self.gramatura_por_tamanho = gramatura_por_tamanho or {}
         self._kg_gasto_acumulado = 0.0  # Rastreia kg gasto durante alocação
         self._debug = True  # Ativar logs de debug
     
@@ -85,8 +88,33 @@ class AlocadorRiscos:
         return int(self._kg_restante() / kg_por_chapa)
     
     def _calcular_kg(self, num_pecas: int) -> float:
-        """Calcula kg para um número de peças."""
+        """Calcula kg para um número de peças (usando média como fallback)."""
         return (num_pecas * self.gramatura_peca) / 1000
+    
+    def _calcular_kg_composicao(self, producao: Dict[int, int]) -> float:
+        """
+        Calcula kg usando gramatura real por tamanho.
+        
+        Para cada tamanho na produção, usa a gramatura real daquele tamanho.
+        Se não houver gramatura específica, faz fallback para a média.
+        """
+        total_gramas = 0.0
+        for tamanho, qtd in producao.items():
+            gram = self.gramatura_por_tamanho.get(tamanho, self.gramatura_peca)
+            total_gramas += qtd * gram
+        return total_gramas / 1000
+    
+    def _chapas_que_cabem_no_kg_composicao(self, tamanhos_pecas: Dict[int, int]) -> int:
+        """
+        Calcula quantas chapas cabem no kg restante usando composição por tamanho.
+        
+        Args:
+            tamanhos_pecas: Dict {tamanho: pecas_por_chapa} de UMA chapa
+        """
+        kg_por_chapa = self._calcular_kg_composicao(tamanhos_pecas)
+        if kg_por_chapa <= 0:
+            return 0
+        return int(self._kg_restante() / kg_por_chapa)
     
     def _separar_paginas(
         self, 
@@ -182,8 +210,7 @@ class AlocadorRiscos:
                       f"mas tam {tamanho_mais_eficiente} é mais eficiente), chapas_desejadas={chapas_desejadas}")
         
         # LIMITAR AO KG DISPONÍVEL
-        total_pecas_por_chapa = sum(pagina.tamanhos_pecas_por_chapa.values())
-        chapas_que_cabem = self._chapas_que_cabem_no_kg(total_pecas_por_chapa)
+        chapas_que_cabem = self._chapas_que_cabem_no_kg_composicao(pagina.tamanhos_pecas_por_chapa)
         chapas_a_cortar = min(chapas_desejadas, chapas_que_cabem)
         
         self._log(f"Página {pagina.numero} (dupla): limite kg -> chapas_que_cabem={chapas_que_cabem}, "
@@ -214,7 +241,7 @@ class AlocadorRiscos:
             if saldo_antes < 0:
                 excesso[tam] = abs(saldo_antes)
         
-        kg = self._calcular_kg(sum(producao.values()))
+        kg = self._calcular_kg_composicao(producao)
         
         # Atualizar kg gasto acumulado
         self._kg_gasto_acumulado += kg
@@ -271,7 +298,7 @@ class AlocadorRiscos:
         chapas_desejadas = math.ceil(saldo / pecas_por_chapa)
         
         # LIMITAR AO KG DISPONÍVEL
-        chapas_que_cabem = self._chapas_que_cabem_no_kg(pecas_por_chapa)
+        chapas_que_cabem = self._chapas_que_cabem_no_kg_composicao({tamanho: pecas_por_chapa})
         chapas_a_cortar = min(chapas_desejadas, chapas_que_cabem)
         
         self._log(f"Página {pagina.numero} (simples, tam {tamanho}): saldo={saldo}, "
@@ -307,7 +334,7 @@ class AlocadorRiscos:
         producao = {tamanho: producao_fisica}
         excesso_dict = {tamanho: excesso_real} if excesso_real > 0 else {}
         
-        kg = self._calcular_kg(producao_fisica)
+        kg = self._calcular_kg_composicao(producao)
         
         # Atualizar kg gasto acumulado
         self._kg_gasto_acumulado += kg

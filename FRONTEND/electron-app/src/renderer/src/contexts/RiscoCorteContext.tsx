@@ -35,6 +35,7 @@ export interface DistribuicaoTamanho {
   tamanho: string
   quantidade: number
   percentual: number
+  gramatura_peca?: number  // Gramatura real em g/peça deste tamanho
 }
 
 export interface CalculoIntermediario {
@@ -43,6 +44,7 @@ export interface CalculoIntermediario {
   quantidade_total_pecas: number
   peso_medio_sem_seguranca: number
   peso_medio_final: number
+  gramatura_por_tamanho?: Record<string, number>  // {tamanho: g/peça}
 }
 
 export interface RiscoCorteResponse {
@@ -54,11 +56,12 @@ export interface RiscoCorteResponse {
   peso_total_kg: number
   quantidade_total_pecas: number
   peso_medio_gramas_peca: number
+  gramatura_por_tamanho?: Record<string, number>  // {tamanho: g/peça}
   medidas_por_pagina: MedidaPagina[]
   distribuicao_tamanhos: DistribuicaoTamanho[]
   calculos_intermediarios: CalculoIntermediario
-   pdf_base64?: string | null
-   has_pdf?: boolean
+  pdf_base64?: string | null
+  has_pdf?: boolean
 }
 
 export interface RiscoCorteListItem {
@@ -68,7 +71,7 @@ export interface RiscoCorteListItem {
   gramatura_metro: number
   quantidade_total_pecas: number
   peso_medio_gramas_peca: number
-   has_pdf?: boolean
+  has_pdf?: boolean
 }
 
 // Tipos para múltiplos modelos
@@ -112,44 +115,44 @@ interface RiscoCorteContextType {
   // Estado do wizard
   currentStep: WizardStep
   setCurrentStep: (step: WizardStep) => void
-  
+
   // Dados coletados durante o wizard
   nomeArquivo: string
   setNomeArquivo: (nome: string) => void
-  
+
   medidasPorPagina: MedidaPagina[]
   setMedidasPorPagina: (medidas: MedidaPagina[]) => void
-  
+
   gramatura: number | null
   setGramatura: (gramatura: number | null) => void
-  
+
   distribuicaoTamanhos: DistribuicaoTamanho[]
   setDistribuicaoTamanhos: (distribuicao: DistribuicaoTamanho[]) => void
-  
+
   // Resultado do cálculo
   resultado: RiscoCorteResponse | null
   setResultado: (resultado: RiscoCorteResponse | null) => void
-  
+
   // Histórico
   historico: RiscoCorteListItem[]
   setHistorico: (historico: RiscoCorteListItem[]) => void
-  
+
   // NOVOS: Suporte a múltiplos modelos
   modelosInfo: ModelosInfo | null
   setModelosInfo: (info: ModelosInfo | null) => void
-  
+
   modelosAgrupados: ModeloGrupo[]
   setModelosAgrupados: (grupos: ModeloGrupo[]) => void
-  
+
   resultadoMultiplos: RiscoCorteMultiplosResponse | null
   setResultadoMultiplos: (resultado: RiscoCorteMultiplosResponse | null) => void
-  
+
   modeloAtivo: string | null
   setModeloAtivo: (modelo: string | null) => void
-  
+
   // Reset completo
   resetWizard: () => void
-  
+
   // Navegação entre etapas
   goToNextStep: () => void
   goToPreviousStep: () => void
@@ -164,7 +167,7 @@ const STEP_ORDER: WizardStep[] = ['upload', 'gramatura', 'revisao', 'resultado']
 export function RiscoCorteProvider({ children }: { children: ReactNode }): React.JSX.Element {
   // Estado do wizard
   const [currentStep, setCurrentStep] = useState<WizardStep>('upload')
-  
+
   // Dados do wizard
   const [nomeArquivo, setNomeArquivo] = useState<string>('')
   const [medidasPorPagina, setMedidasPorPagina] = useState<MedidaPagina[]>([])
@@ -172,13 +175,13 @@ export function RiscoCorteProvider({ children }: { children: ReactNode }): React
   const [distribuicaoTamanhos, setDistribuicaoTamanhos] = useState<DistribuicaoTamanho[]>([])
   const [resultado, setResultado] = useState<RiscoCorteResponse | null>(null)
   const [historico, setHistorico] = useState<RiscoCorteListItem[]>([])
-  
+
   // NOVOS: Estados para múltiplos modelos
   const [modelosInfo, setModelosInfo] = useState<ModelosInfo | null>(null)
   const [modelosAgrupados, setModelosAgrupados] = useState<ModeloGrupo[]>([])
   const [resultadoMultiplos, setResultadoMultiplos] = useState<RiscoCorteMultiplosResponse | null>(null)
   const [modeloAtivo, setModeloAtivo] = useState<string | null>(null)
-  
+
   // Reset completo do wizard
   const resetWizard = (): void => {
     setCurrentStep('upload')
@@ -193,7 +196,7 @@ export function RiscoCorteProvider({ children }: { children: ReactNode }): React
     setResultadoMultiplos(null)
     setModeloAtivo(null)
   }
-  
+
   // Navegação
   const goToNextStep = (): void => {
     const currentIndex = STEP_ORDER.indexOf(currentStep)
@@ -201,14 +204,14 @@ export function RiscoCorteProvider({ children }: { children: ReactNode }): React
       setCurrentStep(STEP_ORDER[currentIndex + 1])
     }
   }
-  
+
   const goToPreviousStep = (): void => {
     const currentIndex = STEP_ORDER.indexOf(currentStep)
     if (currentIndex > 0) {
       setCurrentStep(STEP_ORDER[currentIndex - 1])
     }
   }
-  
+
   // Validação de navegação
   const canGoNext = (): boolean => {
     switch (currentStep) {
@@ -224,11 +227,11 @@ export function RiscoCorteProvider({ children }: { children: ReactNode }): React
         return false
     }
   }
-  
+
   const canGoPrevious = (): boolean => {
     return currentStep !== 'upload' && currentStep !== 'resultado'
   }
-  
+
   return (
     <RiscoCorteContext.Provider
       value={{

@@ -143,13 +143,21 @@ class RiscoCorteService:
         # 6. Calcular distribuição de tamanhos
         distribuicao = self._calcular_distribuicao_tamanhos(medidas_processadas, quantidade_total_pecas)
         
+        # 6.1 Calcular gramatura por tamanho (NOVO)
+        gramatura_por_tamanho = self._calcular_gramatura_por_tamanho(medidas_processadas, gramatura_metro)
+        
+        # 6.2 Enriquecer distribuicao com gramatura por tamanho
+        for dist in distribuicao:
+            dist.gramatura_peca = gramatura_por_tamanho.get(dist.tamanho)
+        
         # 7. Criar objeto de cálculos intermediários
         calculos = CalculoIntermediario(
             largura_total_cm=comprimento_total_cm,
             peso_total_kg=peso_total_kg,
             quantidade_total_pecas=quantidade_total_pecas,
             peso_medio_sem_seguranca=peso_medio_sem_seguranca,
-            peso_medio_final=peso_medio_final
+            peso_medio_final=peso_medio_final,
+            gramatura_por_tamanho=gramatura_por_tamanho
         )
         
         # 8. Criar objeto de request
@@ -220,6 +228,67 @@ class RiscoCorteService:
         distribuicao.sort(key=sort_key)
         
         return distribuicao
+    
+    def _calcular_gramatura_por_tamanho(
+        self,
+        medidas: List[MedidaPagina],
+        gramatura_metro: float
+    ) -> Dict[str, float]:
+        """
+        Calcula a gramatura real em gramas/peça para CADA tamanho.
+        
+        Para cada página:
+        1. Calcula kg_pagina = (ceil(COMPRIMENTO) + 3) / 100 * gramatura_metro / 1000
+        2. Divide o peso total da página pelas peças
+        3. Agrupa por tamanho (média ponderada)
+        
+        Args:
+            medidas: Lista de medidas processadas
+            gramatura_metro: Gramatura do tecido em g/m
+        
+        Returns:
+            Dict com gramatura em gramas/peça por tamanho. Ex: {'2': 83.0, '12': 201.5}
+        """
+        # Acumuladores: {tamanho: [soma_gramas_ponderada, soma_quantidades]}
+        acumulador: Dict[str, List[float]] = {}
+        
+        for medida in medidas:
+            comprimento_arredondado = math.ceil(medida.COMPRIMENTO) + 3
+            kg_pagina = (comprimento_arredondado / 100) * gramatura_metro / 1000
+            gramas_pagina = kg_pagina * 1000
+            
+            # Total de peças nesta página
+            total_pecas_pagina = medida.total_pecas
+            if total_pecas_pagina <= 0:
+                continue
+            
+            # Gramas por peça nesta página (dividido igualmente)
+            gramas_por_peca = gramas_pagina / total_pecas_pagina
+            
+            # Distribuir para cada tamanho
+            if medida.grades and len(medida.grades) > 0:
+                for grade in medida.grades:
+                    tam = grade.tamanho
+                    qtd = grade.quantidade
+                    if tam not in acumulador:
+                        acumulador[tam] = [0.0, 0]
+                    acumulador[tam][0] += gramas_por_peca * qtd
+                    acumulador[tam][1] += qtd
+            else:
+                tam = medida.T
+                qtd = medida.P
+                if tam not in acumulador:
+                    acumulador[tam] = [0.0, 0]
+                acumulador[tam][0] += gramas_por_peca * qtd
+                acumulador[tam][1] += qtd
+        
+        # Calcular média ponderada por tamanho + 1g de segurança
+        resultado: Dict[str, float] = {}
+        for tam, (soma_gramas, total_qtd) in acumulador.items():
+            media = soma_gramas / total_qtd if total_qtd > 0 else 0.0
+            resultado[tam] = round(media + 1, 2)
+        
+        return resultado
     
     def buscar_historico(self, limite: int = 100, offset: int = 0):
         """

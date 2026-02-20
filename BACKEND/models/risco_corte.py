@@ -131,6 +131,10 @@ class DistribuicaoTamanho(BaseModel):
     tamanho: str = Field(..., description="Tamanho da peça (ex: P, M, G, 2, 4, 6)")
     quantidade: int = Field(..., gt=0, description="Quantidade total de peças deste tamanho")
     percentual: float = Field(..., ge=0, le=100, description="Percentual deste tamanho no total")
+    gramatura_peca: Optional[float] = Field(
+        default=None,
+        description="Gramatura real em gramas/peça deste tamanho específico"
+    )
 
 
 class CalculoIntermediario(BaseModel):
@@ -143,6 +147,10 @@ class CalculoIntermediario(BaseModel):
     quantidade_total_pecas: int = Field(..., gt=0, description="Total de peças produzidas")
     peso_medio_sem_seguranca: float = Field(..., description="Peso médio antes de adicionar 1g")
     peso_medio_final: int = Field(..., description="Peso médio final em gramas (arredondado + 1g)")
+    gramatura_por_tamanho: Dict[str, float] = Field(
+        default_factory=dict,
+        description="Gramatura real em gramas/peça, por tamanho. Ex: {'2': 82.5, '12': 195.3}"
+    )
 
 
 class RiscoCorteCreate(BaseModel):
@@ -198,6 +206,10 @@ class RiscoCorteResponse(RiscoCorteCreate):
     peso_total_kg: float = Field(..., description="Peso total em kg")
     quantidade_total_pecas: int = Field(..., description="Quantidade total de peças")
     peso_medio_gramas_peca: int = Field(..., description="Peso médio por peça em gramas")
+    gramatura_por_tamanho: Dict[str, float] = Field(
+        default_factory=dict,
+        description="Gramatura real por tamanho em gramas/peça"
+    )
     calculos_intermediarios: CalculoIntermediario = Field(..., description="Detalhes dos cálculos intermediários")
     
     # NOVO: Para facilitar distribuição
