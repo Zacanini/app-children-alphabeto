@@ -863,9 +863,30 @@ function Distribuicao(): React.JSX.Element {
             <h3>{resultado.viavel ? 'Tecido Suficiente' : 'Tecido Insuficiente para produção desejada'}</h3>
             <p>
               {resultado.viavel
-                ? 'Há tecido suficiente para produzir toda a demanda solicitada.'
+                ? resultado.metodo_calculo === 'gramatura_real'
+                  ? 'Tecido suficiente — verificado pelo cálculo real de consumo por tamanho.'
+                  : 'Há tecido suficiente para produzir toda a demanda solicitada.'
                 : 'A quantidade de tecido disponível não atende a demanda total. Foi aplicada redistribuição proporcional.'}
             </p>
+            {resultado.metodo_calculo && (
+              <span
+                className={`metodo-badge ${resultado.metodo_calculo === 'gramatura_real' ? 'metodo-real' : 'metodo-media'}`}
+                style={{
+                  display: 'inline-block',
+                  marginTop: '0.5rem',
+                  padding: '0.25rem 0.75rem',
+                  borderRadius: '12px',
+                  fontSize: '0.8rem',
+                  fontWeight: 600,
+                  background: resultado.metodo_calculo === 'gramatura_real' ? 'var(--success-bg, #d4edda)' : 'var(--info-bg, #e2e8f0)',
+                  color: resultado.metodo_calculo === 'gramatura_real' ? 'var(--success, #28a745)' : 'var(--text-secondary, #6c757d)',
+                }}
+              >
+                {resultado.metodo_calculo === 'gramatura_real'
+                  ? '✓ Cálculo por Gramatura Real'
+                  : 'Cálculo por Média Global'}
+              </span>
+            )}
           </div>
         </div>
 
@@ -1027,6 +1048,92 @@ function Distribuicao(): React.JSX.Element {
             </div>
           </div>
         </div>
+
+        {/* Tabela de Consumo Real por Tamanho */}
+        {resultado.consumo_real_por_tamanho && resultado.consumo_total_real != null && (
+          <div className="consumo-real-section">
+            <h4>📊 Consumo Real por Tamanho:</h4>
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
+              Cálculo baseado em: folhas necessárias × comprimento do risco × gramatura do tecido
+            </p>
+            <div className="tabela-wrapper">
+              <table className="tabela-comparativa tabela-transposta">
+                <thead>
+                  <tr>
+                    <th className="col-metrica">Métrica</th>
+                    {Object.keys(resultado.consumo_real_por_tamanho)
+                      .sort((a, b) => {
+                        const aNum = parseInt(a)
+                        const bNum = parseInt(b)
+                        if (!isNaN(aNum) && !isNaN(bNum)) return aNum - bNum
+                        return a.localeCompare(b)
+                      })
+                      .map((tamanho) => (
+                        <th key={tamanho} className="col-tamanho">{tamanho}</th>
+                      ))}
+                    <th className="col-total">Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {/* Linha: Peças */}
+                  <tr>
+                    <td className="col-metrica"><strong>Peças</strong></td>
+                    {Object.keys(resultado.consumo_real_por_tamanho)
+                      .sort((a, b) => {
+                        const aNum = parseInt(a)
+                        const bNum = parseInt(b)
+                        if (!isNaN(aNum) && !isNaN(bNum)) return aNum - bNum
+                        return a.localeCompare(b)
+                      })
+                      .map((tamanho) => (
+                        <td key={tamanho} className="col-valor">
+                          {resultado.distribuicao_final[tamanho] || 0}
+                        </td>
+                      ))}
+                    <td className="col-total">
+                      <strong>{Object.values(resultado.distribuicao_final).reduce((s, v) => s + v, 0)}</strong>
+                    </td>
+                  </tr>
+                  {/* Linha: Consumo (kg) */}
+                  <tr>
+                    <td className="col-metrica"><strong>Consumo (kg)</strong></td>
+                    {Object.keys(resultado.consumo_real_por_tamanho)
+                      .sort((a, b) => {
+                        const aNum = parseInt(a)
+                        const bNum = parseInt(b)
+                        if (!isNaN(aNum) && !isNaN(bNum)) return aNum - bNum
+                        return a.localeCompare(b)
+                      })
+                      .map((tamanho) => (
+                        <td key={tamanho} className="col-valor">
+                          {resultado.consumo_real_por_tamanho[tamanho].toFixed(2)}
+                        </td>
+                      ))}
+                    <td className="col-total">
+                      <strong>{resultado.consumo_total_real.toFixed(2)} kg</strong>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            {/* Indicador de sobra */}
+            {resultado.viavel && resultado.consumo_total_real < resultado.kg_ajustado && (
+              <div style={{
+                marginTop: '0.75rem',
+                padding: '0.5rem 1rem',
+                borderRadius: '8px',
+                background: 'var(--success-bg, #d4edda)',
+                color: 'var(--success, #28a745)',
+                fontWeight: 600,
+                fontSize: '0.9rem'
+              }}>
+                ✓ Sobram {(resultado.kg_ajustado - resultado.consumo_total_real).toFixed(2)} kg de tecido
+                (consumo real: {resultado.consumo_total_real.toFixed(2)} kg de {resultado.kg_ajustado.toFixed(2)} kg disponíveis)
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Detalhes dos Riscos Utilizados */}
         <div className="riscos-detalhes">

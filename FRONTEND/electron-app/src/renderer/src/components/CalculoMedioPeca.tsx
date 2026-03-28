@@ -995,50 +995,8 @@ function CalculoMedioPeca(): React.JSX.Element {
                     <p><strong>Peso final (média):</strong> {resultado.calculos_intermediarios.peso_medio_final} g</p>
                   </div>
 
-                  {/* Tabela de Gramatura por Tamanho */}
-                  {resultado.gramatura_por_tamanho && Object.keys(resultado.gramatura_por_tamanho).length > 0 && (
-                    <div className="detalhe-card gramatura-por-tamanho-card">
-                      <h5>📊 Gramatura Real por Tamanho</h5>
-                      <p className="card-subtitle">Consumo individual de tecido por peça de cada tamanho</p>
-                      <table className="gramatura-table">
-                        <thead>
-                          <tr>
-                            <th>Tamanho</th>
-                            <th>Peças</th>
-                            <th>Gramatura/Peça</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {resultado.distribuicao_tamanhos
-                            .sort((a, b) => {
-                              const aNum = parseInt(a.tamanho)
-                              const bNum = parseInt(b.tamanho)
-                              if (!isNaN(aNum) && !isNaN(bNum)) return aNum - bNum
-                              return a.tamanho.localeCompare(b.tamanho)
-                            })
-                            .map((dist) => {
-                              const gram = resultado.gramatura_por_tamanho?.[dist.tamanho]
-                              return (
-                                <tr key={dist.tamanho}>
-                                  <td className="tamanho-cell">{dist.tamanho}</td>
-                                  <td className="qtd-cell">{dist.quantidade}</td>
-                                  <td className="gram-cell">
-                                    {gram ? `${gram.toFixed(1)}g` : `${resultado.peso_medio_gramas_peca}g`}
-                                  </td>
-                                </tr>
-                              )
-                            })}
-                        </tbody>
-                        <tfoot>
-                          <tr>
-                            <td><strong>Média</strong></td>
-                            <td><strong>{resultado.quantidade_total_pecas}</strong></td>
-                            <td><strong>{resultado.peso_medio_gramas_peca}g</strong></td>
-                          </tr>
-                        </tfoot>
-                      </table>
-                    </div>
-                  )}
+                  {/* Tabela de gramatura por tamanho removida — o cálculo real
+                      de consumo por tamanho é feito no módulo de Distribuição */}
                 </div>
               </>
             ) : null}

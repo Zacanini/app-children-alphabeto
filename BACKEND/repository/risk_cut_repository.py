@@ -1,0 +1,345 @@
+"""
+Repositório relacional para Riscos de Corte — Schema v2.0
+
+Substitui risco_corte_repository.py (que usava JSONs).
+Persiste e recupera dados das tabelas:
+  risk_cut, risk_cut_file, risk_cut_page, risk_cut_page_size,
+  risk_cut_size_summary, risk_cut_calc_snapshot
+"""
+
+import sqlite3
+from typing import List, Optional, Dict
+from datetime import datetime
+
+from models.risco_corte import (
+    RiscoCorteCreate,
+    RiscoCorteResponse,
+    RiscoCorteListItem,
+    MedidaPagina,
+    GradeItem,
+    DistribuicaoTamanho,
+    CalculoIntermediario,
+)
+from utils.paths import get_database_path
+
+
+class RiskCutRepository:
+    """Repositório CRUD para Riscos de Corte com schema relacional v2."""
+
+    def __init__(self, db_path: str = None):
+        self.db_path = db_path or get_database_path()
+
+    def _get_connection(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(self.db_path)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON")
+        return conn
+
+    # ------------------------------------------------------------------
+    # Escrita
+    # ------------------------------------------------------------------
+
+    def criar(self, risco: RiscoCorteCreate, calculos: CalculoIntermediario) -> RiscoCorteResponse:
+        """
+        Persiste um novo risco de corte nas tabelas relacionais.
+        Retorna RiscoCorteResponse com o registro criado.
+        """
+        agora = datetime.now().isoformat()
+        gramatura_por_tamanho: Dict[str, float] = calculos.gramatura_por_tamanho or {}
+
+        with self._get_connection() as conn:
+            # 1. risk_cut_file (PDF base64, se houver)
+            source_pdf_id = None
+            if risco.pdf_base64:
+                cur = conn.execute(
+                    """INSERT INTO risk_cut_file (storage_type, file_ref, uploaded_at)
+                       VALUES ('base64', ?, ?)""",
+                    (risco.pdf_base64, agora),
+                )
+                source_pdf_id = cur.lastrowid
+
+            # 2. risk_cut (cabeçalho)
+            cur = conn.execute(
+                """INSERT INTO risk_cut (
+                    file_name, fabric_weight_gm2, total_length_cm, total_weight_kg,
+                    total_pieces, average_piece_weight_g, calculation_mode,
+                    source_pdf_id, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, 'weight', ?, ?)""",
+                (
+                    risco.nome_arquivo,
+                    risco.gramatura_metro,
+                    calculos.largura_total_cm,
+                    calculos.peso_total_kg,
+                    calculos.quantidade_total_pecas,
+                    calculos.peso_medio_final,
+                    source_pdf_id,
+                    agora,
+                ),
+            )
+            risk_cut_id = cur.lastrowid
+
+            # 3. risk_cut_page + risk_cut_page_size
+            for medida in risco.medidas_por_pagina:
+                grades = medida.grades if medida.grades else []
+                if not grades and medida.T and medida.P:
+                    grades = [GradeItem(tamanho=medida.T, quantidade=medida.P)]
+
+                has_multi_size = 1 if len(grades) >= 2 else 0
+
+                cur_p = conn.execute(
+                    """INSERT INTO risk_cut_page (
+                        risk_cut_id, page_number, model_code, model_base,
+                        length_cm, width_cm, rounded_length_cm,
+                        has_multi_size, ntp_original
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        risk_cut_id,
+                        medida.pagina,
+                        medida.M,
+                        medida.modelo_base,
+                        medida.COMPRIMENTO,
+                        medida.LARGURA,
+                        medida.comprimento_arredondado,
+                        has_multi_size,
+                        medida.ntp_original,
+                    ),
+                )
+                page_id = cur_p.lastrowid
+
+                for grade in grades:
+                    conn.execute(
+                        """INSERT INTO risk_cut_page_size
+                           (risk_cut_page_id, size_code, pieces_per_sheet)
+                           VALUES (?, ?, ?)""",
+                        (page_id, str(grade.tamanho), grade.quantidade),
+                    )
+
+            # 4. risk_cut_size_summary
+            for dist in risco.distribuicao_tamanhos:
+                # piece_weight_g: usa gramatura_peca do model se presente,
+                # senão tenta de gramatura_por_tamanho nos calculos
+                piece_weight_g = dist.gramatura_peca or gramatura_por_tamanho.get(dist.tamanho)
+
+                conn.execute(
+                    """INSERT INTO risk_cut_size_summary
+                       (risk_cut_id, size_code, total_quantity, percentage, piece_weight_g)
+                       VALUES (?, ?, ?, ?, ?)""",
+                    (risk_cut_id, dist.tamanho, dist.quantidade, dist.percentual, piece_weight_g),
+                )
+
+            # 5. risk_cut_calc_snapshot
+            conn.execute(
+                """INSERT OR IGNORE INTO risk_cut_calc_snapshot
+                   (risk_cut_id, avg_without_safety_g, safety_margin_g, formula_version)
+                   VALUES (?, ?, 1.0, '2.0')""",
+                (risk_cut_id, calculos.peso_medio_sem_seguranca),
+            )
+
+            conn.commit()
+
+        resultado = self.buscar_por_id(risk_cut_id)
+        if not resultado:
+            raise RuntimeError(f"Falha ao buscar risco recém-criado com ID {risk_cut_id}")
+        return resultado
+
+    def deletar(self, risk_cut_id: int) -> bool:
+        """Deleta um risco e todos os seus dados (CASCADE)."""
+        with self._get_connection() as conn:
+            cur = conn.execute("DELETE FROM risk_cut WHERE id = ?", (risk_cut_id,))
+            conn.commit()
+            return cur.rowcount > 0
+
+    # ------------------------------------------------------------------
+    # Leitura
+    # ------------------------------------------------------------------
+
+    def buscar_por_id(self, risk_cut_id: int) -> Optional[RiscoCorteResponse]:
+        """Monta RiscoCorteResponse a partir das tabelas relacionais."""
+        with self._get_connection() as conn:
+            row = conn.execute(
+                "SELECT * FROM risk_cut WHERE id = ?", (risk_cut_id,)
+            ).fetchone()
+
+            if not row:
+                return None
+
+            return self._montar_response(conn, row)
+
+    def listar_todos(self, limite: int = 100, offset: int = 0) -> List[RiscoCorteListItem]:
+        """Lista riscos para exibição na tela (sem carregar páginas/PDF)."""
+        with self._get_connection() as conn:
+            rows = conn.execute(
+                """SELECT
+                    rc.id, rc.file_name, rc.created_at, rc.fabric_weight_gm2,
+                    rc.total_pieces, rc.average_piece_weight_g,
+                    COUNT(DISTINCT rcp.id) AS total_paginas,
+                    CASE WHEN rf.id IS NOT NULL THEN 1 ELSE 0 END AS has_pdf
+                FROM risk_cut rc
+                LEFT JOIN risk_cut_page rcp ON rcp.risk_cut_id = rc.id
+                LEFT JOIN risk_cut_file rf ON rf.id = rc.source_pdf_id
+                GROUP BY rc.id
+                ORDER BY rc.created_at DESC
+                LIMIT ? OFFSET ?""",
+                (limite, offset),
+            ).fetchall()
+
+            result = []
+            for row in rows:
+                # Páginas duplas
+                paginas_duplas = [
+                    r["page_number"]
+                    for r in conn.execute(
+                        "SELECT page_number FROM risk_cut_page WHERE risk_cut_id = ? AND has_multi_size = 1",
+                        (row["id"],),
+                    ).fetchall()
+                ]
+                result.append(
+                    RiscoCorteListItem(
+                        id=row["id"],
+                        nome_arquivo=row["file_name"],
+                        data_criacao=datetime.fromisoformat(row["created_at"]),
+                        gramatura_metro=row["fabric_weight_gm2"],
+                        quantidade_total_pecas=row["total_pieces"],
+                        peso_medio_gramas_peca=row["average_piece_weight_g"],
+                        total_paginas=row["total_paginas"],
+                        paginas_duplas=paginas_duplas,
+                        has_pdf=bool(row["has_pdf"]),
+                    )
+                )
+            return result
+
+    def contar_total(self) -> int:
+        with self._get_connection() as conn:
+            return conn.execute("SELECT COUNT(*) FROM risk_cut").fetchone()[0]
+
+    def buscar_pdf_por_id(self, risk_cut_id: int) -> Optional[str]:
+        """Retorna o PDF em base64 de um risco."""
+        with self._get_connection() as conn:
+            row = conn.execute(
+                """SELECT rf.file_ref
+                   FROM risk_cut rc
+                   JOIN risk_cut_file rf ON rf.id = rc.source_pdf_id
+                   WHERE rc.id = ?""",
+                (risk_cut_id,),
+            ).fetchone()
+        return row["file_ref"] if row else None
+
+    def buscar_gramatura_por_tamanho(self, risk_cut_id: int) -> Dict[str, float]:
+        """
+        Retorna {size_code: piece_weight_g} para uso no motor de distribuição.
+        Inclui apenas tamanhos que têm piece_weight_g preenchido.
+        """
+        with self._get_connection() as conn:
+            rows = conn.execute(
+                """SELECT size_code, piece_weight_g
+                   FROM risk_cut_size_summary
+                   WHERE risk_cut_id = ? AND piece_weight_g IS NOT NULL""",
+                (risk_cut_id,),
+            ).fetchall()
+        return {row["size_code"]: row["piece_weight_g"] for row in rows}
+
+    # ------------------------------------------------------------------
+    # Montagem de objetos
+    # ------------------------------------------------------------------
+
+    def _montar_response(self, conn: sqlite3.Connection, row: sqlite3.Row) -> RiscoCorteResponse:
+        """Monta RiscoCorteResponse consultando todas as tabelas relacionadas."""
+        risk_cut_id = row["id"]
+
+        # Páginas
+        pages_rows = conn.execute(
+            "SELECT * FROM risk_cut_page WHERE risk_cut_id = ? ORDER BY page_number",
+            (risk_cut_id,),
+        ).fetchall()
+
+        medidas: List[MedidaPagina] = []
+        paginas_duplas: List[int] = []
+
+        for p in pages_rows:
+            grades_rows = conn.execute(
+                "SELECT size_code, pieces_per_sheet FROM risk_cut_page_size WHERE risk_cut_page_id = ?",
+                (p["id"],),
+            ).fetchall()
+
+            grades = [
+                GradeItem(tamanho=g["size_code"], quantidade=g["pieces_per_sheet"])
+                for g in grades_rows
+            ]
+
+            medida = MedidaPagina(
+                pagina=p["page_number"],
+                M=p["model_code"] or "",
+                modelo_base=p["model_base"] or "",
+                COMPRIMENTO=p["length_cm"],
+                LARGURA=p["width_cm"],
+                N=sum(g.quantidade for g in grades) if grades else 0,
+                grades=grades,
+                comprimento_arredondado=p["rounded_length_cm"],
+                ntp_original=p["ntp_original"],
+            )
+            medidas.append(medida)
+            if p["has_multi_size"]:
+                paginas_duplas.append(p["page_number"])
+
+        # Distribuição por tamanho
+        dist_rows = conn.execute(
+            "SELECT * FROM risk_cut_size_summary WHERE risk_cut_id = ? ORDER BY size_code",
+            (risk_cut_id,),
+        ).fetchall()
+
+        distribuicao: List[DistribuicaoTamanho] = []
+        gramatura_por_tamanho: Dict[str, float] = {}
+
+        for d in dist_rows:
+            distribuicao.append(
+                DistribuicaoTamanho(
+                    tamanho=d["size_code"],
+                    quantidade=d["total_quantity"],
+                    percentual=d["percentage"],
+                    gramatura_peca=d["piece_weight_g"],
+                )
+            )
+            if d["piece_weight_g"] is not None:
+                gramatura_por_tamanho[d["size_code"]] = d["piece_weight_g"]
+
+        # Snapshot de cálculo
+        snap = conn.execute(
+            "SELECT * FROM risk_cut_calc_snapshot WHERE risk_cut_id = ?",
+            (risk_cut_id,),
+        ).fetchone()
+
+        calculos = CalculoIntermediario(
+            largura_total_cm=row["total_length_cm"],
+            peso_total_kg=row["total_weight_kg"],
+            quantidade_total_pecas=row["total_pieces"],
+            peso_medio_sem_seguranca=snap["avg_without_safety_g"] if snap else (row["average_piece_weight_g"] - 1),
+            peso_medio_final=row["average_piece_weight_g"],
+            gramatura_por_tamanho=gramatura_por_tamanho,
+        )
+
+        # PDF base64 (só referência, não carregado por padrão)
+        has_pdf = bool(row["source_pdf_id"])
+
+        return RiscoCorteResponse(
+            id=risk_cut_id,
+            nome_arquivo=row["file_name"],
+            gramatura_metro=row["fabric_weight_gm2"],
+            data_criacao=datetime.fromisoformat(row["created_at"]),
+            largura_total_cm=row["total_length_cm"],
+            peso_total_kg=row["total_weight_kg"],
+            quantidade_total_pecas=row["total_pieces"],
+            peso_medio_gramas_peca=row["average_piece_weight_g"],
+            gramatura_por_tamanho=gramatura_por_tamanho,
+            medidas_por_pagina=medidas,
+            distribuicao_tamanhos=distribuicao,
+            calculos_intermediarios=calculos,
+            paginas_duplas=paginas_duplas,
+            total_paginas=len(medidas),
+            pdf_base64=None,  # não carregado por padrão (usar buscar_pdf_por_id)
+            has_pdf=has_pdf,
+        )
+
+
+def get_risk_cut_repository() -> RiskCutRepository:
+    """Dependency provider para injeção via FastAPI Depends."""
+    return RiskCutRepository()

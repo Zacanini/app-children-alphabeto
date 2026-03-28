@@ -104,6 +104,21 @@ class DistribuicaoResponse(BaseModel):
         description="Kg estimado pelo plano de corte (pode ultrapassar disponível, apenas informativo)"
     )
 
+    # Campos do cálculo de consumo real por tamanho
+    consumo_real_por_tamanho: Optional[Dict[str, float]] = Field(
+        None,
+        description="Consumo real em kg por tamanho, calculado via folhas × comprimento × gramatura"
+    )
+    consumo_total_real: Optional[float] = Field(
+        None,
+        ge=0,
+        description="Consumo total real em kg (soma do consumo por tamanho)"
+    )
+    metodo_calculo: Optional[str] = Field(
+        None,
+        description="Método usado para viabilidade: 'gramatura_real' ou 'media_global'"
+    )
+
 
 class SimulacaoCenarioRequest(BaseModel):
     """Request para simular diferentes cenários de distribuição"""

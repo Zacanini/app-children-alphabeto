@@ -21,8 +21,8 @@ from services.pdf_annotator_service import (
     criar_anotacoes_de_riscos_detalhados,
     get_pdf_annotator_service
 )
-from repository.risco_corte_repository import RiscoCorteRepository, get_risco_corte_repository
-from repository.distribuicao_historico_repository import DistribuicaoHistoricoRepository, get_distribuicao_historico_repository
+from repository.risk_cut_repository import RiskCutRepository, get_risk_cut_repository
+from repository.distribution_run_repository import DistributionRunRepository, get_distribution_run_repository
 from middlewares.auth_middleware import get_current_user
 from models.user import TokenData
 
@@ -174,15 +174,15 @@ async def obter_informacoes(
 async def salvar_distribuicao(
     dados: DistribuicaoHistoricoCreate = Body(...),
     current_user: TokenData = Depends(get_current_user),
-    risco_corte_repo: RiscoCorteRepository = Depends(get_risco_corte_repository),
-    distribuicao_historico_repo: DistribuicaoHistoricoRepository = Depends(get_distribuicao_historico_repository)
+    risco_corte_repo: RiskCutRepository = Depends(get_risk_cut_repository),
+    distribuicao_historico_repo: DistributionRunRepository = Depends(get_distribution_run_repository)
 ):
     """
     Salva uma distribuição calculada no histórico.
-    
+
     **Parâmetros:**
     - Todos os dados da distribuição calculada
-    
+
     **Retorno:**
     - Registro criado com ID e data de criação
     """
@@ -194,7 +194,7 @@ async def salvar_distribuicao(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Risco de corte com ID {dados.risco_corte_id} não encontrado"
             )
-        
+
         # Salvar no repositório
         resultado = distribuicao_historico_repo.criar(dados)
         
@@ -215,7 +215,7 @@ async def listar_historico(
     limit: int = 100,
     offset: int = 0,
     current_user: TokenData = Depends(get_current_user),
-    distribuicao_historico_repo: DistribuicaoHistoricoRepository = Depends(get_distribuicao_historico_repository)
+    distribuicao_historico_repo: DistributionRunRepository = Depends(get_distribution_run_repository)
 ):
     """
     Lista o histórico de distribuições ordenado por data (mais recente primeiro).
@@ -242,7 +242,7 @@ async def listar_historico(
 async def buscar_historico_por_id(
     id: int,
     current_user: TokenData = Depends(get_current_user),
-    distribuicao_historico_repo: DistribuicaoHistoricoRepository = Depends(get_distribuicao_historico_repository)
+    distribuicao_historico_repo: DistributionRunRepository = Depends(get_distribution_run_repository)
 ):
     """
     Busca um registro de histórico pelo ID.
@@ -278,7 +278,7 @@ async def buscar_historico_por_id(
 async def deletar_historico(
     id: int,
     current_user: TokenData = Depends(get_current_user),
-    distribuicao_historico_repo: DistribuicaoHistoricoRepository = Depends(get_distribuicao_historico_repository)
+    distribuicao_historico_repo: DistributionRunRepository = Depends(get_distribution_run_repository)
 ):
     """
     Deleta um registro de histórico pelo ID.
@@ -318,8 +318,8 @@ async def deletar_historico(
 async def baixar_corte_pdf(
     id: int,
     current_user: TokenData = Depends(get_current_user),
-    distribuicao_historico_repo: DistribuicaoHistoricoRepository = Depends(get_distribuicao_historico_repository),
-    risco_corte_repo: RiscoCorteRepository = Depends(get_risco_corte_repository),
+    distribuicao_historico_repo: DistributionRunRepository = Depends(get_distribution_run_repository),
+    risco_corte_repo: RiskCutRepository = Depends(get_risk_cut_repository),
     pdf_annotator_service: PdfAnnotatorService = Depends(get_pdf_annotator_service)
 ):
     """

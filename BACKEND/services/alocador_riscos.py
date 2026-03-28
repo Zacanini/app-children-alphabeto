@@ -94,13 +94,20 @@ class AlocadorRiscos:
     def _calcular_kg_composicao(self, producao: Dict[int, int]) -> float:
         """
         Calcula kg usando gramatura real por tamanho.
-        
+
         Para cada tamanho na produção, usa a gramatura real daquele tamanho.
         Se não houver gramatura específica, faz fallback para a média.
+
+        Nota: Tenta busca direta e também com tipo alternativo (str↔int)
+        para compatibilidade, pois PaginaRisco pode usar chaves str.
         """
         total_gramas = 0.0
         for tamanho, qtd in producao.items():
-            gram = self.gramatura_por_tamanho.get(tamanho, self.gramatura_peca)
+            gram = self.gramatura_por_tamanho.get(tamanho, None)
+            if gram is None:
+                # Fallback: tentar tipo alternativo (str↔int)
+                alt_key = int(tamanho) if isinstance(tamanho, str) else str(tamanho)
+                gram = self.gramatura_por_tamanho.get(alt_key, self.gramatura_peca)
             total_gramas += qtd * gram
         return total_gramas / 1000
     

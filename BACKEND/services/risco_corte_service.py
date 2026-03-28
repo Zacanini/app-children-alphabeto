@@ -18,21 +18,21 @@ from models.risco_corte import (
     RiscoCorteMultiplosItem,
     RiscoCorteMultiplosResponse
 )
-from repository.risco_corte_repository import RiscoCorteRepository, get_risco_corte_repository
+from repository.risk_cut_repository import RiskCutRepository, get_risk_cut_repository
 from utils.text_parser import TextParser
 
 
 class RiscoCorteService:
     """Serviço para processamento de riscos de corte e cálculo de peso médio"""
-    
-    def __init__(self, repository: Optional[RiscoCorteRepository] = None):
+
+    def __init__(self, repository: Optional[RiskCutRepository] = None):
         """
         Inicializa o serviço
-        
+
         Args:
             repository: Instância do repositório (se None, cria uma nova)
         """
-        self.repository = repository or RiscoCorteRepository()
+        self.repository = repository or RiskCutRepository()
     
     def calcular_peso_medio(
         self,
@@ -143,21 +143,16 @@ class RiscoCorteService:
         # 6. Calcular distribuição de tamanhos
         distribuicao = self._calcular_distribuicao_tamanhos(medidas_processadas, quantidade_total_pecas)
         
-        # 6.1 Calcular gramatura por tamanho (NOVO)
-        gramatura_por_tamanho = self._calcular_gramatura_por_tamanho(medidas_processadas, gramatura_metro)
-        
-        # 6.2 Enriquecer distribuicao com gramatura por tamanho
-        for dist in distribuicao:
-            dist.gramatura_peca = gramatura_por_tamanho.get(dist.tamanho)
-        
         # 7. Criar objeto de cálculos intermediários
+        # NOTA: gramatura_por_tamanho foi removida daqui. O cálculo real de consumo
+        # por tamanho é feito no módulo de distribuição (distribuicao_service.py),
+        # usando a fórmula: folhas × comprimento_risco × gramatura_metro.
         calculos = CalculoIntermediario(
             largura_total_cm=comprimento_total_cm,
             peso_total_kg=peso_total_kg,
             quantidade_total_pecas=quantidade_total_pecas,
             peso_medio_sem_seguranca=peso_medio_sem_seguranca,
-            peso_medio_final=peso_medio_final,
-            gramatura_por_tamanho=gramatura_por_tamanho
+            peso_medio_final=peso_medio_final
         )
         
         # 8. Criar objeto de request
@@ -427,6 +422,6 @@ class RiscoCorteService:
         return self.repository.buscar_pdf_por_id(risco_id)
 
 
-def get_risco_corte_service(repository=Depends(get_risco_corte_repository)) -> RiscoCorteService:
+def get_risco_corte_service(repository=Depends(get_risk_cut_repository)) -> RiscoCorteService:
     """Dependency provider para RiscoCorteService"""
     return RiscoCorteService(repository=repository)

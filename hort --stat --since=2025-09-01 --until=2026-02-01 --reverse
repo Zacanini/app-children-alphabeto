@@ -1,0 +1,521 @@
+--- COMMIT: 028df80 | 2025-10-18 | Initial commit ---
+ .gitignore | 207 [32m+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++[m
+ 1 file changed, 207 insertions(+)
+
+--- COMMIT: e5fdf5f | 2025-10-18 | remove .gitignore file ---
+ .gitignore | 207 [31m-------------------------------------------------------------[m
+ 1 file changed, 207 deletions(-)
+
+--- COMMIT: 1fdba94 | 2025-10-18 | feat: initialize Electron app with React and TypeScript ---
+ FRONTEND/electron-app/.editorconfig                |    9 [32m+[m
+ FRONTEND/electron-app/.gitignore                   |    6 [32m+[m
+ FRONTEND/electron-app/.prettierignore              |    6 [32m+[m
+ FRONTEND/electron-app/.prettierrc.yaml             |    4 [32m+[m
+ FRONTEND/electron-app/.vscode/extensions.json      |    3 [32m+[m
+ FRONTEND/electron-app/.vscode/launch.json          |   39 [32m+[m
+ FRONTEND/electron-app/.vscode/settings.json        |   11 [32m+[m
+ FRONTEND/electron-app/README.md                    |   34 [32m+[m
+ FRONTEND/electron-app/build/entitlements.mac.plist |   12 [32m+[m
+ FRONTEND/electron-app/build/icon.icns              |  Bin [31m0[m -> [32m85649[m bytes
+ FRONTEND/electron-app/build/icon.ico               |  Bin [31m0[m -> [32m123545[m bytes
+ FRONTEND/electron-app/build/icon.png               |  Bin [31m0[m -> [32m35949[m bytes
+ FRONTEND/electron-app/dev-app-update.yml           |    3 [32m+[m
+ FRONTEND/electron-app/electron-builder.yml         |   43 [32m+[m
+ FRONTEND/electron-app/electron.vite.config.ts      |   20 [32m+[m
+ FRONTEND/electron-app/eslint.config.mjs            |   32 [32m+[m
+ FRONTEND/electron-app/package-lock.json            | 9473 [32m++++++++++++++++++++[m
+ FRONTEND/electron-app/package.json                 |   49 [32m+[m
+ FRONTEND/electron-app/resources/icon.png           |  Bin [31m0[m -> [32m35949[m bytes
+ FRONTEND/electron-app/src/main/index.ts            |   74 [32m+[m
+ FRONTEND/electron-app/src/preload/index.d.ts       |    8 [32m+[m
+ FRONTEND/electron-app/src/preload/index.ts         |   22 [32m+[m
+ FRONTEND/electron-app/src/renderer/index.html      |   17 [32m+[m
+ FRONTEND/electron-app/src/renderer/src/App.tsx     |   35 [32m+[m
+ .../electron-app/src/renderer/src/assets/base.css  |   67 [32m+[m
+ .../src/renderer/src/assets/electron.svg           |   10 [32m+[m
+ .../electron-app/src/renderer/src/assets/main.css  |  171 [32m+[m
+ .../src/renderer/src/assets/wavy-lines.svg         |   25 [32m+[m
+ .../src/renderer/src/components/Versions.tsx       |   15 [32m+[m
+ FRONTEND/electron-app/src/renderer/src/env.d.ts    |    1 [32m+[m
+ FRONTEND/electron-app/src/renderer/src/main.tsx    |   11 [32m+[m
+ FRONTEND/electron-app/tsconfig.json                |    4 [32m+[m
+ FRONTEND/electron-app/tsconfig.node.json           |    8 [32m+[m
+ FRONTEND/electron-app/tsconfig.web.json            |   19 [32m+[m
+ FRONTEND/package-lock.json                         |    6 [32m+[m
+ 35 files changed, 10237 insertions(+)
+
+--- COMMIT: 95ceded | 2025-10-18 | remove : removendo package errado ---
+ FRONTEND/package-lock.json | 6 [31m------[m
+ 1 file changed, 6 deletions(-)
+
+--- COMMIT: 9b22279 | 2025-10-20 | feat: adicionar suporte para upload de PDF e extração de texto no backend ---
+ BACKEND/__pycache__/main.cpython-313.pyc       | Bin [31m0[m -> [32m2018[m bytes
+ BACKEND/main.py                                |  60 [32m++++++++++++[m
+ FRONTEND/electron-app/package-lock.json        |  60 [32m+++++++[m[31m-----[m
+ FRONTEND/electron-app/package.json             |   1 [32m+[m
+ FRONTEND/electron-app/src/renderer/index.html  |   2 [32m+[m[31m-[m
+ FRONTEND/electron-app/src/renderer/src/App.tsx | 125 [32m+++++++++++++++++++[m[31m------[m
+ 6 files changed, 199 insertions(+), 49 deletions(-)
+
+--- COMMIT: e1fa6dc | 2025-10-21 | feat(login e auth): Implementação do sistema de autenticação JWT com login e logout. ---
+ BACKEND/.env.example                               |  15 [32m++[m
+ BACKEND/__pycache__/main.cpython-313.pyc           | Bin [31m2018[m -> [32m2520[m bytes
+ .../__pycache__/auth_controller.cpython-313.pyc    | Bin [31m0[m -> [32m2788[m bytes
+ BACKEND/controllers/auth_controller.py             |  74 [32m++++++[m
+ BACKEND/main.py                                    |  27 [32m++[m[31m-[m
+ .../__pycache__/auth_middleware.cpython-313.pyc    | Bin [31m0[m -> [32m2041[m bytes
+ BACKEND/middlewares/auth_middleware.py             |  44 [32m++++[m
+ BACKEND/models/__pycache__/user.cpython-313.pyc    | Bin [31m0[m -> [32m1757[m bytes
+ BACKEND/models/user.py                             |  27 [32m+++[m
+ BACKEND/requirements.txt                           |  16 [32m++[m
+ BACKEND/routes/__pycache__/routes.cpython-313.pyc  | Bin [31m0[m -> [32m541[m bytes
+ BACKEND/routes/routes.py                           |   8 [32m+[m
+ .../__pycache__/auth_service.cpython-313.pyc       | Bin [31m0[m -> [32m4438[m bytes
+ BACKEND/services/auth_service.py                   |  93 [32m++++++++[m
+ FRONTEND/electron-app/src/renderer/src/App.tsx     | 125 [32m+++[m[31m--------[m
+ .../electron-app/src/renderer/src/assets/login.css | 128 [32m+++++++++++[m
+ .../src/renderer/src/components/Dashboard.tsx      |  73 [32m++++++[m
+ .../src/renderer/src/components/Login.tsx          |  81 [32m+++++++[m
+ .../src/renderer/src/components/PdfUpload.tsx      | 168 [32m++++++++++++++[m
+ .../src/renderer/src/contexts/AuthContext.tsx      |  83 [32m+++++++[m
+ .../src/renderer/src/services/api.service.ts       |  66 [32m++++++[m
+ .../src/renderer/src/services/auth.service.ts      |  87 [32m++++++++[m
+ .../src/renderer/src/types/auth.types.ts           |  20 [32m++[m
+ docs/auth/README_AUTH.md                           | 247 [32m+++++++++++++++++++++[m
+ docs/auth/SETUP_AUTH.md                            | 191 [32m++++++++++++++++[m
+ 25 files changed, 1472 insertions(+), 101 deletions(-)
+
+--- COMMIT: c67745e | 2025-10-21 | feat: estilizar tela de login e dashboard ---
+ FRONTEND/electron-app/src/renderer/index.html      |   5 [32m+[m[31m-[m
+ .../electron-app/src/renderer/src/assets/base.css  |  67 [31m----[m
+ .../electron-app/src/renderer/src/assets/login.css | 128 [31m-------[m
+ .../electron-app/src/renderer/src/assets/logo.svg  |   1 [32m+[m
+ .../electron-app/src/renderer/src/assets/main.css  | 171 [31m----------[m
+ .../src/renderer/src/components/Dashboard.tsx      | 287 [32m+++++++++++++[m[31m---[m
+ .../src/renderer/src/components/Login.tsx          | 119 [32m++++[m[31m---[m
+ .../src/renderer/src/components/PdfUpload.tsx      | 142 [32m++++[m[31m----[m
+ .../src/renderer/src/components/ThemeToggle.tsx    |  34 [32m++[m
+ FRONTEND/electron-app/src/renderer/src/main.tsx    |   6 [32m+[m[31m-[m
+ .../renderer/src/styles/components/Dashboard.css   | 374 [32m+++++++++++++++++++++[m
+ .../src/renderer/src/styles/components/Login.css   | 256 [32m++++++++++++++[m
+ .../renderer/src/styles/components/PdfUpload.css   |  96 [32m++++++[m
+ .../electron-app/src/renderer/src/styles/theme.css | 207 [32m++++++++++++[m
+ 14 files changed, 1344 insertions(+), 549 deletions(-)
+
+--- COMMIT: fabec8d | 2025-10-23 | feat : atualizando css da tela de login ---
+ .../src/renderer/src/components/Login.tsx          |   4 [32m+[m[31m--[m
+ .../src/renderer/src/styles/components/Login.css   |  40 [32m++++++++++++++[m[31m-------[m
+ pdf/62969.pdf                                      | Bin [31m0[m -> [32m133331[m bytes
+ 3 files changed, 29 insertions(+), 15 deletions(-)
+
+--- COMMIT: 9b6a871 | 2025-10-23 | feat : adicionando contexto da aplicaçao para o copilot ---
+ docs/context/agent.md | 187 [32m++++++++++++++++++++++++++++++++++++++++++++++++++[m
+ 1 file changed, 187 insertions(+)
+
+--- COMMIT: 12833f7 | 2025-10-23 | feat(pdf): adicionar extração de texto de PDF usando Bounding Box e atualizar resposta do backend ---
+ .gitignore                                         |  96 [32m+++++++++++++++++++++[m
+ BACKEND/__pycache__/main.cpython-313.pyc           | Bin [31m2520[m -> [32m2814[m bytes
+ BACKEND/main.py                                    |  36 [32m+++++[m[31m---[m
+ BACKEND/utils/__init__.py                          |   7 [32m++[m
+ BACKEND/utils/pdf_processor.py                     |  81 [32m+++++++++++++++++[m
+ .../src/renderer/src/components/PdfUpload.tsx      |  20 [32m++++[m[31m-[m
+ 6 files changed, 227 insertions(+), 13 deletions(-)
+
+--- COMMIT: 4c09954 | 2025-10-23 | feat(pdf): extrair texto de todas as páginas de um PDF e atualizar a resposta do backend e a exibição do frontend ---
+ BACKEND/__pycache__/main.cpython-313.pyc           | Bin [31m2814[m -> [32m2638[m bytes
+ BACKEND/main.py                                    |  21 [32m++++[m[31m---------[m
+ .../src/renderer/src/components/PdfUpload.tsx      |  35 [32m+++++++++++++++++++[m[31m--[m
+ 3 files changed, 38 insertions(+), 18 deletions(-)
+
+--- COMMIT: 1e8e171 | 2025-10-23 | feat(pdf): adicionar suporte para múltiplas bounding boxes na extração de texto de PDFs ---
+ BACKEND/__pycache__/main.cpython-313.pyc           | Bin [31m2638[m -> [32m3099[m bytes
+ BACKEND/main.py                                    |  36 [32m++++[m[31m--[m
+ BACKEND/utils/pdf_processor.py                     |  38 [32m++++++[m
+ .../src/renderer/src/components/PdfUpload.tsx      | 134 [32m++++++++++++++++[m[31m-----[m
+ 4 files changed, 172 insertions(+), 36 deletions(-)
+
+--- COMMIT: 5c94dce | 2025-10-23 | feat(pdf): adicionar suporte a coordenadas alternativas na extração de texto de PDFs ---
+ BACKEND/__pycache__/main.cpython-313.pyc           | Bin [31m3099[m -> [32m3199[m bytes
+ BACKEND/main.py                                    |  13 [32m+++++++[m[31m--[m
+ BACKEND/utils/pdf_processor.py                     |  32 [32m++++++++++++++++[m[31m-----[m
+ .../src/renderer/src/components/PdfUpload.tsx      |   8 [32m++++++[m
+ 4 files changed, 44 insertions(+), 9 deletions(-)
+
+--- COMMIT: c78df7a | 2025-10-27 | doc(pdf): adicionar documentação detalhada sobre a leitura e extração de texto de PDFs ---
+ docs/services/readerPdfs/leituraPdfs.md | 143 [32m++++++++++++++++++++++++++++++++[m
+ 1 file changed, 143 insertions(+)
+
+--- COMMIT: fed016a | 2025-10-27 | feat(export): adicionar endpoint para exportação de dados extraídos em PDF e DOCX, criar funções para gerar arquivos PDF e DOCX a partir de dados extraídos ---
+ BACKEND/__pycache__/main.cpython-313.pyc           | Bin [31m3199[m -> [32m4888[m bytes
+ BACKEND/main.py                                    |  41 [32m++++++++[m[31m-[m
+ BACKEND/requirements.txt                           |   2 [32m+[m
+ BACKEND/services/export_service.py                 |  84 [32m++++++++++++++++++[m
+ .../src/renderer/src/components/PdfUpload.tsx      |  18 [32m+++[m[31m-[m
+ .../src/renderer/src/components/TwoInOneButton.tsx |  64 [32m++++++++++++++[m
+ .../src/renderer/src/components/ui/Activity.tsx    |  12 [32m+++[m
+ .../renderer/src/styles/components/PdfUpload.css   |  39 [32m++++++++[m
+ docs/services/export/exportData.md                 |  98 [32m+++++++++++++++++++++[m
+ 9 files changed, 354 insertions(+), 4 deletions(-)
+
+--- COMMIT: 81f71a3 | 2025-10-27 | feat(ui): estilizar botao de upload de pdf ou docx ---
+ FRONTEND/electron-app/package-lock.json            | 13 [32m++++++[m[31m--[m
+ FRONTEND/electron-app/package.json                 |  1 [32m+[m
+ .../src/renderer/src/components/TwoInOneButton.tsx | 29 [32m++++++++++++++[m[31m---[m
+ .../renderer/src/styles/components/PdfUpload.css   | 36 [32m++++++++++++++++++++++[m
+ 4 files changed, 73 insertions(+), 6 deletions(-)
+
+--- COMMIT: 625d413 | 2025-10-27 | feat(pdf): adicionar agrupamento de dados extraídos em arrays e exibição em tabela ---
+ BACKEND/__pycache__/main.cpython-313.pyc           | Bin [31m4888[m -> [32m6186[m bytes
+ BACKEND/main.py                                    |  45 [32m+++++[m[31m-[m
+ .../src/renderer/src/components/PdfUpload.tsx      | 170 [32m++++++++++[m[31m-----------[m
+ .../renderer/src/styles/components/PdfUpload.css   |  26 [32m++++[m
+ 4 files changed, 152 insertions(+), 89 deletions(-)
+
+--- COMMIT: 0b1a737 | 2025-11-01 | feat(parser): adicionar classe TextParser para extrair dados estruturados de strings e integrar ao fluxo de upload feat(ui): criar componente DataCard para exibir dados parseados de forma estruturada ---
+ BACKEND/__pycache__/main.cpython-313.pyc           | Bin [31m6186[m -> [32m6326[m bytes
+ BACKEND/main.py                                    |   4 [32m+[m
+ BACKEND/utils/text_parser.py                       |  92 [32m+++++++++++++++++++++[m
+ .../src/renderer/src/components/DataCard.tsx       |  48 [32m+++++++++++[m
+ .../src/renderer/src/components/PdfUpload.tsx      |  22 [32m++++[m[31m-[m
+ .../renderer/src/styles/components/DataCard.css    |  72 [32m++++++++++++++++[m
+ 6 files changed, 234 insertions(+), 4 deletions(-)
+
+--- COMMIT: 3424a8d | 2025-11-10 | feat: criando executavel da aplicação ---
+ BACKEND/main.py                                    |  25 [32m+[m[31m-[m
+ BACKEND/requirements.txt                           |   1 [32m+[m
+ .../resources/backend/alphabeto_backend.exe        | Bin [31m0[m -> [32m47597081[m bytes
+ FRONTEND/electron-app/src/main/index.ts            |  83 [32m++++[m
+ alphabeto_backend.spec                             |  60 [32m+++[m
+ build-backend.ps1                                  | 100 [32m++++[m
+ docs/download/GUIA_CRIACAO_EXECUTAVEL.md           | 411 [32m++++++++++++++++[m
+ docs/escopos/escopo.txt                            | 128 [32m+++++[m
+ docs/escopos/guia.txt                              | 117 [32m+++++[m
+ docs/escopos/passo-passo.txt                       | 537 [32m+++++++++++++++++++++[m
+ 10 files changed, 1461 insertions(+), 1 deletion(-)
+
+--- COMMIT: 4e1f3b7 | 2025-11-10 | feat: add mais pdfs ---
+ pdf/63346.pdf   | Bin [31m0[m -> [32m73093[m bytes
+ pdf/63352AB.pdf | Bin [31m0[m -> [32m58554[m bytes
+ 2 files changed, 0 insertions(+), 0 deletions(-)
+
+--- COMMIT: 1656738 | 2025-11-10 | feat(parser): adicionar método parse_ntp_values para extrair valores N, T e P da string NTP ---
+ BACKEND/__pycache__/main.cpython-313.pyc           | Bin [31m6326[m -> [32m6844[m bytes
+ BACKEND/utils/text_parser.py                       |  54 [32m+++++++++++++++++++[m[31m--[m
+ .../src/renderer/src/components/DataCard.tsx       |   7 [32m++[m[31m-[m
+ .../src/renderer/src/components/PdfUpload.tsx      |   3 [32m++[m
+ 4 files changed, 59 insertions(+), 5 deletions(-)
+
+--- COMMIT: cf95d96 | 2025-11-10 | feat(parser): atualizar método parse_ntp_values para extrair TAMANHO e QUANTIDADE da string NTP ---
+ BACKEND/utils/text_parser.py                       | 36 [32m+++++++++++[m[31m-----------[m
+ .../src/renderer/src/components/DataCard.tsx       |  8 [32m++[m[31m---[m
+ .../src/renderer/src/components/PdfUpload.tsx      |  4 [32m+[m[31m--[m
+ 3 files changed, 24 insertions(+), 24 deletions(-)
+
+--- COMMIT: 8444160 | 2025-11-10 | feat: adicionando modulo inicial de calculos ---
+ BACKEND/controllers/calculo_controller.py          | 287 [32m+++++++++++[m
+ BACKEND/database.db                                | Bin [31m0[m -> [32m12288[m bytes
+ BACKEND/models/calculo.py                          |  85 [32m++++[m
+ BACKEND/models/pedido.py                           |  41 [32m++[m
+ BACKEND/models/risco.py                            |  83 [32m++++[m
+ BACKEND/repository/risco_repository.py             | 279 [32m+++++++++++[m
+ BACKEND/routes/__pycache__/routes.cpython-313.pyc  | Bin [31m541[m -> [32m667[m bytes
+ BACKEND/routes/routes.py                           |   4 [32m+[m
+ BACKEND/services/calculo_service.py                | 294 [32m+++++++++++[m
+ FRONTEND/electron-app/src/renderer/src/App.tsx     |   9 [32m+[m[31m-[m
+ .../src/renderer/src/components/Calculos.tsx       | 226 [32m+++++++++[m
+ .../src/renderer/src/components/Dashboard.tsx      |  13 [32m+[m
+ .../src/renderer/src/components/RiscoForm.tsx      | 374 [32m++++++++++++++[m
+ .../renderer/src/components/SimularProducao.tsx    | 345 [32m+++++++++++++[m
+ .../src/renderer/src/contexts/CalculoContext.tsx   | 211 [32m++++++++[m
+ .../src/renderer/src/services/calculo.service.ts   | 292 [32m+++++++++++[m
+ .../renderer/src/styles/components/Calculos.css    | 270 [32m+++++++++++[m
+ .../renderer/src/styles/components/RiscoForm.css   | 263 [32m++++++++++[m
+ .../src/styles/components/SimularProducao.css      | 336 [32m+++++++++++++[m
+ docs/GUIA_RAPIDO.md                                | 317 [32m++++++++++++[m
+ docs/MODULO_CALCULOS.md                            | 540 [32m+++++++++++++++++++++[m
+ 21 files changed, 4268 insertions(+), 1 deletion(-)
+
+--- COMMIT: 86d7d6f | 2025-11-30 | feat: atualizar parser para extrair dados de NTP e ajustar componentes para novos campos ---
+ BACKEND/database.db                                | Bin [31m12288[m -> [32m12288[m bytes
+ BACKEND/utils/text_parser.py                       |  49 [32m++++++[m[31m----[m
+ .../src/renderer/src/components/DataCard.tsx       |  18 [32m++[m[31m--[m
+ .../src/renderer/src/components/PdfUpload.tsx      | 106 [32m++++++++++++++++++++[m[31m-[m
+ .../src/renderer/src/components/RiscoForm.tsx      |  42 [32m+++++++[m[31m-[m
+ .../src/renderer/src/contexts/PdfDataContext.tsx   |  46 [32m+++++++++[m
+ 6 files changed, 229 insertions(+), 32 deletions(-)
+
+--- COMMIT: 71bd589 | 2025-11-30 | feat: add feature de calculo medio por peça ---
+ BACKEND/__pycache__/main.cpython-313.pyc           | Bin [31m6844[m -> [32m7289[m bytes
+ BACKEND/controllers/risco_corte_controller.py      | 192 [32m+++++++[m
+ BACKEND/database.db                                | Bin [31m12288[m -> [32m53248[m bytes
+ BACKEND/main.py                                    |  34 [32m+[m[31m-[m
+ BACKEND/models/risco_corte.py                      |  91 [32m++++[m
+ BACKEND/repository/risco_corte_repository.py       | 222 [32m++++++++[m
+ BACKEND/routes/__pycache__/routes.cpython-313.pyc  | Bin [31m667[m -> [32m802[m bytes
+ BACKEND/routes/routes.py                           |   4 [32m+[m
+ BACKEND/services/risco_corte_service.py            | 216 [32m++++++++[m
+ FRONTEND/electron-app/package-lock.json            |  26 [32m+[m
+ FRONTEND/electron-app/package.json                 |   8 [32m+[m[31m-[m
+ FRONTEND/electron-app/src/main/index.ts            |   8 [32m+[m[31m-[m
+ .../renderer/src/components/CalculoMedioPeca.tsx   | 577 [32m+++++++++++++++++++++[m
+ .../src/renderer/src/components/Dashboard.tsx      |  65 [32m+[m[31m--[m
+ .../renderer/src/components/HistoricoRiscos.tsx    | 297 [32m+++++++++++[m
+ .../src/renderer/src/contexts/AuthContext.tsx      |  13 [32m+[m[31m-[m
+ .../renderer/src/contexts/RiscoCorteContext.tsx    | 191 [32m+++++++[m
+ .../src/renderer/src/services/api.service.ts       |  17 [32m+[m[31m-[m
+ .../src/styles/components/CalculoMedioPeca.css     | 433 [32m++++++++++++++++[m
+ .../renderer/src/styles/components/Dashboard.css   |   6 [32m+[m
+ .../src/styles/components/HistoricoRiscos.css      | 497 [32m++++++++++++++++++[m
+ 21 files changed, 2847 insertions(+), 50 deletions(-)
+
+--- COMMIT: ffd5fbd | 2025-12-01 | feat: implement distribution service and types for fabric distribution module ---
+ BACKEND/.fase1_completa.md                         |  108 [32m++[m
+ BACKEND/.fase2_completa.md                         |  199 [32m++++[m
+ BACKEND/controllers/distribuicao_controller.py     |  157 [32m+++[m
+ BACKEND/controllers/risco_corte_controller.py      |   20 [32m+[m
+ BACKEND/database.db                                |  Bin [31m53248[m -> [32m65536[m bytes
+ BACKEND/models/distribuicao.py                     |  121 [32m+++[m
+ BACKEND/models/risco_corte.py                      |   26 [32m+[m
+ BACKEND/repository/risco_corte_repository.py       |   20 [32m+[m[31m-[m
+ BACKEND/routes/__pycache__/routes.cpython-313.pyc  |  Bin [31m802[m -> [32m939[m bytes
+ BACKEND/routes/routes.py                           |    4 [32m+[m
+ BACKEND/services/distribuicao_service.py           |  650 [32m++++++++++++[m
+ BACKEND/services/risco_corte_service.py            |   25 [32m+[m[31m-[m
+ BACKEND/test_distribuicao_service.py               |  652 [32m++++++++++++[m
+ BACKEND/test_parser_ntp.py                         |   95 [32m++[m
+ BACKEND/utils/text_parser.py                       |   51 [32m+[m[31m-[m
+ .../src/renderer/src/components/Dashboard.tsx      |   11 [32m+[m[31m-[m
+ .../src/renderer/src/components/Distribuicao.tsx   |  821 [32m+++++++++++++++[m
+ .../renderer/src/services/distribuicao.service.ts  |  148 [32m+++[m
+ .../src/styles/components/Distribuicao.css         | 1106 [32m++++++++++++++++++++[m
+ .../src/renderer/src/types/distribuicao.types.ts   |   76 [32m++[m
+ 20 files changed, 4281 insertions(+), 9 deletions(-)
+
+--- COMMIT: e6b43e3 | 2025-12-09 | feat: aprimorar estilos e responsividade nos componentes de Cálculo Médio por Peça e Distribuição ---
+ .../renderer/src/components/CalculoMedioPeca.tsx   |   9 [32m+[m[31m-[m
+ .../src/renderer/src/components/Distribuicao.tsx   |  30 [32m++[m[31m---[m
+ .../src/styles/components/CalculoMedioPeca.css     |  62 [32m++++++[m[31m---[m
+ .../src/styles/components/Distribuicao.css         |  80 [32m+++++++++[m[31m---[m
+ .../src/styles/components/HistoricoRiscos.css      | 142 [32m++++++++++++++++++++[m[31m-[m
+ 5 files changed, 263 insertions(+), 60 deletions(-)
+
+--- COMMIT: 6aeff52 | 2025-12-14 | feat: add support for multiple model calculations in RiscoCorteService and frontend ---
+ BACKEND/__pycache__/main.cpython-313.pyc           | Bin [31m7289[m -> [32m8330[m bytes
+ BACKEND/controllers/risco_corte_controller.py      |  57 [32m++[m[31m-[m
+ BACKEND/database.db                                | Bin [31m65536[m -> [32m77824[m bytes
+ BACKEND/main.py                                    |  23 [32m++[m
+ BACKEND/models/risco_corte.py                      |  49 [32m+++[m
+ BACKEND/services/risco_corte_service.py            |  90 [32m++++[m[31m-[m
+ BACKEND/utils/text_parser.py                       | 125 [32m++++++[m[31m-[m
+ .../renderer/src/components/CalculoMedioPeca.tsx   | 407 [32m++++++++++++++++[m[31m-----[m
+ .../renderer/src/contexts/RiscoCorteContext.tsx    |  68 [32m++++[m
+ .../src/styles/components/CalculoMedioPeca.css     | 229 [32m++++++++++++[m
+ 10 files changed, 961 insertions(+), 87 deletions(-)
+
+--- COMMIT: 9367076 | 2025-12-15 | feat: adicionar suporte para upload e visualização de PDFs em base64 nos cálculos de risco de corte ---
+ BACKEND/controllers/risco_corte_controller.py      |  50 [32m+++++++++++[m[31m---[m
+ BACKEND/database.db                                | Bin [31m77824[m -> [32m438272[m bytes
+ BACKEND/models/risco_corte.py                      |  12 [32m++++[m
+ BACKEND/repository/risco_corte_repository.py       |  41 [32m+++++++++[m[31m---[m
+ BACKEND/services/risco_corte_service.py            |  38 [32m++++++[m[31m-----[m
+ FRONTEND/electron-app/src/renderer/index.html      |   2 [32m+[m[31m-[m
+ .../renderer/src/components/CalculoMedioPeca.tsx   |  29 [32m+++++++[m[31m--[m
+ .../renderer/src/components/HistoricoRiscos.tsx    |  72 [32m++++++++++++++++++++[m[31m-[m
+ .../renderer/src/contexts/RiscoCorteContext.tsx    |   3 [32m+[m
+ .../src/styles/components/HistoricoRiscos.css      |  55 [32m++++++++++++++++[m
+ 10 files changed, 262 insertions(+), 40 deletions(-)
+
+--- COMMIT: e787d1f | 2025-12-15 | refactor: removendo e depreciando codigos obsoletos ---
+ BACKEND/__pycache__/main.cpython-313.pyc           | Bin [31m8330[m -> [32m6732[m bytes
+ BACKEND/{models => _deprecated}/calculo.py         |   0
+ .../calculo_controller.py                          |   0
+ .../{services => _deprecated}/calculo_service.py   |   0
+ .../{services => _deprecated}/export_service.py    |   0
+ BACKEND/{models => _deprecated}/pedido.py          |   0
+ BACKEND/{models => _deprecated}/risco.py           |   0
+ .../risco_repository.py                            |   0
+ BACKEND/database.db                                | Bin [31m438272[m -> [32m798720[m bytes
+ BACKEND/main.py                                    |  36 [31m---------------------[m
+ BACKEND/routes/__pycache__/routes.cpython-313.pyc  | Bin [31m939[m -> [32m813[m bytes
+ BACKEND/routes/routes.py                           |   4 [31m---[m
+ FRONTEND/electron-app/src/renderer/src/App.tsx     |   9 [32m+[m[31m-----[m
+ .../src/renderer/src/components/Dashboard.tsx      |  30 [32m+++++[m[31m------------[m
+ .../src/components/{ => _deprecated}/Calculos.tsx  |   0
+ .../src/components/{ => _deprecated}/DataCard.tsx  |   0
+ .../src/components/{ => _deprecated}/PdfUpload.tsx |   0
+ .../src/components/{ => _deprecated}/RiscoForm.tsx |   0
+ .../{ => _deprecated}/SimularProducao.tsx          |   0
+ .../{ => _deprecated}/TwoInOneButton.tsx           |   0
+ .../contexts/{ => _deprecated}/CalculoContext.tsx  |   0
+ .../contexts/{ => _deprecated}/PdfDataContext.tsx  |   0
+ .../services/{ => _deprecated}/calculo.service.ts  |   0
+ .../components/{ => _deprecated}/Calculos.css      |   0
+ .../components/{ => _deprecated}/DataCard.css      |   0
+ .../components/{ => _deprecated}/PdfUpload.css     |   0
+ .../components/{ => _deprecated}/RiscoForm.css     |   0
+ .../{ => _deprecated}/SimularProducao.css          |   0
+ 28 files changed, 9 insertions(+), 70 deletions(-)
+
+--- COMMIT: 64c79aa | 2025-12-15 | feat: Implementar histórico de distribuições de tecido ---
+ BACKEND/controllers/distribuicao_controller.py     | 149 [32m+++++[m[31m-[m
+ BACKEND/database.db                                | Bin [31m798720[m -> [32m798720[m bytes
+ BACKEND/models/distribuicao_historico.py           |  83 [32m++++[m
+ .../distribuicao_historico_repository.py           | 268 [32m++++++++++[m
+ .../src/renderer/src/components/Dashboard.tsx      |  13 [32m+[m
+ .../src/renderer/src/components/Distribuicao.tsx   |  91 [32m+++[m[31m-[m
+ .../src/components/HistoricoDistribuicao.tsx       | 340 [32m+++++++++++++[m
+ .../renderer/src/services/distribuicao.service.ts  |  78 [32m++[m[31m-[m
+ .../styles/components/HistoricoDistribuicao.css    | 551 [32m+++++++++++++++++++++[m
+ .../src/renderer/src/types/distribuicao.types.ts   |  61 [32m+++[m
+ 10 files changed, 1631 insertions(+), 3 deletions(-)
+
+--- COMMIT: 7825275 | 2025-12-16 | feat: renomear campo largura_arredondada para comprimento_arredondado e atualizar lógica de cálculo ---
+ BACKEND/database.db                                | Bin [31m798720[m -> [32m1540096[m bytes
+ .../migrations/rename_largura_to_comprimento.py    |  66 [32m++++++++++++++++[m
+ BACKEND/models/risco_corte.py                      |  22 [32m+++++[m[31m-[m
+ BACKEND/services/risco_corte_service.py            |   6 [32m+[m[31m-[m
+ BACKEND/test_distribuicao_service.py               |  14 [32m++[m[31m--[m
+ .../renderer/src/components/CalculoMedioPeca.tsx   |  14 [32m++[m[31m--[m
+ .../renderer/src/components/HistoricoRiscos.tsx    |   4 [32m+[m[31m-[m
+ .../renderer/src/contexts/RiscoCorteContext.tsx    |   2 [32m+[m[31m-[m
+ medidas_obtidas.json                               |  86 [32m+++++++++++++++++++++[m
+ 9 files changed, 193 insertions(+), 21 deletions(-)
+
+--- COMMIT: f467e1f | 2025-12-16 | feat: atualizar descrição do cálculo de peso total em kg e ajustar lógica de conversão ---
+ BACKEND/database.db                     | Bin [31m1540096[m -> [32m1540096[m bytes
+ BACKEND/models/risco_corte.py           |   5 [32m++++[m[31m-[m
+ BACKEND/services/risco_corte_service.py |   4 [32m++[m[31m--[m
+ 3 files changed, 6 insertions(+), 3 deletions(-)
+
+--- COMMIT: 21f1397 | 2025-12-16 | feat: Implement multi-grade support in Risco Corte model and services ---
+ .gitignore                                         |   7 [32m+[m[31m-[m
+ 2.json                                             |  70 [32m+++++++++++[m
+ BACKEND/__pycache__/main.cpython-313.pyc           | Bin [31m6732[m -> [32m6736[m bytes
+ BACKEND/controllers/distribuicao_controller.py     |   8 [32m+[m[31m-[m
+ BACKEND/database.db                                | Bin [31m1540096[m -> [32m2105344[m bytes
+ BACKEND/main.py                                    |   2 [32m+[m[31m-[m
+ BACKEND/models/risco_corte.py                      |  65 [32m+++++++++[m[31m-[m
+ BACKEND/services/distribuicao_service.py           |  47 [32m+[m[31m------[m
+ BACKEND/services/risco_corte_service.py            |  27 [32m+++[m[31m-[m
+ BACKEND/utils/text_parser.py                       | 127 [32m+++++++++++++++[m[31m----[m
+ .../renderer/src/components/CalculoMedioPeca.tsx   | 103 [32m+++++++++++++[m[31m---[m
+ .../src/renderer/src/components/Distribuicao.tsx   | 136 [32m++++++++++++++++++[m[31m---[m
+ .../renderer/src/contexts/RiscoCorteContext.tsx    |  14 [32m+++[m
+ medidas_obtidas.json                               |  78 [32m++++++[m[31m------[m
+ 14 files changed, 528 insertions(+), 156 deletions(-)
+
+--- COMMIT: dc0151a | 2025-12-16 | feat: adicionar suporte a multi-grades e otimizar lógica de distribuição ---
+ BACKEND/database.db                                | Bin [31m2105344[m -> [32m2105344[m bytes
+ BACKEND/models/risco_corte.py                      |  53 [32m++++[m[31m--[m
+ BACKEND/services/distribuicao_service.py           | 179 [32m+++++++++++++++[m[31m------[m
+ BACKEND/services/risco_corte_service.py            |   9 [32m+[m[31m-[m
+ .../src/renderer/src/components/Distribuicao.tsx   |  26 [32m++[m[31m-[m
+ 5 files changed, 202 insertions(+), 65 deletions(-)
+
+--- COMMIT: d68f56c | 2025-12-17 | Refactor code structure for improved readability and maintainability ---
+ BACKEND/database.db                                | Bin [31m2105344[m -> [32m2105344[m bytes
+ .../src/renderer/src/components/Distribuicao.tsx   | 233 [32m+++++[m[31m---[m
+ .../src/styles/components/Distribuicao.css         | 337 [32m+++++++++++[m
+ .../src/renderer/src/types/distribuicao.types.ts   |  10 [32m+[m
+ docs/atas/ata_visita_16122025.md                   |  42 [32m++[m
+ docs/atas/ata_visita_16122025.pdf                  | Bin [31m0[m -> [32m116890[m bytes
+ docs/sistema/Documentacao_sistema_de_risco.md      | 627 [32m+++++++++++++++++++++[m
+ docs/sistema/Documentacao_sistema_de_risco.pdf     | Bin [31m0[m -> [32m198517[m bytes
+ 8 files changed, 1177 insertions(+), 72 deletions(-)
+
+--- COMMIT: ea2e0f6 | 2025-12-20 | feat: aprimorar lógica de redistribuição proporcional com Método de Maiores Restos ---
+ BACKEND/database.db                      | Bin [31m2105344[m -> [32m2105344[m bytes
+ BACKEND/services/distribuicao_service.py | 122 [32m++++++++++++++++++++++++[m[31m-------[m
+ 2 files changed, 95 insertions(+), 27 deletions(-)
+
+--- COMMIT: 756bdc4 | 2025-12-20 | feat: corrigir fluxo de dados em cenário de escassez e gerar plano de corte ---
+ BACKEND/.correcao_fluxo_escassez.md      | 189 [32m++++++++++++++++++++++++++++[m
+ BACKEND/database.db                      | Bin [31m2105344[m -> [32m2105344[m bytes
+ BACKEND/services/distribuicao_service.py | 207 [32m++++++++++++++++++++++++[m[31m-------[m
+ 3 files changed, 350 insertions(+), 46 deletions(-)
+
+--- COMMIT: 757075f | 2025-12-28 | Refactor Login component and enhance styles across multiple components ---
+ BACKEND/database.db                                | Bin [31m2105344[m -> [32m2105344[m bytes
+ .../__pycache__/auth_service.cpython-313.pyc       | Bin [31m4438[m -> [32m4185[m bytes
+ BACKEND/services/auth_service.py                   |   9 [32m+[m[31m-[m
+ BACKEND/services/distribuicao_service.py           | 203 [32m+++++++++[m[31m-------[m
+ FRONTEND/electron-app/resources/logo.svg           |   1 [32m+[m
+ FRONTEND/electron-app/src/main/index.ts            |   2 [32m+[m[31m-[m
+ .../renderer/src/components/CalculoMedioPeca.tsx   | 197 [32m++++++++++++[m[31m---[m
+ .../src/renderer/src/components/Distribuicao.tsx   |  84 [32m+++[m[31m----[m
+ .../src/components/HistoricoDistribuicao.tsx       |   2 [32m+[m[31m-[m
+ .../renderer/src/components/HistoricoRiscos.tsx    |  79 [32m+++++[m[31m-[m
+ .../src/renderer/src/components/Login.tsx          |  15 [31m--[m
+ .../src/styles/components/CalculoMedioPeca.css     | 238 [32m+++++++++++++++++[m[31m-[m
+ .../src/styles/components/Distribuicao.css         | 269 [32m++++++++++++[m[31m---------[m
+ .../styles/components/HistoricoDistribuicao.css    | 256 [32m++++++++++++[m[31m--------[m
+ .../src/styles/components/HistoricoRiscos.css      |  87 [32m+++++[m[31m--[m
+ docs/GUIA_RAPIDO.md                                |   1 [32m+[m
+ 16 files changed, 1012 insertions(+), 431 deletions(-)
+
+--- COMMIT: f96d38e | 2026-01-04 | feat: atualizar tabela comparativa para layout transposto e melhorar estilos dos cartões de risco ---
+ BACKEND/database.db                                | Bin [31m2105344[m -> [32m2105344[m bytes
+ .../src/renderer/src/components/Distribuicao.tsx   | 146 [32m++++++++[m[31m------[m
+ .../src/styles/components/Distribuicao.css         | 218 [32m+++++++++++++++[m[31m------[m
+ 3 files changed, 250 insertions(+), 114 deletions(-)
+
+--- COMMIT: 52bbc40 | 2026-01-04 | feat: implementar motor de alocação inteligente de riscos e integrar ao serviço de distribuição ---
+ BACKEND/database.db                                | Bin [31m2105344[m -> [32m2105344[m bytes
+ BACKEND/models/distribuicao.py                     |   9 [32m+[m
+ BACKEND/services/alocador_riscos.py                | 613 [32m+++++++++++++++++++++[m
+ BACKEND/services/distribuicao_service.py           | 179 [32m+++[m[31m---[m
+ BACKEND/test_alocador_riscos.py                    | 552 [32m+++++++++++++++++++[m
+ .../src/renderer/src/components/Distribuicao.tsx   |  44 [32m+[m[31m-[m
+ .../src/renderer/src/types/distribuicao.types.ts   |   3 [32m+[m
+ 7 files changed, 1296 insertions(+), 104 deletions(-)
+
+--- COMMIT: 414b457 | 2026-01-04 | feat: adicionar endpoint para download de PDF anotado e implementar serviço de anotação ---
+ BACKEND/controllers/distribuicao_controller.py     |  97 [32m++++++++[m
+ BACKEND/database.db                                | Bin [31m2105344[m -> [32m2105344[m bytes
+ BACKEND/services/pdf_annotator_service.py          | 277 [32m+++++++++++++++++++++[m
+ .../src/components/HistoricoDistribuicao.tsx       |  30 [32m+++[m
+ .../renderer/src/services/distribuicao.service.ts  |  55 [32m++++[m
+ .../styles/components/HistoricoDistribuicao.css    |  18 [32m+[m[31m-[m
+ 6 files changed, 476 insertions(+), 1 deletion(-)
+
+--- COMMIT: 3bd5a9a | 2026-01-04 | feat: enhance risk cards and historical distribution styles ---
+ .../src/renderer/src/components/Distribuicao.tsx   | 131 [32m+++[m[31m--[m
+ .../src/components/HistoricoDistribuicao.tsx       | 358 [32m+++++++++[m[31m---[m
+ .../src/styles/components/Distribuicao.css         | 285 [32m++++++++[m[31m-[m
+ .../styles/components/HistoricoDistribuicao.css    | 637 [32m++++++++++++++++++++[m[31m-[m
+ 4 files changed, 1253 insertions(+), 158 deletions(-)
+
+--- COMMIT: 89fc45a | 2026-01-04 | feat: atualizar documentação do sistema de cálculo de risco para versão 1.1, incluindo nova funcionalidade de download de PDF com anotações de corte ---
+ docs/sistema/Documentacao_sistema_de_risco.md  | 150 [32m++++++++++++++++++++[m[31m-----[m
+ docs/sistema/Documentacao_sistema_de_risco.pdf | Bin [31m198517[m -> [32m223139[m bytes
+ 2 files changed, 125 insertions(+), 25 deletions(-)
+
+--- COMMIT: 7b73390 | 2026-01-08 | feat: aprimorar lógica de alocação de chapas para páginas duplas, priorizando tamanho com maior demanda e eficiência ---
+ BACKEND/database.db                 | Bin [31m2105344[m -> [32m2105344[m bytes
+ BACKEND/services/alocador_riscos.py |  48 [32m++++++++++++++[m[31m---[m
+ BACKEND/test_alocador_riscos.py     | 104 [32m+++++++++++++++++++++++++++++++++[m[31m---[m
+ 3 files changed, 137 insertions(+), 15 deletions(-)
+
+--- COMMIT: a4f2804 | 2026-01-09 | Build do projeto ---
+ BACKEND/__pycache__/main.cpython-313.pyc           | Bin [31m6736[m -> [32m7155[m bytes
+ BACKEND/database.db                                | Bin [31m2105344[m -> [32m2105344[m bytes
+ BACKEND/main.py                                    |   7 [32m++[m
+ .../distribuicao_historico_repository.py           |  15 [32m++[m[31m--[m
+ BACKEND/repository/risco_corte_repository.py       |  15 [32m++[m[31m--[m
+ BACKEND/services/distribuicao_service.py           |  84 [32m++++++++++[m[31m-----------[m
+ BACKEND/utils/__init__.py                          |   5 [32m+[m[31m-[m
+ BACKEND/utils/paths.py                             |  46 [32m+++++++++++[m
+ .../resources/backend/alphabeto_backend.exe        | Bin [31m47597081[m -> [32m43366779[m bytes
+ FRONTEND/electron-app/src/main/index.ts            |  40 [32m++++++++[m[31m--[m
+ .../renderer/src/components/CalculoMedioPeca.tsx   |   7 [32m+[m[31m-[m
+ .../src/renderer/src/components/Distribuicao.tsx   |   4 [32m+[m[31m-[m
+ FRONTEND/electron-app/tsconfig.web.json            |   6 [32m++[m
+ database.db                                        | Bin [31m0[m -> [32m32768[m bytes
+ 14 files changed, 159 insertions(+), 70 deletions(-)
+
+--- COMMIT: 0ff962e | 2026-01-09 | feat: adicionar lógica para cálculo de tara por rolo e ajustar alocação de kg disponível ---
+ BACKEND/database.db                                | Bin [31m2105344[m -> [32m2105344[m bytes
+ BACKEND/services/alocador_riscos.py                |  66 [32m++++++++++++++++++[m[31m---[m
+ .../resources/backend/alphabeto_backend.exe        | Bin [31m43366779[m -> [32m43367424[m bytes
+ .../src/renderer/src/components/Distribuicao.tsx   |  31 [32m++++++++[m[31m--[m
+ 4 files changed, 84 insertions(+), 13 deletions(-)

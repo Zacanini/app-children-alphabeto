@@ -43,6 +43,10 @@ export interface DistribuicaoResponse {
   // Novos campos para indicar aproximação
   plano_corte_aproximado?: boolean
   kg_gasto_plano_corte?: number
+  // Consumo real por tamanho (calculado via folhas × comprimento × gramatura)
+  consumo_real_por_tamanho?: Record<string, number>
+  consumo_total_real?: number
+  metodo_calculo?: 'gramatura_real' | 'media_global'
 }
 
 // ============================================
