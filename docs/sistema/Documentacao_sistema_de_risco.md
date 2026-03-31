@@ -534,6 +534,16 @@ No rodapé do modal de detalhes, você encontra o botão **"⬇️ Baixar Corte 
 - Total de chapas
 - Percentual de utilização
 - Consumo total real e média real final quando o risco tiver página dupla
+- Estratégia salva: apenas base ou base + sobra
+
+##### Variante Base + Sobra
+Quando a distribuição inicial for viável e ainda restar tecido, o módulo pode calcular uma segunda variante completa usando a sobra:
+
+- A variante base continua mostrando a distribuição original calculada
+- A variante de sobra redistribui as peças extras pelo mix original da demanda
+- O histórico salva ambas as variantes com páginas, chapas, kg e produção próprios
+- O modal de detalhes alterna entre as variantes em formato de carrossel
+- Ao abrir a variante de sobra, o sistema também mostra um consolidado final da estratégia oficial
 
 ##### Distribuição por Página
 Informações de como o risco foi utilizado:

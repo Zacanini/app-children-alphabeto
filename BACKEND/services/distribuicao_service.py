@@ -9,6 +9,8 @@ from fastapi import Depends
 from models.distribuicao import (
     DistribuicaoRequest,
     DistribuicaoResponse,
+    DistribuicaoResumoConsolidado,
+    DistribuicaoVariante,
     RiscoUtilizado
 )
 from models.risco_corte import RiscoCorteResponse, MedidaPagina
@@ -963,6 +965,151 @@ class DistribuicaoService:
         return round((total_kg_real / total_pecas_real) * 1000, 2)
 
     @staticmethod
+    def _calcular_media_real_da_distribuicao(
+        kg_gasto: float,
+        distribuicao_final: Dict[str, int]
+    ) -> Optional[float]:
+        total_pecas = sum(distribuicao_final.values())
+        if kg_gasto <= 0 or total_pecas <= 0:
+            return None
+        return round((kg_gasto / total_pecas) * 1000, 2)
+
+    @staticmethod
+    def _response_para_variante(
+        response: DistribuicaoResponse,
+        variant_kind: str,
+        display_order: int,
+        title: str,
+        description: Optional[str] = None,
+        source_variant_kind: Optional[str] = None,
+    ) -> DistribuicaoVariante:
+        return DistribuicaoVariante(
+            variant_kind=variant_kind,
+            display_order=display_order,
+            title=title,
+            description=description,
+            source_variant_kind=source_variant_kind,
+            viavel=response.viavel,
+            kg_disponivel_inicial=response.kg_disponivel_inicial,
+            perda_tecido=response.perda_tecido,
+            kg_ajustado=response.kg_ajustado,
+            kg_gasto=response.kg_gasto,
+            kg_sobrando=response.kg_sobrando,
+            distribuicao_final=dict(response.distribuicao_final),
+            demanda_original=dict(response.demanda_original),
+            riscos_utilizados=list(response.riscos_utilizados),
+            total_chapas=response.total_chapas,
+            houve_ajuste=response.houve_ajuste,
+            tipo_ajuste=response.tipo_ajuste,
+            gramatura_peca_inicial=response.gramatura_peca_inicial,
+            gramatura_peca_real=response.gramatura_peca_real,
+            mensagens=list(response.mensagens),
+            plano_corte_aproximado=response.plano_corte_aproximado,
+            kg_gasto_plano_corte=response.kg_gasto_plano_corte,
+            consumo_real_por_tamanho=(
+                dict(response.consumo_real_por_tamanho)
+                if response.consumo_real_por_tamanho
+                else None
+            ),
+            consumo_total_real=response.consumo_total_real,
+            metodo_calculo=response.metodo_calculo,
+            pecas_possiveis_media=response.pecas_possiveis_media,
+            gramatura_real_por_tamanho=(
+                dict(response.gramatura_real_por_tamanho)
+                if response.gramatura_real_por_tamanho
+                else None
+            ),
+            media_real_gramatura=response.media_real_gramatura,
+            tem_pagina_dupla=response.tem_pagina_dupla,
+        )
+
+    @staticmethod
+    def _somar_producao_variantes(variantes: List[DistribuicaoVariante]) -> Dict[str, int]:
+        producao_total: Dict[str, int] = {}
+        for variante in variantes:
+            for tamanho, quantidade in variante.distribuicao_final.items():
+                producao_total[tamanho] = producao_total.get(tamanho, 0) + quantidade
+        return producao_total
+
+    @staticmethod
+    def _somar_consumo_por_tamanho(variantes: List[DistribuicaoVariante]) -> Optional[Dict[str, float]]:
+        if not any(variante.consumo_real_por_tamanho for variante in variantes):
+            return None
+
+        consumo_total: Dict[str, float] = {}
+        for variante in variantes:
+            if not variante.consumo_real_por_tamanho:
+                continue
+            for tamanho, consumo in variante.consumo_real_por_tamanho.items():
+                consumo_total[tamanho] = round(consumo_total.get(tamanho, 0.0) + consumo, 4)
+
+        return consumo_total or None
+
+    @staticmethod
+    def _calcular_gramatura_real_por_tamanho_variantes(
+        variantes: List[DistribuicaoVariante],
+        producao_total: Dict[str, int],
+        consumo_total: Optional[Dict[str, float]],
+    ) -> Optional[Dict[str, float]]:
+        if not consumo_total:
+            return None
+
+        gramaturas: Dict[str, float] = {}
+        for tamanho, consumo in consumo_total.items():
+            quantidade = producao_total.get(tamanho, 0)
+            if quantidade <= 0:
+                continue
+            gramaturas[tamanho] = round((consumo / quantidade) * 1000, 2)
+
+        return gramaturas or None
+
+    @staticmethod
+    def _agrupar_riscos_variantes(variantes: List[DistribuicaoVariante]) -> List[RiscoUtilizado]:
+        agrupados: Dict[int, RiscoUtilizado] = {}
+
+        for variante in variantes:
+            for risco in variante.riscos_utilizados:
+                existente = agrupados.get(risco.numero_pagina)
+                if existente is None:
+                    agrupados[risco.numero_pagina] = RiscoUtilizado(
+                        numero_pagina=risco.numero_pagina,
+                        tamanhos_na_pagina=dict(risco.tamanhos_na_pagina),
+                        eh_distribuicao_dupla=risco.eh_distribuicao_dupla,
+                        quantidade_chapas=risco.quantidade_chapas,
+                        distribuicao_produzida=dict(risco.distribuicao_produzida),
+                        kg_utilizado=risco.kg_utilizado,
+                        gramatura_real=risco.gramatura_real,
+                        gramatura_por_tamanho_pagina=(
+                            dict(risco.gramatura_por_tamanho_pagina)
+                            if risco.gramatura_por_tamanho_pagina
+                            else None
+                        ),
+                        largura=risco.largura,
+                        comprimento=risco.comprimento,
+                    )
+                    continue
+
+                existente.quantidade_chapas += risco.quantidade_chapas
+                existente.kg_utilizado = round(existente.kg_utilizado + risco.kg_utilizado, 4)
+                existente.eh_distribuicao_dupla = (
+                    existente.eh_distribuicao_dupla or risco.eh_distribuicao_dupla
+                )
+
+                for tamanho, quantidade in risco.distribuicao_produzida.items():
+                    existente.distribuicao_produzida[tamanho] = (
+                        existente.distribuicao_produzida.get(tamanho, 0) + quantidade
+                    )
+
+                for tamanho, quantidade in risco.tamanhos_na_pagina.items():
+                    existente.tamanhos_na_pagina[tamanho] = quantidade
+
+                total_pecas = sum(existente.distribuicao_produzida.values())
+                if total_pecas > 0:
+                    existente.gramatura_real = round((existente.kg_utilizado / total_pecas) * 1000, 2)
+
+        return [agrupados[numero] for numero in sorted(agrupados.keys())]
+
+    @staticmethod
     def _buscar_melhor_resultado_pagina_dupla(
         demanda_original: Dict[str, int],
         kg_disponivel_ajustado: float,
@@ -1457,7 +1604,7 @@ class DistribuicaoService:
                 print(f"[DEBUG] Média real gramatura (dupla): {media_real_gramatura} g/peça")
                 gramatura_real = media_real_gramatura
 
-        return DistribuicaoResponse(
+        base_response = DistribuicaoResponse(
             viavel=viavel_final,
             kg_disponivel_inicial=request.kg_disponivel,
             perda_tecido=perda,
@@ -1484,7 +1631,175 @@ class DistribuicaoService:
             pecas_possiveis_media=pecas_possiveis_media,
             gramatura_real_por_tamanho={str(k): v for k, v in gram_real.items()} if gram_real else None,
             media_real_gramatura=media_real_gramatura,
-            tem_pagina_dupla=tem_pagina_dupla
+            tem_pagina_dupla=tem_pagina_dupla,
+            selected_strategy='base_only',
+            has_surplus_variant=False,
+            variantes=[],
+            consolidado_final=None,
+        )
+
+        base_variant = DistribuicaoService._response_para_variante(
+            base_response,
+            variant_kind='base',
+            display_order=1,
+            title='Distribuição Inicial',
+            description='Distribuição base calculada a partir da demanda original informada.',
+        )
+        base_response.variantes = [base_variant]
+
+        if not request.incluir_redistribuicao_sobra:
+            return base_response
+
+        if not base_response.viavel:
+            base_response.mensagens.append(
+                '[INFO] Redistribuição da sobra ignorada porque a distribuição base ainda não atende a demanda original.'
+            )
+            return base_response
+
+        if base_response.kg_sobrando <= 0:
+            base_response.mensagens.append(
+                '[INFO] Redistribuição da sobra ignorada porque não restou tecido após a distribuição base.'
+            )
+            return base_response
+
+        media_referencia_sobra = (
+            base_response.media_real_gramatura
+            or base_response.gramatura_peca_real
+            or DistribuicaoService._calcular_media_real_da_distribuicao(
+                base_response.kg_gasto,
+                base_response.distribuicao_final,
+            )
+            or risco.peso_medio_gramas_peca
+        )
+
+        pecas_extras_estimadas = DistribuicaoService.calcular_pecas_possiveis(
+            base_response.kg_sobrando,
+            media_referencia_sobra,
+        )
+
+        if pecas_extras_estimadas <= 0:
+            base_response.mensagens.append(
+                '[INFO] Redistribuição da sobra ignorada porque a sobra não comporta nem uma peça pela média real calculada.'
+            )
+            return base_response
+
+        demanda_sobra = DistribuicaoService._aplicar_hamilton_hare(
+            request.demanda_tamanhos,
+            pecas_extras_estimadas,
+        )
+        total_demanda_sobra = sum(demanda_sobra.values())
+
+        if total_demanda_sobra <= 0:
+            base_response.mensagens.append(
+                '[INFO] Redistribuição da sobra ignorada porque não foi possível derivar uma nova grade proporcional para a sobra.'
+            )
+            return base_response
+
+        base_response.mensagens.append(
+            f"[INFO] Redistribuindo {base_response.kg_sobrando:.2f} kg restantes pela média real de {media_referencia_sobra:.2f} g/peça ({total_demanda_sobra} peças estimadas)."
+        )
+
+        surplus_request = DistribuicaoRequest(
+            risco_corte_id=request.risco_corte_id,
+            kg_disponivel=base_response.kg_sobrando,
+            demanda_tamanhos=demanda_sobra,
+            incluir_redistribuicao_sobra=False,
+        )
+        surplus_response = await self.calcular_distribuicao(surplus_request)
+        surplus_variant = DistribuicaoService._response_para_variante(
+            surplus_response,
+            variant_kind='surplus',
+            display_order=2,
+            title='Redistribuição da Sobra',
+            description=(
+                f"Redistribuição proporcional da sobra usando {base_response.kg_sobrando:.2f} kg "
+                f"e a média real de {media_referencia_sobra:.2f} g/peça da variante base."
+            ),
+            source_variant_kind='base',
+        )
+        surplus_variant.tipo_ajuste = 'redistribuicao_sobra'
+
+        total_surplus_produzido = sum(surplus_variant.distribuicao_final.values())
+        if total_surplus_produzido <= 0 or surplus_variant.kg_gasto <= 0:
+            base_response.mensagens.append(
+                '[INFO] Redistribuição da sobra não gerou produção adicional aproveitável; mantendo somente a distribuição base.'
+            )
+            return base_response
+
+        variantes = [base_variant, surplus_variant]
+        producao_consolidada = DistribuicaoService._somar_producao_variantes(variantes)
+        riscos_consolidados = DistribuicaoService._agrupar_riscos_variantes(variantes)
+        consumo_real_por_tamanho_total = DistribuicaoService._somar_consumo_por_tamanho(variantes)
+        gramatura_real_por_tamanho_total = (
+            DistribuicaoService._calcular_gramatura_real_por_tamanho_variantes(
+                variantes,
+                producao_consolidada,
+                consumo_real_por_tamanho_total,
+            )
+        )
+        kg_gasto_total = round(sum(variante.kg_gasto for variante in variantes), 4)
+        total_chapas_total = sum(variante.total_chapas for variante in variantes)
+        consumo_total_real_total = None
+        if any(variante.consumo_total_real is not None for variante in variantes):
+            consumo_total_real_total = round(
+                sum((variante.consumo_total_real or 0.0) for variante in variantes),
+                4,
+            )
+        media_real_total = DistribuicaoService._calcular_media_real_da_distribuicao(
+            kg_gasto_total,
+            producao_consolidada,
+        )
+        consolidado_final = DistribuicaoResumoConsolidado(
+            producao_total=producao_consolidada,
+            kg_gasto_total=kg_gasto_total,
+            kg_sobrando_total=surplus_variant.kg_sobrando,
+            total_chapas_total=total_chapas_total,
+            percentual_utilizacao_total=round(
+                (kg_gasto_total / base_response.kg_ajustado) * 100,
+                2,
+            ) if base_response.kg_ajustado > 0 else 0.0,
+        )
+
+        mensagens_consolidadas = list(base_response.mensagens)
+        mensagens_consolidadas.append(
+            f"[OK] Redistribuição da sobra gerou {total_surplus_produzido} peças adicionais em {surplus_variant.total_chapas} chapas."
+        )
+
+        return DistribuicaoResponse(
+            viavel=base_response.viavel,
+            kg_disponivel_inicial=base_response.kg_disponivel_inicial,
+            perda_tecido=base_response.perda_tecido,
+            kg_ajustado=base_response.kg_ajustado,
+            kg_gasto=kg_gasto_total,
+            kg_sobrando=surplus_variant.kg_sobrando,
+            distribuicao_final=producao_consolidada,
+            demanda_original=request.demanda_tamanhos,
+            riscos_utilizados=riscos_consolidados,
+            total_chapas=total_chapas_total,
+            risco_corte_id=request.risco_corte_id,
+            nome_risco=risco.nome_arquivo,
+            gramatura_metro=risco.gramatura_metro,
+            houve_ajuste=True,
+            tipo_ajuste='redistribuicao_sobra',
+            gramatura_peca_inicial=base_response.gramatura_peca_inicial,
+            gramatura_peca_real=media_real_total,
+            mensagens=mensagens_consolidadas,
+            plano_corte_aproximado=any(variante.plano_corte_aproximado for variante in variantes),
+            kg_gasto_plano_corte=round(
+                sum((variante.kg_gasto_plano_corte or variante.kg_gasto) for variante in variantes),
+                4,
+            ),
+            consumo_real_por_tamanho=consumo_real_por_tamanho_total,
+            consumo_total_real=consumo_total_real_total,
+            metodo_calculo=base_response.metodo_calculo,
+            pecas_possiveis_media=base_response.pecas_possiveis_media,
+            gramatura_real_por_tamanho=gramatura_real_por_tamanho_total,
+            media_real_gramatura=media_real_total,
+            tem_pagina_dupla=tem_pagina_dupla,
+            selected_strategy='base_plus_surplus',
+            has_surplus_variant=True,
+            variantes=variantes,
+            consolidado_final=consolidado_final,
         )
 
 

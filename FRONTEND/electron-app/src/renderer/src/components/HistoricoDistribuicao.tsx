@@ -6,9 +6,85 @@ import React, { useState, useEffect } from 'react'
 import distribuicaoService from '../services/distribuicao.service'
 import type {
   DistribuicaoHistoricoListItem,
-  DistribuicaoHistoricoResponse
+  DistribuicaoHistoricoResponse,
+  DistribuicaoVariante
 } from '../types/distribuicao.types'
 import '../styles/components/HistoricoDistribuicao.css'
+
+const ordenarTamanhos = (tamanhos: string[]): string[] => {
+  return [...tamanhos].sort((a, b) => {
+    const aNum = parseInt(a)
+    const bNum = parseInt(b)
+    if (!isNaN(aNum) && !isNaN(bNum)) {
+      return aNum - bNum
+    }
+    return a.localeCompare(b)
+  })
+}
+
+const parseProducaoStr = (texto: string): Record<string, number> => {
+  const resultado: Record<string, number> = {}
+  texto.split(',').forEach((parte) => {
+    const [tamanho, quantidade] = parte.split(':').map((valor) => valor?.trim())
+    const qtd = parseInt(quantidade || '')
+    if (tamanho && !isNaN(qtd)) {
+      resultado[tamanho] = qtd
+    }
+  })
+  return resultado
+}
+
+const parseTamanhosStr = (texto: string): Record<string, number> => {
+  const resultado: Record<string, number> = {}
+  texto.split(',').forEach((parte) => {
+    const match = parte.trim().match(/^(.*?)\s*\((\d+)x\)$/)
+    if (match) {
+      resultado[match[1].trim()] = parseInt(match[2])
+    }
+  })
+  return resultado
+}
+
+const criarVarianteHistoricoBase = (
+  item: DistribuicaoHistoricoResponse
+): DistribuicaoVariante => ({
+  variant_kind: 'base',
+  display_order: 1,
+  title: 'Distribuição Inicial',
+  description: 'Variante base sintetizada no histórico para compatibilidade.',
+  viavel: item.viabilidade,
+  kg_disponivel_inicial: item.kg_disponivel_inicial,
+  perda_tecido: item.perda_tecido,
+  kg_ajustado: item.kg_ajustado,
+  kg_gasto: item.kg_gasto,
+  kg_sobrando: item.kg_sobrando,
+  distribuicao_final: item.producao_tamanhos,
+  demanda_original: item.demanda_tamanhos,
+  riscos_utilizados: item.riscos_detalhados.map((risco) => ({
+    numero_pagina: risco.numero_pagina,
+    tamanhos_na_pagina: parseTamanhosStr(risco.tamanhos_str),
+    eh_distribuicao_dupla: risco.eh_distribuicao_dupla,
+    quantidade_chapas: risco.quantidade_chapas,
+    distribuicao_produzida: parseProducaoStr(risco.producao_str),
+    kg_utilizado: risco.kg_utilizado,
+    gramatura_real: risco.gramatura_real ?? 0.01
+  })),
+  total_chapas: item.total_chapas,
+  consumo_total_real: item.consumo_total_real,
+  metodo_calculo: item.metodo_calculo,
+  media_real_gramatura: item.media_real_gramatura,
+  tem_pagina_dupla: item.tem_pagina_dupla
+})
+
+const obterVariantesHistorico = (
+  item: DistribuicaoHistoricoResponse
+): DistribuicaoVariante[] => {
+  if (item.variantes && item.variantes.length > 0) {
+    return [...item.variantes].sort((a, b) => a.display_order - b.display_order)
+  }
+
+  return [criarVarianteHistoricoBase(item)]
+}
 
 function HistoricoDistribuicao(): React.JSX.Element {
   const [historico, setHistorico] = useState<DistribuicaoHistoricoListItem[]>([])
@@ -18,6 +94,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
   const [showModal, setShowModal] = useState(false)
   const [loadingDetalhes, setLoadingDetalhes] = useState(false)
   const [downloadingId, setDownloadingId] = useState<number | null>(null)
+  const [activeVariantIndex, setActiveVariantIndex] = useState(0)
 
   // Carregar histórico ao montar componente
   useEffect(() => {
@@ -45,6 +122,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
     try {
       const dados = await distribuicaoService.buscarHistoricoPorId(id)
       setSelectedItem(dados)
+      setActiveVariantIndex(0)
       setShowModal(true)
     } catch (err: any) {
       setError(err.message || 'Erro ao carregar detalhes')
@@ -56,6 +134,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
   const fecharModal = (): void => {
     setShowModal(false)
     setSelectedItem(null)
+    setActiveVariantIndex(0)
   }
 
   const deletarRegistro = async (id: number): Promise<void> => {
@@ -122,6 +201,24 @@ function HistoricoDistribuicao(): React.JSX.Element {
     return 'Média global'
   }
 
+  const variantesDetalhe = selectedItem ? obterVariantesHistorico(selectedItem) : []
+  const indiceVarianteAtiva = variantesDetalhe.length > 0
+    ? Math.min(activeVariantIndex, variantesDetalhe.length - 1)
+    : 0
+  const varianteAtiva = variantesDetalhe.length > 0 ? variantesDetalhe[indiceVarianteAtiva] : null
+  const comparacaoDetalhe = varianteAtiva
+    ? ordenarTamanhos(Object.keys(varianteAtiva.demanda_original)).map((tamanho) => {
+        const demandado = varianteAtiva.demanda_original[tamanho] || 0
+        const produzido = varianteAtiva.distribuicao_final[tamanho] || 0
+        return {
+          tamanho,
+          demandado,
+          produzido,
+          diferenca: produzido - demandado
+        }
+      })
+    : []
+
   return (
     <div className="historico-distribuicao">
       <div className="historico-header">
@@ -158,6 +255,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
                 <th>Kg Gasto</th>
                 <th>Kg Sobrando</th>
                 <th>Chapas</th>
+                <th>Estratégia</th>
                 <th>Viabilidade</th>
                 <th>Utilização</th>
                 <th>Ações</th>
@@ -173,6 +271,11 @@ function HistoricoDistribuicao(): React.JSX.Element {
                   <td>{formatKg(item.kg_gasto)}</td>
                   <td>{formatKg(item.kg_sobrando)}</td>
                   <td>{item.total_chapas}</td>
+                  <td>
+                    <span className={`badge ${(item.has_surplus_variant || item.selected_strategy === 'base_plus_surplus') ? 'badge-info' : 'badge-secondary'}`}>
+                      {(item.has_surplus_variant || item.selected_strategy === 'base_plus_surplus') ? 'Base + Sobra' : 'Base'}
+                    </span>
+                  </td>
                   <td>
                     <span className={`badge ${item.viabilidade ? 'badge-success' : 'badge-danger'}`}>
                       {item.viabilidade ? 'Viável' : 'Inviável'}
@@ -229,7 +332,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
       )}
 
       {/* Modal de Detalhes */}
-      {showModal && selectedItem && (
+      {showModal && selectedItem && varianteAtiva && (
         <div className="modal-overlay" onClick={fecharModal}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
@@ -260,44 +363,97 @@ function HistoricoDistribuicao(): React.JSX.Element {
                       {selectedItem.viabilidade ? '✅ Produção Viável' : '❌ Tecido Insuficiente para produção desejada'}
                     </span>
                   </div>
-                  {selectedItem.metodo_calculo && (
+                  <div className="info-item">
+                    <span className="info-label">Estratégia:</span>
+                    <span className="info-value">
+                      {selectedItem.has_surplus_variant || selectedItem.selected_strategy === 'base_plus_surplus'
+                        ? 'Base + Sobra'
+                        : 'Base'}
+                    </span>
+                  </div>
+                  {(varianteAtiva.metodo_calculo || selectedItem.metodo_calculo) && (
                     <div className="info-item">
                       <span className="info-label">Método:</span>
-                      <span className="info-value">{formatarMetodoCalculo(selectedItem.metodo_calculo)}</span>
+                      <span className="info-value">{formatarMetodoCalculo(varianteAtiva.metodo_calculo || selectedItem.metodo_calculo)}</span>
                     </div>
                   )}
-                  {selectedItem.tem_pagina_dupla != null && (
+                  {(varianteAtiva.tem_pagina_dupla ?? selectedItem.tem_pagina_dupla) != null && (
                     <div className="info-item">
                       <span className="info-label">Página Dupla:</span>
-                      <span className="info-value">{selectedItem.tem_pagina_dupla ? 'Sim' : 'Não'}</span>
+                      <span className="info-value">{(varianteAtiva.tem_pagina_dupla ?? selectedItem.tem_pagina_dupla) ? 'Sim' : 'Não'}</span>
                     </div>
                   )}
                 </div>
               </section>
 
+              {variantesDetalhe.length > 1 && (
+                <section className="modal-section">
+                  <div className="variant-carousel">
+                    <button
+                      type="button"
+                      className="variant-carousel-nav"
+                      onClick={() => setActiveVariantIndex((indiceVarianteAtiva - 1 + variantesDetalhe.length) % variantesDetalhe.length)}
+                    >
+                      ←
+                    </button>
+                    <div className="variant-carousel-track">
+                      {variantesDetalhe.map((variante, index) => (
+                        <button
+                          key={`${variante.variant_kind}-${index}`}
+                          type="button"
+                          className={`variant-pill ${index === indiceVarianteAtiva ? 'active' : ''}`}
+                          onClick={() => setActiveVariantIndex(index)}
+                        >
+                          <span className="variant-pill-title">{variante.title}</span>
+                          <span className="variant-pill-meta">{variante.kg_gasto.toFixed(2)} kg • {variante.total_chapas} chapas</span>
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      className="variant-carousel-nav"
+                      onClick={() => setActiveVariantIndex((indiceVarianteAtiva + 1) % variantesDetalhe.length)}
+                    >
+                      →
+                    </button>
+                  </div>
+                  <div className="variant-header-card">
+                    <div>
+                      <h3>{varianteAtiva.title}</h3>
+                      {varianteAtiva.description && <p>{varianteAtiva.description}</p>}
+                    </div>
+                    <div className="variant-header-badges">
+                      <span className={`badge ${varianteAtiva.viavel ? 'badge-success' : 'badge-warning'}`}>
+                        {varianteAtiva.viavel ? 'Variante Viável' : 'Variante Ajustada'}
+                      </span>
+                    </div>
+                  </div>
+                </section>
+              )}
+
               {/* Resumo de Tecido - Design Melhorado */}
               <section className="modal-section destaque">
-                <h4>📊 Resumo de Consumo</h4>
+                <h4>📊 Resumo de Consumo da Variante</h4>
                 <div className="consumo-visual">
                   {/* Barra de Progresso Visual */}
                   <div className="consumo-barra-container">
                     <div className="consumo-barra-labels">
                       <span>0 kg</span>
-                      <span>{formatKg(selectedItem.kg_disponivel_inicial)}</span>
+                      <span>{formatKg(varianteAtiva.kg_disponivel_inicial)}</span>
                     </div>
                     <div className="consumo-barra">
                       <div 
                         className="consumo-barra-gasto" 
-                        style={{ width: `${Math.min(selectedItem.percentual_utilizacao, 100)}%` }}
-                        title={`Consumido: ${formatKg(selectedItem.kg_gasto)}`}
+                        style={{ width: `${Math.min(distribuicaoService.calcularPercentualViabilidade(varianteAtiva.kg_gasto, varianteAtiva.kg_ajustado), 100)}%` }}
+                        title={`Consumido: ${formatKg(varianteAtiva.kg_gasto)}`}
                       >
-                        <span className="barra-texto">Utilizado: {selectedItem.percentual_utilizacao}%</span>
+                        <span className="barra-texto">Utilizado: {distribuicaoService.calcularPercentualViabilidade(varianteAtiva.kg_gasto, varianteAtiva.kg_ajustado)}%</span>
                       </div>
-                      {selectedItem.kg_sobrando > 0 && (
+                      {varianteAtiva.kg_sobrando > 0 && (
                         <div 
                           className="consumo-barra-sobrando"
-                          style={{ width: `${(selectedItem.kg_sobrando / selectedItem.kg_disponivel_inicial) * 100}%` }}
-                          title={`Sobrando: ${formatKg(selectedItem.kg_sobrando)}`}
+                          style={{ width: `${(varianteAtiva.kg_sobrando / varianteAtiva.kg_disponivel_inicial) * 100}%` }}
+                          title={`Sobrando: ${formatKg(varianteAtiva.kg_sobrando)}`}
                         />
                       )}
                     </div>
@@ -311,7 +467,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
                         <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>
                       </svg>
                       <div className="metrica-info">
-                        <span className="metrica-valor">{formatKg(selectedItem.kg_disponivel_inicial)}</span>
+                        <span className="metrica-valor">{formatKg(varianteAtiva.kg_disponivel_inicial)}</span>
                         <span className="metrica-label">Disponível Inicial</span>
                       </div>
                     </div>
@@ -323,7 +479,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
                         <path d="M2 12l10 5 10-5"/>
                       </svg>
                       <div className="metrica-info">
-                        <span className="metrica-valor">-{formatKg(selectedItem.perda_tecido)}</span>
+                        <span className="metrica-valor">-{formatKg(varianteAtiva.perda_tecido)}</span>
                         <span className="metrica-label">Perda de Tecido</span>
                       </div>
                     </div>
@@ -335,7 +491,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
                         <line x1="17.5" y1="15" x2="9" y2="15"/>
                       </svg>
                       <div className="metrica-info">
-                        <span className="metrica-valor">{formatKg(selectedItem.kg_gasto)}</span>
+                        <span className="metrica-valor">{formatKg(varianteAtiva.kg_gasto)}</span>
                         <span className="metrica-label">Kg Consumido</span>
                       </div>
                     </div>
@@ -346,25 +502,25 @@ function HistoricoDistribuicao(): React.JSX.Element {
                         <polyline points="22 4 12 14.01 9 11.01"/>
                       </svg>
                       <div className="metrica-info">
-                        <span className="metrica-valor">{formatKg(selectedItem.kg_sobrando)}</span>
+                        <span className="metrica-valor">{formatKg(varianteAtiva.kg_sobrando)}</span>
                         <span className="metrica-label">Kg Sobrando</span>
                       </div>
                     </div>
                   </div>
 
-                  {(selectedItem.consumo_total_real != null || selectedItem.tem_pagina_dupla) && (
+                  {(varianteAtiva.consumo_total_real != null || varianteAtiva.tem_pagina_dupla) && (
                     <div className="info-grid info-grid-consumo-real">
                       <div className="info-item">
                         <span className="info-label">Consumo Total Real</span>
-                        <span className="info-value">{formatKg(selectedItem.consumo_total_real ?? selectedItem.kg_gasto)}</span>
+                        <span className="info-value">{formatKg(varianteAtiva.consumo_total_real ?? varianteAtiva.kg_gasto)}</span>
                       </div>
-                      {selectedItem.media_real_gramatura != null && (
+                      {varianteAtiva.media_real_gramatura != null && (
                         <div className="info-item">
                           <span className="info-label">Média Real Final</span>
-                          <span className="info-value">{selectedItem.media_real_gramatura.toFixed(1)} g/peça</span>
+                          <span className="info-value">{varianteAtiva.media_real_gramatura.toFixed(1)} g/peça</span>
                         </div>
                       )}
-                      {selectedItem.tem_pagina_dupla && (
+                      {varianteAtiva.tem_pagina_dupla && (
                         <div className="info-item">
                           <span className="info-label">Regra Aplicada</span>
                           <span className="info-value">Sem gramatura real por tamanho</span>
@@ -372,66 +528,75 @@ function HistoricoDistribuicao(): React.JSX.Element {
                       )}
                     </div>
                   )}
+
+                  {selectedItem.consolidado_final && varianteAtiva.variant_kind === 'surplus' && (
+                    <section className="modal-section destaque">
+                      <h4>📌 Consolidado Final da Estratégia</h4>
+                      <div className="info-grid">
+                        <div className="info-item">
+                          <span className="info-label">Kg Gasto Total:</span>
+                          <span className="info-value">{formatKg(selectedItem.consolidado_final.kg_gasto_total)}</span>
+                        </div>
+                        <div className="info-item">
+                          <span className="info-label">Kg Sobrando Final:</span>
+                          <span className="info-value">{formatKg(selectedItem.consolidado_final.kg_sobrando_total)}</span>
+                        </div>
+                        <div className="info-item">
+                          <span className="info-label">Chapas Totais:</span>
+                          <span className="info-value">{selectedItem.consolidado_final.total_chapas_total}</span>
+                        </div>
+                        <div className="info-item">
+                          <span className="info-label">Utilização Consolidada:</span>
+                          <span className="info-value">{selectedItem.consolidado_final.percentual_utilizacao_total.toFixed(2)}%</span>
+                        </div>
+                      </div>
+                    </section>
+                  )}
                 </div>
               </section>
 
-              {/* Demanda vs Produção - Tabela Transposta */}
               <section className="modal-section">
-                <h4>📈 Demanda vs Produção</h4>
+                <h4>📈 Demanda vs Produção da Variante</h4>
                 <div className="tabela-transposta-container">
                   <table className="tabela-transposta">
                     <tbody>
-                      {/* Linha de Tamanhos */}
                       <tr>
                         <td className="col-metrica">Tamanho</td>
-                        {Object.keys(selectedItem.demanda_tamanhos).map((tamanho) => (
-                          <td key={tamanho} className="col-tamanho">{tamanho}</td>
+                        {comparacaoDetalhe.map((item) => (
+                          <td key={item.tamanho} className="col-tamanho">{item.tamanho}</td>
                         ))}
                         <td className="col-total">TOTAL</td>
                       </tr>
-                      {/* Linha de Demanda */}
                       <tr>
                         <td className="col-metrica">Demandado</td>
-                        {Object.keys(selectedItem.demanda_tamanhos).map((tamanho) => (
-                          <td key={tamanho}>{selectedItem.demanda_tamanhos[tamanho]}</td>
+                        {comparacaoDetalhe.map((item) => (
+                          <td key={item.tamanho}>{item.demandado}</td>
                         ))}
                         <td className="col-total">
-                          {Object.values(selectedItem.demanda_tamanhos).reduce((a, b) => a + b, 0)}
+                          {comparacaoDetalhe.reduce((sum, item) => sum + item.demandado, 0)}
                         </td>
                       </tr>
-                      {/* Linha de Produção */}
                       <tr>
                         <td className="col-metrica">Produzido</td>
-                        {Object.keys(selectedItem.demanda_tamanhos).map((tamanho) => {
-                          const produzido = selectedItem.producao_tamanhos[tamanho] || 0
-                          const demandado = selectedItem.demanda_tamanhos[tamanho]
-                          return (
-                            <td key={tamanho} className={produzido < demandado ? 'text-warning' : ''}>
-                              {produzido}
-                            </td>
-                          )
-                        })}
+                        {comparacaoDetalhe.map((item) => (
+                          <td key={item.tamanho} className={item.produzido < item.demandado ? 'text-warning' : ''}>
+                            {item.produzido}
+                          </td>
+                        ))}
                         <td className="col-total">
-                          {Object.values(selectedItem.producao_tamanhos).reduce((a, b) => a + b, 0)}
+                          {comparacaoDetalhe.reduce((sum, item) => sum + item.produzido, 0)}
                         </td>
                       </tr>
-                      {/* Linha de Diferença */}
                       <tr className="row-diferenca">
                         <td className="col-metrica">Diferença</td>
-                        {Object.keys(selectedItem.demanda_tamanhos).map((tamanho) => {
-                          const produzido = selectedItem.producao_tamanhos[tamanho] || 0
-                          const diferenca = produzido - selectedItem.demanda_tamanhos[tamanho]
-                          return (
-                            <td key={tamanho} className={diferenca < 0 ? 'text-danger' : 'text-success'}>
-                              {diferenca >= 0 ? '+' : ''}{diferenca}
-                            </td>
-                          )
-                        })}
+                        {comparacaoDetalhe.map((item) => (
+                          <td key={item.tamanho} className={item.diferenca < 0 ? 'text-danger' : 'text-success'}>
+                            {item.diferenca >= 0 ? '+' : ''}{item.diferenca}
+                          </td>
+                        ))}
                         <td className="col-total">
                           {(() => {
-                            const totalDemandado = Object.values(selectedItem.demanda_tamanhos).reduce((a, b) => a + b, 0)
-                            const totalProduzido = Object.values(selectedItem.producao_tamanhos).reduce((a, b) => a + b, 0)
-                            const dif = totalProduzido - totalDemandado
+                            const dif = comparacaoDetalhe.reduce((sum, item) => sum + item.diferenca, 0)
                             return <span className={dif < 0 ? 'text-danger' : 'text-success'}>{dif >= 0 ? '+' : ''}{dif}</span>
                           })()}
                         </td>
@@ -441,14 +606,13 @@ function HistoricoDistribuicao(): React.JSX.Element {
                 </div>
               </section>
 
-              {/* Riscos Utilizados - Design Melhorado */}
               <section className="modal-section">
-                <h4>📋 Riscos Utilizados</h4>
+                <h4>📋 Riscos Utilizados na Variante</h4>
                 <p className="riscos-ordem-info">
-                  Os riscos são processados na ordem de prioridade definida. Riscos no início da lista são utilizados primeiro.
+                  Os riscos são exibidos conforme a variante ativa selecionada no carrossel.
                 </p>
                 <div className="riscos-lista-modal">
-                  {selectedItem.riscos_detalhados.map((risco, index) => (
+                  {varianteAtiva.riscos_utilizados.map((risco, index) => (
                     <div key={index} className="risco-card-modal">
                       <div className="risco-card-header-modal">
                         <span className="risco-ordem-badge">{index + 1}</span>
@@ -457,8 +621,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
                           <span className="badge badge-info">🔄 Dist. Dupla</span>
                         )}
                       </div>
-                      
-                      {/* Produção em Destaque */}
+
                       <div className="risco-producao-destaque-modal">
                         <div className="producao-header-modal">
                           <svg className="producao-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -469,25 +632,21 @@ function HistoricoDistribuicao(): React.JSX.Element {
                           <span>PRODUÇÃO CALCULADA</span>
                         </div>
                         <div className="producao-items-modal">
-                          {risco.producao_str.split(', ').map((prod, i) => {
-                            const [tam, qtd] = prod.split(': ')
-                            return (
-                              <div key={i} className="producao-item-modal">
-                                <div className="producao-tam-label">
-                                  <span className="tam-key">Tam:</span>
-                                  <span className="tam-value">{tam}</span>
-                                </div>
-                                <div className="producao-qtd-label">
-                                  <span className="qtd-key">Qtd:</span>
-                                  <span className="qtd-value">{qtd}</span>
-                                </div>
+                          {ordenarTamanhos(Object.keys(risco.distribuicao_produzida)).map((tamanho) => (
+                            <div key={tamanho} className="producao-item-modal">
+                              <div className="producao-tam-label">
+                                <span className="tam-key">Tam:</span>
+                                <span className="tam-value">{tamanho}</span>
                               </div>
-                            )
-                          })}
+                              <div className="producao-qtd-label">
+                                <span className="qtd-key">Qtd:</span>
+                                <span className="qtd-value">{risco.distribuicao_produzida[tamanho]}</span>
+                              </div>
+                            </div>
+                          ))}
                         </div>
                       </div>
-                      
-                      {/* Info do Corte Original */}
+
                       <div className="risco-corte-info-modal">
                         <div className="corte-header-modal">
                           <svg className="corte-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -500,11 +659,12 @@ function HistoricoDistribuicao(): React.JSX.Element {
                           <span>PEÇAS POR CHAPA:</span>
                         </div>
                         <div className="corte-tamanhos">
-                          {risco.tamanhos_str}
+                          {ordenarTamanhos(Object.keys(risco.tamanhos_na_pagina)).map((tamanho) => (
+                            <span key={tamanho}>{tamanho} ({risco.tamanhos_na_pagina[tamanho]}x) </span>
+                          ))}
                         </div>
                       </div>
-                      
-                      {/* Info Grid */}
+
                       <div className="risco-info-grid-modal">
                         <div className="risco-info-item-modal">
                           <svg className="info-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -528,7 +688,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
                             <span className="risco-value">{formatKg(risco.kg_utilizado)}</span>
                           </div>
                         </div>
-                        {!selectedItem.tem_pagina_dupla && risco.gramatura_real != null && (
+                        {!varianteAtiva.tem_pagina_dupla && risco.gramatura_real != null && (
                           <div className="risco-info-item-modal">
                             <svg className="info-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                               <path d="M12 2L2 7l10 5 10-5-10-5z"/>

@@ -4,7 +4,7 @@ Gerencia cálculos de otimização de recursos e distribuição de tamanhos
 """
 
 from pydantic import BaseModel, Field
-from typing import Dict, List, Optional
+from typing import Dict, List, Literal, Optional
 from datetime import datetime
 
 
@@ -15,6 +15,10 @@ class DistribuicaoRequest(BaseModel):
     demanda_tamanhos: Dict[str, int] = Field(
         ..., 
         description="Demanda de peças por tamanho. Ex: {'2': 15, '4': 20, '6': 10}"
+    )
+    incluir_redistribuicao_sobra: bool = Field(
+        default=False,
+        description="Se True, calcula também uma segunda distribuição completa para a sobra de tecido"
     )
 
 
@@ -48,6 +52,107 @@ class RiscoUtilizado(BaseModel):
     # Campos adicionais para compatibilidade interna
     largura: Optional[float] = Field(None, gt=0, description="Largura do risco em metros")
     comprimento: Optional[float] = Field(None, gt=0, description="Comprimento do risco em metros")
+
+
+class DistribuicaoResumoConsolidado(BaseModel):
+    """Resumo consolidado do resultado oficial quando há base + sobra."""
+    producao_total: Dict[str, int] = Field(
+        default_factory=dict,
+        description="Produção final consolidada por tamanho somando a variante base e a variante sobra"
+    )
+    kg_gasto_total: float = Field(..., ge=0, description="Kg total gasto considerando todas as variantes salvas")
+    kg_sobrando_total: float = Field(..., ge=0, description="Kg restante após aplicar a estratégia oficial")
+    total_chapas_total: int = Field(..., ge=0, description="Total consolidado de chapas")
+    percentual_utilizacao_total: float = Field(..., ge=0, description="Percentual consolidado de utilização")
+
+
+class DistribuicaoVariante(BaseModel):
+    """Representa uma distribuição completa individual dentro de uma execução."""
+    variant_kind: Literal['base', 'surplus'] = Field(
+        ...,
+        description="Identificador da variante: base para a distribuição inicial, surplus para a redistribuição da sobra"
+    )
+    display_order: int = Field(..., ge=1, description="Ordem de exibição da variante no carrossel")
+    title: str = Field(..., description="Título curto da variante para UI e histórico")
+    description: Optional[str] = Field(None, description="Descrição auxiliar da variante")
+    source_variant_kind: Optional[Literal['base', 'surplus']] = Field(
+        None,
+        description="Variante de origem da qual esta distribuição deriva"
+    )
+    viavel: bool = Field(..., description="Se esta variante atende a própria demanda informada")
+    kg_disponivel_inicial: float = Field(..., gt=0, description="Kg disponíveis no início desta variante")
+    perda_tecido: float = Field(..., ge=0, description="Perda aplicada nesta variante")
+    kg_ajustado: float = Field(..., ge=0, description="Kg ajustado desta variante")
+    kg_gasto: float = Field(..., ge=0, description="Kg efetivamente gastos nesta variante")
+    kg_sobrando: float = Field(..., ge=0, description="Kg restantes ao final desta variante")
+    distribuicao_final: Dict[str, int] = Field(
+        default_factory=dict,
+        description="Produção final desta variante por tamanho"
+    )
+    demanda_original: Dict[str, int] = Field(
+        default_factory=dict,
+        description="Demanda usada para calcular esta variante"
+    )
+    riscos_utilizados: List[RiscoUtilizado] = Field(
+        default_factory=list,
+        description="Plano de corte completo desta variante"
+    )
+    total_chapas: int = Field(..., ge=0, description="Total de chapas cortadas nesta variante")
+    houve_ajuste: bool = Field(default=False, description="Se esta variante precisou de ajuste interno")
+    tipo_ajuste: Optional[str] = Field(
+        None,
+        description="Tipo de ajuste da variante: 'gramatura_real', 'redistribuicao_proporcional', 'redistribuicao_sobra' ou 'nenhum'"
+    )
+    gramatura_peca_inicial: Optional[float] = Field(
+        None,
+        gt=0,
+        description="Gramatura base por peça usada como referência nesta variante"
+    )
+    gramatura_peca_real: Optional[float] = Field(
+        None,
+        gt=0,
+        description="Gramatura real média calculada para esta variante"
+    )
+    mensagens: List[str] = Field(default_factory=list, description="Mensagens do cálculo desta variante")
+    plano_corte_aproximado: bool = Field(
+        default=False,
+        description="Indica se o plano desta variante foi aproximado por redistribuição proporcional"
+    )
+    kg_gasto_plano_corte: Optional[float] = Field(
+        None,
+        ge=0,
+        description="Kg do plano de corte desta variante"
+    )
+    consumo_real_por_tamanho: Optional[Dict[str, float]] = Field(
+        None,
+        description="Consumo real por tamanho desta variante"
+    )
+    consumo_total_real: Optional[float] = Field(
+        None,
+        ge=0,
+        description="Consumo total real desta variante"
+    )
+    metodo_calculo: Optional[str] = Field(
+        None,
+        description="Método usado nesta variante: 'gramatura_real', 'consumo_folha' ou 'media_global'"
+    )
+    pecas_possiveis_media: Optional[int] = Field(
+        None,
+        ge=0,
+        description="Peças possíveis pela média nesta variante"
+    )
+    gramatura_real_por_tamanho: Optional[Dict[str, float]] = Field(
+        None,
+        description="Gramatura real por tamanho desta variante"
+    )
+    media_real_gramatura: Optional[float] = Field(
+        None,
+        description="Média real final desta variante em g/peça"
+    )
+    tem_pagina_dupla: Optional[bool] = Field(
+        None,
+        description="Se o risco desta variante possui ao menos uma página dupla"
+    )
 
 
 class DistribuicaoResponse(BaseModel):
@@ -142,6 +247,22 @@ class DistribuicaoResponse(BaseModel):
     tem_pagina_dupla: Optional[bool] = Field(
         None,
         description="Indica se o PDF tem alguma página dupla"
+    )
+    selected_strategy: Literal['base_only', 'base_plus_surplus'] = Field(
+        default='base_only',
+        description="Estratégia oficial do resultado atual: apenas base ou base mais sobra"
+    )
+    has_surplus_variant: bool = Field(
+        default=False,
+        description="Indica se a resposta contém uma segunda distribuição para a sobra"
+    )
+    variantes: List[DistribuicaoVariante] = Field(
+        default_factory=list,
+        description="Lista ordenada de variantes completas desta execução"
+    )
+    consolidado_final: Optional[DistribuicaoResumoConsolidado] = Field(
+        None,
+        description="Resumo consolidado final quando há variante de sobra"
     )
 
 

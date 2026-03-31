@@ -4,8 +4,10 @@ Permite salvar e recuperar distribuições calculadas anteriormente.
 """
 
 from pydantic import BaseModel, Field
-from typing import Optional
+from typing import Literal, Optional
 from datetime import datetime
+
+from models.distribuicao import DistribuicaoResumoConsolidado, DistribuicaoVariante
 
 
 class RiscoDetalhadoHistorico(BaseModel):
@@ -44,6 +46,22 @@ class DistribuicaoHistoricoCreate(BaseModel):
     consumo_total_real: Optional[float] = Field(None, description="Consumo total real em kg")
     media_real_gramatura: Optional[float] = Field(None, description="Média real final em g/peça")
     tem_pagina_dupla: Optional[bool] = Field(None, description="Se o PDF possuía ao menos uma página dupla")
+    selected_strategy: Literal['base_only', 'base_plus_surplus'] = Field(
+        default='base_only',
+        description="Estratégia oficial escolhida pelo usuário para salvar a execução"
+    )
+    has_surplus_variant: bool = Field(
+        default=False,
+        description="Se a execução salva possui uma variante de sobra além da variante base"
+    )
+    variantes: list[DistribuicaoVariante] = Field(
+        default_factory=list,
+        description="Lista de variantes completas da execução salva"
+    )
+    consolidado_final: Optional[DistribuicaoResumoConsolidado] = Field(
+        None,
+        description="Resumo consolidado final quando a sobra foi aplicada"
+    )
 
 
 class DistribuicaoHistoricoResponse(BaseModel):
@@ -72,6 +90,10 @@ class DistribuicaoHistoricoResponse(BaseModel):
     consumo_total_real: Optional[float] = None
     media_real_gramatura: Optional[float] = None
     tem_pagina_dupla: Optional[bool] = None
+    selected_strategy: Literal['base_only', 'base_plus_surplus'] = 'base_only'
+    has_surplus_variant: bool = False
+    variantes: list[DistribuicaoVariante] = Field(default_factory=list)
+    consolidado_final: Optional[DistribuicaoResumoConsolidado] = None
     
     # Metadata
     data_criacao: datetime
@@ -88,4 +110,6 @@ class DistribuicaoHistoricoListItem(BaseModel):
     total_chapas: int
     viabilidade: bool
     percentual_utilizacao: float
+    selected_strategy: Literal['base_only', 'base_plus_surplus'] = 'base_only'
+    has_surplus_variant: bool = False
     data_criacao: datetime

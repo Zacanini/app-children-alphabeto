@@ -1,31 +1,117 @@
-"""
-Repositório relacional para Histórico de Distribuições — Schema v2.0
-
-Substitui distribuicao_historico_repository.py (que usava JSONs).
-Persiste e recupera dados das tabelas:
-  distribution_run, distribution_run_size,
-  distribution_run_page_allocation, distribution_run_page_allocation_size
-"""
+"""Repositório relacional do histórico de distribuições."""
 
 import sqlite3
-from typing import List, Optional, Dict
 from datetime import datetime
+from typing import Dict, Iterable, List, Optional
 
-from models.distribuicao import DistribuicaoResponse, RiscoUtilizado
+from models.distribuicao import (
+    DistribuicaoResponse,
+    DistribuicaoResumoConsolidado,
+    DistribuicaoVariante,
+    RiscoUtilizado,
+)
 from models.distribuicao_historico import (
     DistribuicaoHistoricoCreate,
-    DistribuicaoHistoricoResponse,
     DistribuicaoHistoricoListItem,
+    DistribuicaoHistoricoResponse,
     RiscoDetalhadoHistorico,
 )
 from utils.paths import get_database_path
 
 
+VARIANT_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS distribution_run_variant (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    distribution_run_id INTEGER NOT NULL,
+    variant_kind TEXT NOT NULL,
+    display_order INTEGER NOT NULL DEFAULT 1,
+    source_variant_id INTEGER,
+    title TEXT NOT NULL,
+    description TEXT,
+    available_kg_initial REAL NOT NULL,
+    loss_kg REAL NOT NULL DEFAULT 0,
+    adjusted_kg REAL NOT NULL,
+    used_kg REAL NOT NULL,
+    remaining_kg REAL NOT NULL,
+    total_sheets INTEGER NOT NULL,
+    is_feasible INTEGER NOT NULL DEFAULT 1,
+    utilization_percent REAL,
+    adjustment_type TEXT,
+    calculation_mode TEXT NOT NULL DEFAULT 'weight',
+    piece_weight_base_g REAL,
+    piece_weight_real_g REAL,
+    real_consumption_total_kg REAL,
+    real_average_piece_weight_g REAL,
+    has_multi_size_page INTEGER NOT NULL DEFAULT 0,
+    plan_is_approximate INTEGER NOT NULL DEFAULT 0,
+    possible_pieces_by_average INTEGER,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (distribution_run_id) REFERENCES distribution_run(id) ON DELETE CASCADE,
+    FOREIGN KEY (source_variant_id) REFERENCES distribution_run_variant(id),
+    UNIQUE (distribution_run_id, variant_kind)
+);
+
+CREATE TABLE IF NOT EXISTS distribution_run_variant_size (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    distribution_run_variant_id INTEGER NOT NULL,
+    size_code TEXT NOT NULL,
+    demanded_qty INTEGER NOT NULL,
+    produced_qty INTEGER NOT NULL,
+    piece_weight_g_used REAL,
+    real_consumption_kg REAL,
+    measure_unit TEXT NOT NULL DEFAULT 'g',
+    FOREIGN KEY (distribution_run_variant_id) REFERENCES distribution_run_variant(id) ON DELETE CASCADE,
+    UNIQUE (distribution_run_variant_id, size_code)
+);
+
+CREATE TABLE IF NOT EXISTS distribution_run_variant_page_allocation (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    distribution_run_variant_id INTEGER NOT NULL,
+    risk_cut_page_id INTEGER NOT NULL,
+    sheet_qty INTEGER NOT NULL,
+    used_kg REAL NOT NULL,
+    is_multi_size INTEGER NOT NULL DEFAULT 0,
+    FOREIGN KEY (distribution_run_variant_id) REFERENCES distribution_run_variant(id) ON DELETE CASCADE,
+    FOREIGN KEY (risk_cut_page_id) REFERENCES risk_cut_page(id)
+);
+
+CREATE TABLE IF NOT EXISTS distribution_run_variant_page_allocation_size (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    allocation_id INTEGER NOT NULL,
+    size_code TEXT NOT NULL,
+    produced_qty INTEGER NOT NULL,
+    FOREIGN KEY (allocation_id) REFERENCES distribution_run_variant_page_allocation(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_distribution_run_strategy
+    ON distribution_run(selected_strategy);
+
+CREATE INDEX IF NOT EXISTS idx_distribution_run_variant_run
+    ON distribution_run_variant(distribution_run_id);
+
+CREATE INDEX IF NOT EXISTS idx_distribution_run_variant_source
+    ON distribution_run_variant(source_variant_id);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_distribution_run_variant_unique
+    ON distribution_run_variant(distribution_run_id, variant_kind);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_distribution_run_variant_size_unique
+    ON distribution_run_variant_size(distribution_run_variant_id, size_code);
+
+CREATE INDEX IF NOT EXISTS idx_distribution_run_variant_alloc_variant
+    ON distribution_run_variant_page_allocation(distribution_run_variant_id);
+
+CREATE INDEX IF NOT EXISTS idx_distribution_run_variant_alloc_page
+    ON distribution_run_variant_page_allocation(risk_cut_page_id);
+"""
+
+
 class DistributionRunRepository:
-    """Repositório CRUD para execuções de distribuição com schema relacional v2."""
+    """CRUD do histórico de distribuições com suporte a variantes relacionais."""
 
     def __init__(self, db_path: str = None):
         self.db_path = db_path or get_database_path()
+        self._ensure_variant_schema()
 
     def _get_connection(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.db_path)
@@ -33,9 +119,24 @@ class DistributionRunRepository:
         conn.execute("PRAGMA foreign_keys = ON")
         return conn
 
-    # ------------------------------------------------------------------
-    # Escrita
-    # ------------------------------------------------------------------
+    def _ensure_variant_schema(self) -> None:
+        with self._get_connection() as conn:
+            existing_columns = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(distribution_run)").fetchall()
+            }
+
+            if "selected_strategy" not in existing_columns:
+                conn.execute(
+                    "ALTER TABLE distribution_run ADD COLUMN selected_strategy TEXT NOT NULL DEFAULT 'base_only'"
+                )
+            if "has_surplus_variant" not in existing_columns:
+                conn.execute(
+                    "ALTER TABLE distribution_run ADD COLUMN has_surplus_variant INTEGER NOT NULL DEFAULT 0"
+                )
+
+            conn.executescript(VARIANT_SCHEMA_SQL)
+            conn.commit()
 
     def criar_a_partir_de_response(
         self,
@@ -45,123 +146,43 @@ class DistributionRunRepository:
         num_rolls: int = None,
         tare_per_roll_kg: float = 1.0,
     ) -> int:
-        """
-        Persiste uma DistribuicaoResponse nas tabelas relacionais.
-
-        Args:
-            response: Resultado do cálculo de distribuição.
-            risk_cut_id: ID do risk_cut correspondente (nova tabela).
-            page_id_map: {page_number: risk_cut_page_id} para vincular alocações.
-            num_rolls: Quantidade de rolos (opcional).
-            tare_per_roll_kg: Tara por rolo em kg.
-
-        Returns:
-            ID do distribution_run criado.
-        """
-        agora = datetime.now().isoformat()
-        is_feasible = 1 if response.viavel else 0
-        adjustment_type = response.tipo_ajuste or ("none" if response.viavel else "redistribution")
-        calculation_mode = self._resolver_calculation_mode(
-            response.metodo_calculo,
-            response.tem_pagina_dupla,
-            response.riscos_utilizados,
+        dados = DistribuicaoHistoricoCreate(
+            risco_corte_id=risk_cut_id,
+            nome_arquivo_risco=response.nome_risco or "",
+            kg_disponivel_inicial=response.kg_disponivel_inicial,
+            perda_tecido=response.perda_tecido,
+            kg_ajustado=response.kg_ajustado,
+            kg_gasto=response.kg_gasto,
+            kg_sobrando=response.kg_sobrando,
+            total_chapas=response.total_chapas,
+            viabilidade=response.viavel,
+            percentual_utilizacao=self._calcular_percentual(response.kg_gasto, response.kg_ajustado),
+            demanda_tamanhos=response.demanda_original,
+            producao_tamanhos=response.distribuicao_final,
+            riscos_detalhados=self._converter_riscos_para_historico(response.riscos_utilizados),
+            metodo_calculo=response.metodo_calculo,
+            consumo_total_real=response.consumo_total_real,
+            media_real_gramatura=response.media_real_gramatura,
+            tem_pagina_dupla=response.tem_pagina_dupla,
+            selected_strategy=response.selected_strategy,
+            has_surplus_variant=response.has_surplus_variant,
+            variantes=response.variantes,
+            consolidado_final=response.consolidado_final,
         )
-
-        with self._get_connection() as conn:
-            # 1. distribution_run
-            cur = conn.execute(
-                """INSERT INTO distribution_run (
-                    risk_cut_id, available_kg_initial, num_rolls, tare_per_roll_kg,
-                    loss_kg, adjusted_kg, used_kg, remaining_kg,
-                    total_sheets, is_feasible, utilization_percent,
-                    adjustment_type, calculation_mode, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (
-                    risk_cut_id,
-                    response.kg_disponivel_inicial,
-                    num_rolls,
-                    tare_per_roll_kg,
-                    response.perda_tecido,
-                    response.kg_ajustado,
-                    response.kg_gasto,
-                    response.kg_sobrando,
-                    response.total_chapas,
-                    is_feasible,
-                    self._calcular_utilizacao(response),
-                    adjustment_type,
-                    calculation_mode,
-                    agora,
-                ),
-            )
-            run_id = cur.lastrowid
-
-            # 2. distribution_run_size (demanda + producao por tamanho)
-            todos_tamanhos = set(response.demanda_original.keys()) | set(response.distribuicao_final.keys())
-            for tamanho in todos_tamanhos:
-                dem = response.demanda_original.get(tamanho, 0)
-                prod = response.distribuicao_final.get(tamanho, 0)
-                piece_weight_g_used = None
-                if response.gramatura_real_por_tamanho:
-                    piece_weight_g_used = response.gramatura_real_por_tamanho.get(str(tamanho))
-                elif response.tem_pagina_dupla and response.media_real_gramatura is not None:
-                    piece_weight_g_used = response.media_real_gramatura
-
-                conn.execute(
-                    """INSERT OR IGNORE INTO distribution_run_size
-                       (distribution_run_id, size_code, demanded_qty, produced_qty,
-                        piece_weight_g_used, measure_unit)
-                       VALUES (?, ?, ?, ?, ?, 'g')""",
-                    (run_id, str(tamanho), dem, prod, piece_weight_g_used),
-                )
-
-            # 3. distribution_run_page_allocation + allocation_size
-            for risco in response.riscos_utilizados:
-                page_id = page_id_map.get(risco.numero_pagina)
-                if page_id is None:
-                    continue  # pagina nao mapeada, pular
-
-                cur2 = conn.execute(
-                    """INSERT INTO distribution_run_page_allocation
-                       (distribution_run_id, risk_cut_page_id, sheet_qty, used_kg, is_multi_size)
-                       VALUES (?, ?, ?, ?, ?)""",
-                    (
-                        run_id,
-                        page_id,
-                        risco.quantidade_chapas,
-                        risco.kg_utilizado,
-                        1 if risco.eh_distribuicao_dupla else 0,
-                    ),
-                )
-                alloc_id = cur2.lastrowid
-
-                for tamanho, qty in risco.distribuicao_produzida.items():
-                    conn.execute(
-                        """INSERT INTO distribution_run_page_allocation_size
-                           (allocation_id, size_code, produced_qty)
-                           VALUES (?, ?, ?)""",
-                        (alloc_id, str(tamanho), qty),
-                    )
-
-            conn.commit()
-
-        return run_id
+        criado = self.criar(dados)
+        return criado.id
 
     def criar(self, dados: DistribuicaoHistoricoCreate) -> DistribuicaoHistoricoResponse:
-        """
-        Compatibilidade com a interface antiga (DistribuicaoHistoricoCreate).
-        Persiste de forma relacional usando os dados disponíveis.
-        """
         agora = datetime.now().isoformat()
         viavel = 1 if dados.viabilidade else 0
-        adjustment_type = "none" if dados.viabilidade else "redistribution"
+        adjustment_type = self._resolver_adjustment_type(dados.selected_strategy, dados.viabilidade)
         calculation_mode = self._resolver_calculation_mode(
             dados.metodo_calculo,
             dados.tem_pagina_dupla,
             dados.riscos_detalhados,
         )
-
-        # Montar page_id_map buscando do banco pelo risk_cut_id
         page_id_map = self._buscar_page_id_map(dados.risco_corte_id)
+        variantes = self._normalizar_variantes_create(dados)
 
         with self._get_connection() as conn:
             cur = conn.execute(
@@ -169,8 +190,9 @@ class DistributionRunRepository:
                     risk_cut_id, available_kg_initial, num_rolls, tare_per_roll_kg,
                     loss_kg, adjusted_kg, used_kg, remaining_kg,
                     total_sheets, is_feasible, utilization_percent,
-                    adjustment_type, calculation_mode, created_at
-                ) VALUES (?, ?, NULL, 1.0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    adjustment_type, calculation_mode, selected_strategy,
+                    has_surplus_variant, created_at
+                ) VALUES (?, ?, NULL, 1.0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     dados.risco_corte_id,
                     dados.kg_disponivel_inicial,
@@ -183,58 +205,17 @@ class DistributionRunRepository:
                     dados.percentual_utilizacao,
                     adjustment_type,
                     calculation_mode,
+                    dados.selected_strategy,
+                    1 if dados.has_surplus_variant else 0,
                     agora,
                 ),
             )
             run_id = cur.lastrowid
 
-            # distribution_run_size
-            todos_tamanhos = set(dados.demanda_tamanhos.keys()) | set(dados.producao_tamanhos.keys())
-            for tamanho in todos_tamanhos:
-                piece_weight_g_used = None
-                if dados.tem_pagina_dupla and dados.media_real_gramatura is not None:
-                    piece_weight_g_used = dados.media_real_gramatura
-                conn.execute(
-                    """INSERT OR IGNORE INTO distribution_run_size
-                       (distribution_run_id, size_code, demanded_qty, produced_qty,
-                        piece_weight_g_used, measure_unit)
-                       VALUES (?, ?, ?, ?, ?, 'g')""",
-                    (
-                        run_id,
-                        str(tamanho),
-                        dados.demanda_tamanhos.get(tamanho, 0),
-                        dados.producao_tamanhos.get(tamanho, 0),
-                        piece_weight_g_used,
-                    ),
-                )
-
-            # distribution_run_page_allocation
-            for risco_det in dados.riscos_detalhados:
-                page_id = page_id_map.get(risco_det.numero_pagina)
-                if page_id is None:
-                    continue
-                cur2 = conn.execute(
-                    """INSERT INTO distribution_run_page_allocation
-                       (distribution_run_id, risk_cut_page_id, sheet_qty, used_kg, is_multi_size)
-                       VALUES (?, ?, ?, ?, ?)""",
-                    (
-                        run_id,
-                        page_id,
-                        risco_det.quantidade_chapas,
-                        risco_det.kg_utilizado,
-                        1 if risco_det.eh_distribuicao_dupla else 0,
-                    ),
-                )
-                alloc_id = cur2.lastrowid
-
-                # Parsear producao_str para allocation_size
-                for tamanho, qty in self._parse_producao_str(risco_det.producao_str).items():
-                    conn.execute(
-                        """INSERT INTO distribution_run_page_allocation_size
-                           (allocation_id, size_code, produced_qty)
-                           VALUES (?, ?, ?)""",
-                        (alloc_id, str(tamanho), qty),
-                    )
+            source_ids: Dict[str, int] = {}
+            for variante in sorted(variantes, key=lambda item: item.display_order):
+                variant_id = self._persistir_variante(conn, run_id, variante, page_id_map, source_ids)
+                source_ids[variante.variant_kind] = variant_id
 
             conn.commit()
 
@@ -243,15 +224,127 @@ class DistributionRunRepository:
             raise RuntimeError(f"Falha ao recuperar distribuição recém-criada ID {run_id}")
         return resultado
 
+    def _persistir_variante(
+        self,
+        conn: sqlite3.Connection,
+        run_id: int,
+        variante: DistribuicaoVariante,
+        page_id_map: Dict[int, int],
+        source_ids: Dict[str, int],
+    ) -> int:
+        tem_pagina_dupla = bool(
+            variante.tem_pagina_dupla
+            or any(risco.eh_distribuicao_dupla for risco in variante.riscos_utilizados)
+        )
+        calculation_mode = self._resolver_calculation_mode(
+            variante.metodo_calculo,
+            tem_pagina_dupla,
+            variante.riscos_utilizados,
+        )
+        adjustment_type = variante.tipo_ajuste or self._resolver_adjustment_type('base_only', variante.viavel)
+        utilization_percent = self._calcular_percentual(variante.kg_gasto, variante.kg_ajustado)
+
+        cur = conn.execute(
+            """INSERT INTO distribution_run_variant (
+                distribution_run_id, variant_kind, display_order, source_variant_id,
+                title, description, available_kg_initial, loss_kg,
+                adjusted_kg, used_kg, remaining_kg, total_sheets,
+                is_feasible, utilization_percent, adjustment_type, calculation_mode,
+                piece_weight_base_g, piece_weight_real_g, real_consumption_total_kg,
+                real_average_piece_weight_g, has_multi_size_page, plan_is_approximate,
+                possible_pieces_by_average, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                run_id,
+                variante.variant_kind,
+                variante.display_order,
+                source_ids.get(variante.source_variant_kind) if variante.source_variant_kind else None,
+                variante.title,
+                variante.description,
+                variante.kg_disponivel_inicial,
+                variante.perda_tecido,
+                variante.kg_ajustado,
+                variante.kg_gasto,
+                variante.kg_sobrando,
+                variante.total_chapas,
+                1 if variante.viavel else 0,
+                utilization_percent,
+                adjustment_type,
+                calculation_mode,
+                variante.gramatura_peca_inicial,
+                variante.gramatura_peca_real,
+                variante.consumo_total_real,
+                variante.media_real_gramatura,
+                1 if tem_pagina_dupla else 0,
+                1 if variante.plano_corte_aproximado else 0,
+                variante.pecas_possiveis_media,
+                datetime.now().isoformat(),
+            ),
+        )
+        variant_id = cur.lastrowid
+
+        todos_tamanhos = set(variante.demanda_original.keys()) | set(variante.distribuicao_final.keys())
+        for tamanho in todos_tamanhos:
+            size_code = str(tamanho)
+            piece_weight_g_used = None
+            if variante.gramatura_real_por_tamanho:
+                piece_weight_g_used = variante.gramatura_real_por_tamanho.get(size_code)
+            elif tem_pagina_dupla and variante.media_real_gramatura is not None:
+                piece_weight_g_used = variante.media_real_gramatura
+
+            real_consumption_kg = None
+            if variante.consumo_real_por_tamanho:
+                real_consumption_kg = variante.consumo_real_por_tamanho.get(size_code)
+
+            conn.execute(
+                """INSERT INTO distribution_run_variant_size (
+                    distribution_run_variant_id, size_code, demanded_qty, produced_qty,
+                    piece_weight_g_used, real_consumption_kg, measure_unit
+                ) VALUES (?, ?, ?, ?, ?, ?, 'g')""",
+                (
+                    variant_id,
+                    size_code,
+                    variante.demanda_original.get(tamanho, variante.demanda_original.get(size_code, 0)),
+                    variante.distribuicao_final.get(tamanho, variante.distribuicao_final.get(size_code, 0)),
+                    piece_weight_g_used,
+                    real_consumption_kg,
+                ),
+            )
+
+        for risco in variante.riscos_utilizados:
+            page_id = page_id_map.get(risco.numero_pagina)
+            if page_id is None:
+                continue
+
+            cur_alloc = conn.execute(
+                """INSERT INTO distribution_run_variant_page_allocation (
+                    distribution_run_variant_id, risk_cut_page_id, sheet_qty, used_kg, is_multi_size
+                ) VALUES (?, ?, ?, ?, ?)""",
+                (
+                    variant_id,
+                    page_id,
+                    risco.quantidade_chapas,
+                    risco.kg_utilizado,
+                    1 if risco.eh_distribuicao_dupla else 0,
+                ),
+            )
+            alloc_id = cur_alloc.lastrowid
+
+            for tamanho, qty in risco.distribuicao_produzida.items():
+                conn.execute(
+                    """INSERT INTO distribution_run_variant_page_allocation_size
+                       (allocation_id, size_code, produced_qty)
+                       VALUES (?, ?, ?)""",
+                    (alloc_id, str(tamanho), qty),
+                )
+
+        return variant_id
+
     def deletar(self, run_id: int) -> bool:
         with self._get_connection() as conn:
             cur = conn.execute("DELETE FROM distribution_run WHERE id = ?", (run_id,))
             conn.commit()
             return cur.rowcount > 0
-
-    # ------------------------------------------------------------------
-    # Leitura
-    # ------------------------------------------------------------------
 
     def listar(self, limit: int = 100, offset: int = 0) -> List[DistribuicaoHistoricoListItem]:
         with self._get_connection() as conn:
@@ -279,7 +372,10 @@ class DistributionRunRepository:
             if not row:
                 return None
 
-            return self._montar_response(conn, row)
+            if self._run_has_variant_rows(conn, run_id):
+                return self._montar_response_variantes(conn, row)
+
+            return self._montar_response_legado(conn, row)
 
     def listar_por_risco(self, risk_cut_id: int) -> List[DistribuicaoHistoricoListItem]:
         with self._get_connection() as conn:
@@ -294,12 +390,20 @@ class DistributionRunRepository:
 
         return [self._row_to_list_item(row) for row in rows]
 
-    # ------------------------------------------------------------------
-    # Auxiliares
-    # ------------------------------------------------------------------
+    def _run_has_variant_rows(self, conn: sqlite3.Connection, run_id: int) -> bool:
+        table_exists = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'distribution_run_variant'"
+        ).fetchone()
+        if not table_exists:
+            return False
+
+        row = conn.execute(
+            "SELECT 1 FROM distribution_run_variant WHERE distribution_run_id = ? LIMIT 1",
+            (run_id,),
+        ).fetchone()
+        return row is not None
 
     def _buscar_page_id_map(self, risk_cut_id: int) -> Dict[int, int]:
-        """Retorna {page_number: risk_cut_page_id} para um dado risk_cut_id."""
         with self._get_connection() as conn:
             rows = conn.execute(
                 "SELECT id, page_number FROM risk_cut_page WHERE risk_cut_id = ?",
@@ -308,81 +412,438 @@ class DistributionRunRepository:
         return {row["page_number"]: row["id"] for row in rows}
 
     @staticmethod
-    def _calcular_utilizacao(response: DistribuicaoResponse) -> float:
-        if response.kg_ajustado and response.kg_ajustado > 0:
-            return round((response.kg_gasto / response.kg_ajustado) * 100, 2)
+    def _calcular_percentual(kg_gasto: float, kg_ajustado: float) -> float:
+        if kg_ajustado and kg_ajustado > 0:
+            return round((kg_gasto / kg_ajustado) * 100, 2)
         return 0.0
+
+    @staticmethod
+    def _resolver_adjustment_type(selected_strategy: str, viavel: bool) -> str:
+        if selected_strategy == 'base_plus_surplus':
+            return 'surplus_redistribution'
+        return 'none' if viavel else 'redistribution'
 
     @staticmethod
     def _resolver_calculation_mode(
         metodo_calculo: Optional[str],
         tem_pagina_dupla: Optional[bool],
-        riscos: List[object],
+        riscos: Iterable[object],
     ) -> str:
-        if metodo_calculo == "consumo_folha":
-            return "page"
-        if metodo_calculo == "media_global":
-            return "media"
+        if metodo_calculo == 'consumo_folha':
+            return 'page'
+        if metodo_calculo == 'media_global':
+            return 'media'
         if tem_pagina_dupla:
-            return "page"
-        if any(getattr(r, "eh_distribuicao_dupla", False) for r in riscos):
-            return "page"
-        return "weight"
+            return 'page'
+        if any(getattr(r, 'eh_distribuicao_dupla', False) for r in riscos):
+            return 'page'
+        return 'weight'
 
     @staticmethod
     def _mapear_metodo_calculo(calculation_mode: Optional[str], tem_pagina_dupla: bool) -> Optional[str]:
-        if calculation_mode == "page" or tem_pagina_dupla:
-            return "consumo_folha"
-        if calculation_mode == "media":
-            return "media_global"
-        if calculation_mode == "weight":
-            return "gramatura_real"
+        if calculation_mode == 'page' or tem_pagina_dupla:
+            return 'consumo_folha'
+        if calculation_mode == 'media':
+            return 'media_global'
+        if calculation_mode == 'weight':
+            return 'gramatura_real'
         return calculation_mode
 
     @staticmethod
     def _parse_producao_str(producao_str: str) -> Dict[str, int]:
-        """Parseia 'P: 10, M: 5' -> {'P': 10, 'M': 5}. Retorna {} em caso de falha."""
-        result = {}
+        resultado: Dict[str, int] = {}
         if not producao_str:
-            return result
+            return resultado
         try:
-            for parte in producao_str.split(","):
+            for parte in producao_str.split(','):
                 parte = parte.strip()
-                if ":" in parte:
-                    tam, qty = parte.split(":", 1)
-                    result[tam.strip()] = int(qty.strip())
+                if ':' in parte:
+                    tam, qty = parte.split(':', 1)
+                    resultado[tam.strip()] = int(qty.strip())
         except Exception:
             pass
-        return result
+        return resultado
+
+    @staticmethod
+    def _parse_tamanhos_str(tamanhos_str: str) -> Dict[str, int]:
+        resultado: Dict[str, int] = {}
+        if not tamanhos_str:
+            return resultado
+        try:
+            for parte in tamanhos_str.split(','):
+                parte = parte.strip()
+                if '(' in parte and 'x' in parte:
+                    tamanho, resto = parte.split('(', 1)
+                    quantidade = resto.replace('x)', '').replace(')', '').strip()
+                    resultado[tamanho.strip()] = int(quantidade)
+        except Exception:
+            pass
+        return resultado
+
+    def _normalizar_variantes_create(self, dados: DistribuicaoHistoricoCreate) -> List[DistribuicaoVariante]:
+        if dados.variantes:
+            return list(dados.variantes)
+
+        return [
+            DistribuicaoVariante(
+                variant_kind='base',
+                display_order=1,
+                title='Distribuição Inicial',
+                description='Variante base sintetizada para compatibilidade',
+                viavel=dados.viabilidade,
+                kg_disponivel_inicial=dados.kg_disponivel_inicial,
+                perda_tecido=dados.perda_tecido,
+                kg_ajustado=dados.kg_ajustado,
+                kg_gasto=dados.kg_gasto,
+                kg_sobrando=dados.kg_sobrando,
+                distribuicao_final=dados.producao_tamanhos,
+                demanda_original=dados.demanda_tamanhos,
+                riscos_utilizados=self._converter_historico_para_riscos(dados.riscos_detalhados),
+                total_chapas=dados.total_chapas,
+                houve_ajuste=not dados.viabilidade,
+                tipo_ajuste='redistribuicao_proporcional' if not dados.viabilidade else 'none',
+                gramatura_peca_real=dados.media_real_gramatura,
+                consumo_total_real=dados.consumo_total_real,
+                metodo_calculo=dados.metodo_calculo,
+                media_real_gramatura=dados.media_real_gramatura,
+                tem_pagina_dupla=dados.tem_pagina_dupla,
+            )
+        ]
+
+    def _converter_historico_para_riscos(
+        self,
+        riscos_detalhados: List[RiscoDetalhadoHistorico],
+    ) -> List[RiscoUtilizado]:
+        riscos = []
+        for risco in riscos_detalhados:
+            tamanhos = self._parse_tamanhos_str(risco.tamanhos_str)
+            producao = self._parse_producao_str(risco.producao_str)
+            riscos.append(
+                RiscoUtilizado(
+                    numero_pagina=risco.numero_pagina,
+                    tamanhos_na_pagina=tamanhos,
+                    eh_distribuicao_dupla=risco.eh_distribuicao_dupla,
+                    quantidade_chapas=risco.quantidade_chapas,
+                    distribuicao_produzida=producao,
+                    kg_utilizado=risco.kg_utilizado,
+                    gramatura_real=risco.gramatura_real or 0.01,
+                )
+            )
+        return riscos
+
+    @staticmethod
+    def _converter_riscos_para_historico(riscos: List[RiscoUtilizado]) -> List[RiscoDetalhadoHistorico]:
+        resultado = []
+        for risco in riscos:
+            resultado.append(
+                RiscoDetalhadoHistorico(
+                    numero_pagina=risco.numero_pagina,
+                    quantidade_chapas=risco.quantidade_chapas,
+                    tamanhos_str=', '.join(f"{t} ({q}x)" for t, q in risco.tamanhos_na_pagina.items()),
+                    producao_str=', '.join(f"{t}: {q}" for t, q in risco.distribuicao_produzida.items()),
+                    kg_utilizado=risco.kg_utilizado,
+                    gramatura_real=risco.gramatura_real,
+                    eh_distribuicao_dupla=risco.eh_distribuicao_dupla,
+                )
+            )
+        return resultado
+
+    @staticmethod
+    def _somar_producao_variantes(variantes: List[DistribuicaoVariante]) -> Dict[str, int]:
+        total: Dict[str, int] = {}
+        for variante in variantes:
+            for tamanho, quantidade in variante.distribuicao_final.items():
+                total[tamanho] = total.get(tamanho, 0) + quantidade
+        return total
+
+    @staticmethod
+    def _agrupar_riscos_utilizados(variantes: List[DistribuicaoVariante]) -> List[RiscoUtilizado]:
+        agrupados: Dict[int, RiscoUtilizado] = {}
+        for variante in variantes:
+            for risco in variante.riscos_utilizados:
+                existente = agrupados.get(risco.numero_pagina)
+                if existente is None:
+                    agrupados[risco.numero_pagina] = RiscoUtilizado(
+                        numero_pagina=risco.numero_pagina,
+                        tamanhos_na_pagina=dict(risco.tamanhos_na_pagina),
+                        eh_distribuicao_dupla=risco.eh_distribuicao_dupla,
+                        quantidade_chapas=risco.quantidade_chapas,
+                        distribuicao_produzida=dict(risco.distribuicao_produzida),
+                        kg_utilizado=risco.kg_utilizado,
+                        gramatura_real=risco.gramatura_real,
+                        gramatura_por_tamanho_pagina=(
+                            dict(risco.gramatura_por_tamanho_pagina)
+                            if risco.gramatura_por_tamanho_pagina
+                            else None
+                        ),
+                        largura=risco.largura,
+                        comprimento=risco.comprimento,
+                    )
+                    continue
+
+                existente.quantidade_chapas += risco.quantidade_chapas
+                existente.kg_utilizado = round(existente.kg_utilizado + risco.kg_utilizado, 4)
+                existente.eh_distribuicao_dupla = (
+                    existente.eh_distribuicao_dupla or risco.eh_distribuicao_dupla
+                )
+
+                for tamanho, quantidade in risco.distribuicao_produzida.items():
+                    existente.distribuicao_produzida[tamanho] = (
+                        existente.distribuicao_produzida.get(tamanho, 0) + quantidade
+                    )
+
+                for tamanho, quantidade in risco.tamanhos_na_pagina.items():
+                    existente.tamanhos_na_pagina[tamanho] = quantidade
+
+                total_pecas = sum(existente.distribuicao_produzida.values())
+                if total_pecas > 0:
+                    existente.gramatura_real = round((existente.kg_utilizado / total_pecas) * 1000, 2)
+
+        return [agrupados[numero] for numero in sorted(agrupados.keys())]
+
+    @staticmethod
+    def _calcular_media_real_total(kg_total: float, producao_total: Dict[str, int]) -> Optional[float]:
+        total_pecas = sum(producao_total.values())
+        if kg_total <= 0 or total_pecas <= 0:
+            return None
+        return round((kg_total / total_pecas) * 1000, 2)
 
     def _row_to_list_item(self, row: sqlite3.Row) -> DistribuicaoHistoricoListItem:
         return DistribuicaoHistoricoListItem(
-            id=row["id"],
-            risco_corte_id=row["risk_cut_id"],
-            nome_arquivo_risco=row["nome_arquivo_risco"],
-            kg_disponivel_inicial=row["available_kg_initial"],
-            kg_gasto=row["used_kg"],
-            kg_sobrando=row["remaining_kg"],
-            total_chapas=row["total_sheets"],
-            viabilidade=bool(row["is_feasible"]),
-            percentual_utilizacao=row["utilization_percent"] or 0.0,
-            data_criacao=datetime.fromisoformat(row["created_at"]),
+            id=row['id'],
+            risco_corte_id=row['risk_cut_id'],
+            nome_arquivo_risco=row['nome_arquivo_risco'],
+            kg_disponivel_inicial=row['available_kg_initial'],
+            kg_gasto=row['used_kg'],
+            kg_sobrando=row['remaining_kg'],
+            total_chapas=row['total_sheets'],
+            viabilidade=bool(row['is_feasible']),
+            percentual_utilizacao=row['utilization_percent'] or 0.0,
+            selected_strategy=row['selected_strategy'] or 'base_only',
+            has_surplus_variant=bool(row['has_surplus_variant']),
+            data_criacao=datetime.fromisoformat(row['created_at']),
         )
 
-    def _montar_response(self, conn: sqlite3.Connection, row: sqlite3.Row) -> DistribuicaoHistoricoResponse:
-        run_id = row["id"]
+    def _montar_response_variantes(
+        self,
+        conn: sqlite3.Connection,
+        row: sqlite3.Row,
+    ) -> DistribuicaoHistoricoResponse:
+        run_id = row['id']
+        variant_rows = conn.execute(
+            """SELECT * FROM distribution_run_variant
+               WHERE distribution_run_id = ?
+               ORDER BY display_order, id""",
+            (run_id,),
+        ).fetchall()
+        id_to_kind = {variant_row['id']: variant_row['variant_kind'] for variant_row in variant_rows}
+        variantes = [
+            self._carregar_variante(conn, variant_row, id_to_kind)
+            for variant_row in variant_rows
+        ]
 
-        # distribution_run_size
+        base_variant = next((variant for variant in variantes if variant.variant_kind == 'base'), None)
+        selected_strategy = row['selected_strategy'] or 'base_only'
+        has_surplus_variant = bool(row['has_surplus_variant']) or any(
+            variant.variant_kind == 'surplus' for variant in variantes
+        )
+
+        if selected_strategy == 'base_plus_surplus' and has_surplus_variant:
+            variantes_oficiais = variantes
+            producao_tamanhos = self._somar_producao_variantes(variantes_oficiais)
+            riscos_oficiais = self._agrupar_riscos_utilizados(variantes_oficiais)
+            consolidado_final = DistribuicaoResumoConsolidado(
+                producao_total=producao_tamanhos,
+                kg_gasto_total=row['used_kg'],
+                kg_sobrando_total=row['remaining_kg'],
+                total_chapas_total=row['total_sheets'],
+                percentual_utilizacao_total=row['utilization_percent'] or 0.0,
+            )
+            consumo_total_real = round(
+                sum((variant.consumo_total_real or 0.0) for variant in variantes_oficiais),
+                4,
+            )
+            media_real_gramatura = self._calcular_media_real_total(row['used_kg'], producao_tamanhos)
+            tem_pagina_dupla = any(bool(variant.tem_pagina_dupla) for variant in variantes_oficiais)
+        else:
+            variante_principal = base_variant or variantes[0]
+            producao_tamanhos = variante_principal.distribuicao_final
+            riscos_oficiais = variante_principal.riscos_utilizados
+            consolidado_final = None
+            consumo_total_real = variante_principal.consumo_total_real
+            media_real_gramatura = variante_principal.media_real_gramatura
+            tem_pagina_dupla = variante_principal.tem_pagina_dupla
+
+        demanda_tamanhos = base_variant.demanda_original if base_variant else {}
+
+        return DistribuicaoHistoricoResponse(
+            id=run_id,
+            risco_corte_id=row['risk_cut_id'],
+            nome_arquivo_risco=row['nome_arquivo_risco'],
+            kg_disponivel_inicial=row['available_kg_initial'],
+            perda_tecido=row['loss_kg'],
+            kg_ajustado=row['adjusted_kg'],
+            kg_gasto=row['used_kg'],
+            kg_sobrando=row['remaining_kg'],
+            total_chapas=row['total_sheets'],
+            viabilidade=bool(row['is_feasible']),
+            percentual_utilizacao=row['utilization_percent'] or 0.0,
+            demanda_tamanhos=demanda_tamanhos,
+            producao_tamanhos=producao_tamanhos,
+            riscos_detalhados=self._converter_riscos_para_historico(riscos_oficiais),
+            metodo_calculo=base_variant.metodo_calculo if base_variant else None,
+            consumo_total_real=consumo_total_real,
+            media_real_gramatura=media_real_gramatura,
+            tem_pagina_dupla=tem_pagina_dupla,
+            selected_strategy=selected_strategy,
+            has_surplus_variant=has_surplus_variant,
+            variantes=variantes,
+            consolidado_final=consolidado_final,
+            data_criacao=datetime.fromisoformat(row['created_at']),
+        )
+
+    def _carregar_variante(
+        self,
+        conn: sqlite3.Connection,
+        variant_row: sqlite3.Row,
+        id_to_kind: Dict[int, str],
+    ) -> DistribuicaoVariante:
         size_rows = conn.execute(
-            "SELECT size_code, demanded_qty, produced_qty FROM distribution_run_size WHERE distribution_run_id = ?",
+            """SELECT size_code, demanded_qty, produced_qty, piece_weight_g_used, real_consumption_kg
+               FROM distribution_run_variant_size
+               WHERE distribution_run_variant_id = ?""",
+            (variant_row['id'],),
+        ).fetchall()
+        demanda = {size_row['size_code']: size_row['demanded_qty'] for size_row in size_rows}
+        producao = {size_row['size_code']: size_row['produced_qty'] for size_row in size_rows}
+        gramatura_real_por_tamanho = {
+            size_row['size_code']: size_row['piece_weight_g_used']
+            for size_row in size_rows
+            if size_row['piece_weight_g_used'] is not None
+        }
+        consumo_real_por_tamanho = {
+            size_row['size_code']: size_row['real_consumption_kg']
+            for size_row in size_rows
+            if size_row['real_consumption_kg'] is not None
+        }
+
+        alloc_rows = conn.execute(
+            """SELECT dpa.*, rcp.page_number, rcp.width_cm, rcp.length_cm
+               FROM distribution_run_variant_page_allocation dpa
+               JOIN risk_cut_page rcp ON rcp.id = dpa.risk_cut_page_id
+               WHERE dpa.distribution_run_variant_id = ?
+               ORDER BY rcp.page_number""",
+            (variant_row['id'],),
+        ).fetchall()
+
+        riscos_utilizados: List[RiscoUtilizado] = []
+        tem_pagina_dupla = bool(variant_row['has_multi_size_page'])
+        for alloc in alloc_rows:
+            prod_size_rows = conn.execute(
+                """SELECT size_code, produced_qty
+                   FROM distribution_run_variant_page_allocation_size
+                   WHERE allocation_id = ?""",
+                (alloc['id'],),
+            ).fetchall()
+            page_size_rows = conn.execute(
+                """SELECT size_code, pieces_per_sheet
+                   FROM risk_cut_page_size
+                   WHERE risk_cut_page_id = ?
+                   ORDER BY size_code""",
+                (alloc['risk_cut_page_id'],),
+            ).fetchall()
+
+            prod_dict = {prod_row['size_code']: prod_row['produced_qty'] for prod_row in prod_size_rows}
+            tamanhos_por_chapa = {
+                page_row['size_code']: page_row['pieces_per_sheet']
+                for page_row in page_size_rows
+            }
+            total_pecas_alocacao = sum(prod_dict.values())
+            gramatura_real = 0.01
+            if total_pecas_alocacao > 0:
+                gramatura_real = round((alloc['used_kg'] / total_pecas_alocacao) * 1000, 2)
+
+            gramatura_por_tamanho_pagina = None
+            if not bool(alloc['is_multi_size']) and gramatura_real_por_tamanho:
+                gramatura_por_tamanho_pagina = {
+                    size_code: gramatura_real_por_tamanho[size_code]
+                    for size_code in tamanhos_por_chapa.keys()
+                    if size_code in gramatura_real_por_tamanho
+                } or None
+
+            riscos_utilizados.append(
+                RiscoUtilizado(
+                    numero_pagina=alloc['page_number'],
+                    tamanhos_na_pagina=tamanhos_por_chapa,
+                    eh_distribuicao_dupla=bool(alloc['is_multi_size']),
+                    quantidade_chapas=alloc['sheet_qty'],
+                    distribuicao_produzida=prod_dict,
+                    kg_utilizado=alloc['used_kg'],
+                    gramatura_real=gramatura_real,
+                    gramatura_por_tamanho_pagina=gramatura_por_tamanho_pagina,
+                    largura=alloc['width_cm'],
+                    comprimento=alloc['length_cm'],
+                )
+            )
+
+        metodo_calculo = self._mapear_metodo_calculo(
+            variant_row['calculation_mode'],
+            tem_pagina_dupla,
+        )
+
+        return DistribuicaoVariante(
+            variant_kind=variant_row['variant_kind'],
+            display_order=variant_row['display_order'],
+            title=variant_row['title'],
+            description=variant_row['description'],
+            source_variant_kind=id_to_kind.get(variant_row['source_variant_id']),
+            viavel=bool(variant_row['is_feasible']),
+            kg_disponivel_inicial=variant_row['available_kg_initial'],
+            perda_tecido=variant_row['loss_kg'],
+            kg_ajustado=variant_row['adjusted_kg'],
+            kg_gasto=variant_row['used_kg'],
+            kg_sobrando=variant_row['remaining_kg'],
+            distribuicao_final=producao,
+            demanda_original=demanda,
+            riscos_utilizados=riscos_utilizados,
+            total_chapas=variant_row['total_sheets'],
+            houve_ajuste=(variant_row['adjustment_type'] or 'none') != 'none',
+            tipo_ajuste=variant_row['adjustment_type'],
+            gramatura_peca_inicial=variant_row['piece_weight_base_g'],
+            gramatura_peca_real=variant_row['piece_weight_real_g'],
+            mensagens=[],
+            plano_corte_aproximado=bool(variant_row['plan_is_approximate']),
+            kg_gasto_plano_corte=variant_row['used_kg'],
+            consumo_real_por_tamanho=consumo_real_por_tamanho or None,
+            consumo_total_real=variant_row['real_consumption_total_kg'],
+            metodo_calculo=metodo_calculo,
+            pecas_possiveis_media=variant_row['possible_pieces_by_average'],
+            gramatura_real_por_tamanho=gramatura_real_por_tamanho or None,
+            media_real_gramatura=variant_row['real_average_piece_weight_g'],
+            tem_pagina_dupla=tem_pagina_dupla,
+        )
+
+    def _montar_response_legado(
+        self,
+        conn: sqlite3.Connection,
+        row: sqlite3.Row,
+    ) -> DistribuicaoHistoricoResponse:
+        run_id = row['id']
+        size_rows = conn.execute(
+            """SELECT size_code, demanded_qty, produced_qty, piece_weight_g_used
+               FROM distribution_run_size
+               WHERE distribution_run_id = ?""",
             (run_id,),
         ).fetchall()
 
-        demanda = {r["size_code"]: r["demanded_qty"] for r in size_rows}
-        producao = {r["size_code"]: r["produced_qty"] for r in size_rows}
-        total_pecas = sum(producao.values())
+        demanda = {size_row['size_code']: size_row['demanded_qty'] for size_row in size_rows}
+        producao = {size_row['size_code']: size_row['produced_qty'] for size_row in size_rows}
+        gramatura_real_por_tamanho = {
+            size_row['size_code']: size_row['piece_weight_g_used']
+            for size_row in size_rows
+            if size_row['piece_weight_g_used'] is not None
+        }
 
-        # distribution_run_page_allocation
         alloc_rows = conn.execute(
             """SELECT dpa.*, rcp.page_number, rcp.width_cm, rcp.length_cm
                FROM distribution_run_page_allocation dpa
@@ -392,71 +853,111 @@ class DistributionRunRepository:
             (run_id,),
         ).fetchall()
 
-        tem_pagina_dupla = any(bool(alloc["is_multi_size"]) for alloc in alloc_rows)
-        metodo_calculo = self._mapear_metodo_calculo(row["calculation_mode"], tem_pagina_dupla)
-        consumo_total_real = row["used_kg"]
-        media_real_gramatura = None
-        if tem_pagina_dupla and total_pecas > 0:
-            media_real_gramatura = round((row["used_kg"] / total_pecas) * 1000, 2)
-
-        riscos_detalhados: List[RiscoDetalhadoHistorico] = []
+        riscos_utilizados: List[RiscoUtilizado] = []
+        tem_pagina_dupla = any(bool(alloc['is_multi_size']) for alloc in alloc_rows)
         for alloc in alloc_rows:
-            # Buscar produção por tamanho nessa alocação
             prod_size_rows = conn.execute(
-                "SELECT size_code, produced_qty FROM distribution_run_page_allocation_size WHERE allocation_id = ?",
-                (alloc["id"],),
+                """SELECT size_code, produced_qty
+                   FROM distribution_run_page_allocation_size
+                   WHERE allocation_id = ?""",
+                (alloc['id'],),
             ).fetchall()
-
             page_size_rows = conn.execute(
-                "SELECT size_code, pieces_per_sheet FROM risk_cut_page_size WHERE risk_cut_page_id = ? ORDER BY size_code",
-                (alloc["risk_cut_page_id"],),
+                """SELECT size_code, pieces_per_sheet
+                   FROM risk_cut_page_size
+                   WHERE risk_cut_page_id = ?
+                   ORDER BY size_code""",
+                (alloc['risk_cut_page_id'],),
             ).fetchall()
 
-            prod_dict = {r["size_code"]: r["produced_qty"] for r in prod_size_rows}
-            tamanhos_por_chapa = {r["size_code"]: r["pieces_per_sheet"] for r in page_size_rows}
+            prod_dict = {prod_row['size_code']: prod_row['produced_qty'] for prod_row in prod_size_rows}
+            tamanhos_por_chapa = {
+                page_row['size_code']: page_row['pieces_per_sheet']
+                for page_row in page_size_rows
+            }
             total_pecas_alocacao = sum(prod_dict.values())
-            producao_str = ", ".join(f"{t}: {q}" for t, q in prod_dict.items())
-            tamanhos_str = ", ".join(f"{t} ({q}x)" for t, q in tamanhos_por_chapa.items())
-
-            gramatura_real = None
+            gramatura_real = 0.01
             if total_pecas_alocacao > 0:
-                gramatura_real = round((alloc["used_kg"] / total_pecas_alocacao) * 1000, 2)
+                gramatura_real = round((alloc['used_kg'] / total_pecas_alocacao) * 1000, 2)
 
-            riscos_detalhados.append(
-                RiscoDetalhadoHistorico(
-                    numero_pagina=alloc["page_number"],
-                    quantidade_chapas=alloc["sheet_qty"],
-                    tamanhos_str=tamanhos_str,
-                    producao_str=producao_str,
-                    kg_utilizado=alloc["used_kg"],
+            gramatura_por_tamanho_pagina = None
+            if not bool(alloc['is_multi_size']) and gramatura_real_por_tamanho:
+                gramatura_por_tamanho_pagina = {
+                    size_code: gramatura_real_por_tamanho[size_code]
+                    for size_code in tamanhos_por_chapa.keys()
+                    if size_code in gramatura_real_por_tamanho
+                } or None
+
+            riscos_utilizados.append(
+                RiscoUtilizado(
+                    numero_pagina=alloc['page_number'],
+                    tamanhos_na_pagina=tamanhos_por_chapa,
+                    eh_distribuicao_dupla=bool(alloc['is_multi_size']),
+                    quantidade_chapas=alloc['sheet_qty'],
+                    distribuicao_produzida=prod_dict,
+                    kg_utilizado=alloc['used_kg'],
                     gramatura_real=gramatura_real,
-                    eh_distribuicao_dupla=bool(alloc["is_multi_size"]),
+                    gramatura_por_tamanho_pagina=gramatura_por_tamanho_pagina,
+                    largura=alloc['width_cm'],
+                    comprimento=alloc['length_cm'],
                 )
             )
 
-        return DistribuicaoHistoricoResponse(
-            id=run_id,
-            risco_corte_id=row["risk_cut_id"],
-            nome_arquivo_risco=row["nome_arquivo_risco"],
-            kg_disponivel_inicial=row["available_kg_initial"],
-            perda_tecido=row["loss_kg"],
-            kg_ajustado=row["adjusted_kg"],
-            kg_gasto=row["used_kg"],
-            kg_sobrando=row["remaining_kg"],
-            total_chapas=row["total_sheets"],
-            viabilidade=bool(row["is_feasible"]),
-            percentual_utilizacao=row["utilization_percent"] or 0.0,
-            demanda_tamanhos=demanda,
-            producao_tamanhos=producao,
-            riscos_detalhados=riscos_detalhados,
+        metodo_calculo = self._mapear_metodo_calculo(row['calculation_mode'], tem_pagina_dupla)
+        media_real_gramatura = self._calcular_media_real_total(row['used_kg'], producao) if tem_pagina_dupla else None
+
+        variante_base = DistribuicaoVariante(
+            variant_kind='base',
+            display_order=1,
+            title='Distribuição Inicial',
+            description='Variante base reconstruída do histórico legado',
+            viavel=bool(row['is_feasible']),
+            kg_disponivel_inicial=row['available_kg_initial'],
+            perda_tecido=row['loss_kg'],
+            kg_ajustado=row['adjusted_kg'],
+            kg_gasto=row['used_kg'],
+            kg_sobrando=row['remaining_kg'],
+            distribuicao_final=producao,
+            demanda_original=demanda,
+            riscos_utilizados=riscos_utilizados,
+            total_chapas=row['total_sheets'],
+            houve_ajuste=(row['adjustment_type'] or 'none') != 'none',
+            tipo_ajuste=row['adjustment_type'],
+            gramatura_peca_real=media_real_gramatura,
+            kg_gasto_plano_corte=row['used_kg'],
+            consumo_total_real=row['used_kg'],
             metodo_calculo=metodo_calculo,
-            consumo_total_real=consumo_total_real,
+            gramatura_real_por_tamanho=gramatura_real_por_tamanho or None,
             media_real_gramatura=media_real_gramatura,
             tem_pagina_dupla=tem_pagina_dupla,
-            data_criacao=datetime.fromisoformat(row["created_at"]),
+        )
+
+        return DistribuicaoHistoricoResponse(
+            id=run_id,
+            risco_corte_id=row['risk_cut_id'],
+            nome_arquivo_risco=row['nome_arquivo_risco'],
+            kg_disponivel_inicial=row['available_kg_initial'],
+            perda_tecido=row['loss_kg'],
+            kg_ajustado=row['adjusted_kg'],
+            kg_gasto=row['used_kg'],
+            kg_sobrando=row['remaining_kg'],
+            total_chapas=row['total_sheets'],
+            viabilidade=bool(row['is_feasible']),
+            percentual_utilizacao=row['utilization_percent'] or 0.0,
+            demanda_tamanhos=demanda,
+            producao_tamanhos=producao,
+            riscos_detalhados=self._converter_riscos_para_historico(riscos_utilizados),
+            metodo_calculo=metodo_calculo,
+            consumo_total_real=row['used_kg'],
+            media_real_gramatura=media_real_gramatura,
+            tem_pagina_dupla=tem_pagina_dupla,
+            selected_strategy=row['selected_strategy'] or 'base_only',
+            has_surplus_variant=False,
+            variantes=[variante_base],
+            consolidado_final=None,
+            data_criacao=datetime.fromisoformat(row['created_at']),
         )
 
 
 def get_distribution_run_repository() -> DistributionRunRepository:
-    """Dependency provider para injeção via FastAPI Depends."""
     return DistributionRunRepository()

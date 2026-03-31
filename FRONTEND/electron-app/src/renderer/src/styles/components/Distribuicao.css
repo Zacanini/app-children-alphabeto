@@ -1358,6 +1358,112 @@
   background-color: rgba(189, 189, 189, 0.15);
 }
 
+/* ============================================
+   VARIANTES E REDISTRIBUIÇÃO DE SOBRA
+   ============================================ */
+
+.variant-carousel {
+  display: flex;
+  align-items: stretch;
+  gap: 0.75rem;
+  margin: 1.25rem 0;
+}
+
+.variant-carousel-track {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.75rem;
+  flex: 1;
+}
+
+.variant-carousel-nav {
+  min-width: 44px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--card-bg);
+  color: var(--text-primary);
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+
+.variant-pill {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  background: var(--card-bg);
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.variant-pill.active {
+  border-color: #ff8a65;
+  box-shadow: 0 8px 24px rgba(255, 138, 101, 0.18);
+  transform: translateY(-1px);
+}
+
+.variant-pill-title {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.variant-pill-meta {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.variant-header-card,
+.surplus-cta-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.25rem;
+  border-radius: 14px;
+  border: 1px solid var(--border-color);
+  background: linear-gradient(135deg, rgba(255, 138, 101, 0.08) 0%, rgba(255, 112, 67, 0.03) 100%);
+}
+
+.variant-header-card h3,
+.surplus-cta-card h4 {
+  margin: 0 0 0.35rem 0;
+}
+
+.variant-header-card p,
+.surplus-cta-card p,
+.surplus-cta-card small {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.variant-header-badges {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.resumo-consumo-consolidado {
+  border: 1px solid rgba(33, 150, 243, 0.2);
+  background: linear-gradient(135deg, rgba(33, 150, 243, 0.08) 0%, rgba(33, 150, 243, 0.03) 100%);
+}
+
+@media (max-width: 768px) {
+  .variant-carousel,
+  .variant-header-card,
+  .surplus-cta-card {
+    flex-direction: column;
+  }
+
+  .variant-carousel-nav {
+    width: 100%;
+    min-height: 40px;
+  }
+}
+
 .tabela-comparativa td {
   padding: 0.875rem 0.75rem;
   text-align: center;

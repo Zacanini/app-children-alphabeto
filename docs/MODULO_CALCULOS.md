@@ -364,6 +364,15 @@ interface CalculoContextType {
 - O resultado e o histórico mostram `consumo_total_real` e `media_real_gramatura` como resumo oficial desse cenário
 - Para PDFs sem página dupla, o comportamento anterior continua válido: cálculo real por tamanho + gramatura real por tamanho
 
+### ✅ Redistribuição Opcional da Sobra
+
+- Quando a distribuição base é viável e ainda sobra tecido, o usuário pode manter o resultado atual ou pedir a redistribuição da sobra
+- A sobra é convertida em peças extras pela média real da variante base: `pecas_extras = floor((kg_sobrando × 1000) / media_real_gramatura)`
+- Essas peças extras são redistribuídas pelo mix original da demanda usando Hamilton/Hare
+- O sistema gera uma segunda variante completa (`surplus`) com páginas, chapas, kg gasto e produção próprios
+- O resultado oficial passa a ser `base_plus_surplus`, com carrossel no resultado e no histórico
+- A persistência agora é totalmente relacional: cabeçalho em `distribution_run` e detalhes completos em `distribution_run_variant*`
+
 ---
 
 ## 🔄 Fluxo de Trabalho

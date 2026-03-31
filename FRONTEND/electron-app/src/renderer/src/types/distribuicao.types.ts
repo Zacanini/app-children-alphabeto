@@ -10,6 +10,7 @@ export interface DistribuicaoRequest {
   risco_corte_id: number
   kg_disponivel: number
   demanda_tamanhos: Record<string, number> // Ex: { "2": 100, "4": 150, "6": 120 }
+  incluir_redistribuicao_sobra?: boolean
 }
 
 // ============================================
@@ -25,6 +26,48 @@ export interface RiscoUtilizado {
   kg_utilizado: number
   gramatura_real: number
   gramatura_por_tamanho_pagina?: Record<string, number>
+  largura?: number
+  comprimento?: number
+}
+
+export interface DistribuicaoResumoConsolidado {
+  producao_total: Record<string, number>
+  kg_gasto_total: number
+  kg_sobrando_total: number
+  total_chapas_total: number
+  percentual_utilizacao_total: number
+}
+
+export interface DistribuicaoVariante {
+  variant_kind: 'base' | 'surplus'
+  display_order: number
+  title: string
+  description?: string | null
+  source_variant_kind?: 'base' | 'surplus' | null
+  viavel: boolean
+  kg_disponivel_inicial: number
+  perda_tecido: number
+  kg_ajustado: number
+  kg_gasto: number
+  kg_sobrando: number
+  distribuicao_final: Record<string, number>
+  demanda_original: Record<string, number>
+  riscos_utilizados: RiscoUtilizado[]
+  total_chapas: number
+  houve_ajuste?: boolean
+  tipo_ajuste?: string | null
+  gramatura_peca_inicial?: number | null
+  gramatura_peca_real?: number | null
+  mensagens?: string[]
+  plano_corte_aproximado?: boolean
+  kg_gasto_plano_corte?: number | null
+  consumo_real_por_tamanho?: Record<string, number> | null
+  pecas_possiveis_media?: number | null
+  gramatura_real_por_tamanho?: Record<string, number> | null
+  consumo_total_real?: number | null
+  metodo_calculo?: 'gramatura_real' | 'media_global' | 'consumo_folha'
+  media_real_gramatura?: number | null
+  tem_pagina_dupla?: boolean | null
 }
 
 export interface DistribuicaoResponse {
@@ -58,6 +101,10 @@ export interface DistribuicaoResponse {
   metodo_calculo?: 'gramatura_real' | 'media_global' | 'consumo_folha'
   media_real_gramatura?: number
   tem_pagina_dupla?: boolean
+  selected_strategy?: 'base_only' | 'base_plus_surplus'
+  has_surplus_variant?: boolean
+  variantes?: DistribuicaoVariante[]
+  consolidado_final?: DistribuicaoResumoConsolidado | null
 }
 
 // ============================================
@@ -135,6 +182,10 @@ export interface DistribuicaoHistoricoCreate {
   consumo_total_real?: number
   media_real_gramatura?: number
   tem_pagina_dupla?: boolean
+  selected_strategy?: 'base_only' | 'base_plus_surplus'
+  has_surplus_variant?: boolean
+  variantes?: DistribuicaoVariante[]
+  consolidado_final?: DistribuicaoResumoConsolidado | null
 }
 
 export interface DistribuicaoHistoricoResponse {
@@ -156,6 +207,10 @@ export interface DistribuicaoHistoricoResponse {
   consumo_total_real?: number
   media_real_gramatura?: number
   tem_pagina_dupla?: boolean
+  selected_strategy?: 'base_only' | 'base_plus_surplus'
+  has_surplus_variant?: boolean
+  variantes?: DistribuicaoVariante[]
+  consolidado_final?: DistribuicaoResumoConsolidado | null
   data_criacao: string
 }
 
@@ -169,5 +224,7 @@ export interface DistribuicaoHistoricoListItem {
   total_chapas: number
   viabilidade: boolean
   percentual_utilizacao: number
+  selected_strategy?: 'base_only' | 'base_plus_surplus'
+  has_surplus_variant?: boolean
   data_criacao: string
 }

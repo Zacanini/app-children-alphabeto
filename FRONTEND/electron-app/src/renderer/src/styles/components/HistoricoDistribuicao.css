@@ -1081,6 +1081,101 @@
   stroke: #CE93D8;
 }
 
+.badge-secondary {
+  color: #757575;
+  border-color: #757575;
+}
+
+.variant-carousel {
+  display: flex;
+  align-items: stretch;
+  gap: 0.75rem;
+}
+
+.variant-carousel-track {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.75rem;
+  flex: 1;
+}
+
+.variant-carousel-nav {
+  min-width: 44px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--card-bg);
+  color: var(--text-color);
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+
+.variant-pill {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  background: var(--card-bg);
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.variant-pill.active {
+  border-color: #ff8a65;
+  box-shadow: 0 8px 24px rgba(255, 138, 101, 0.18);
+}
+
+.variant-pill-title {
+  font-weight: 700;
+  color: var(--text-color);
+}
+
+.variant-pill-meta {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.variant-header-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  margin-top: 1rem;
+  border-radius: 14px;
+  border: 1px solid var(--border-color);
+  background: linear-gradient(135deg, rgba(255, 138, 101, 0.08) 0%, rgba(255, 112, 67, 0.03) 100%);
+}
+
+.variant-header-card h3 {
+  margin: 0 0 0.25rem 0;
+}
+
+.variant-header-card p {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.variant-header-badges {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 768px) {
+  .variant-carousel,
+  .variant-header-card {
+    flex-direction: column;
+  }
+
+  .variant-carousel-nav {
+    width: 100%;
+    min-height: 40px;
+  }
+}
+
 [data-theme="dark"] .corte-tamanhos {
   color: #E1BEE7;
 }

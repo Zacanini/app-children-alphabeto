@@ -13,6 +13,7 @@ import type {
   RiscoCorteOption,
   DistribuicaoRequest,
   DistribuicaoResponse,
+  DistribuicaoVariante,
   DistribuicaoStep,
   RiscoDetalhadoHistorico,
   DistribuicaoHistoricoCreate
@@ -27,6 +28,56 @@ import '../styles/components/Distribuicao.css'
 const calcularTaraPorRolo = (gramaturaMetro: number): number => {
   if (!gramaturaMetro || gramaturaMetro <= 0) return 1 // fallback para 1kg se não tiver gramatura
   return gramaturaMetro / 1000
+}
+
+const ordenarTamanhos = (tamanhos: string[]): string[] => {
+  return [...tamanhos].sort((a, b) => {
+    const aNum = parseInt(a)
+    const bNum = parseInt(b)
+    if (!isNaN(aNum) && !isNaN(bNum)) {
+      return aNum - bNum
+    }
+    return a.localeCompare(b)
+  })
+}
+
+const criarVarianteBase = (resultado: DistribuicaoResponse): DistribuicaoVariante => ({
+  variant_kind: 'base',
+  display_order: 1,
+  title: 'Distribuição Inicial',
+  description: 'Variante base sintetizada no frontend para compatibilidade.',
+  viavel: resultado.viavel,
+  kg_disponivel_inicial: resultado.kg_disponivel_inicial,
+  perda_tecido: resultado.perda_tecido,
+  kg_ajustado: resultado.kg_ajustado,
+  kg_gasto: resultado.kg_gasto,
+  kg_sobrando: resultado.kg_sobrando,
+  distribuicao_final: resultado.distribuicao_final,
+  demanda_original: resultado.demanda_original,
+  riscos_utilizados: resultado.riscos_utilizados,
+  total_chapas: resultado.total_chapas,
+  houve_ajuste: resultado.houve_ajuste,
+  tipo_ajuste: resultado.tipo_ajuste,
+  gramatura_peca_inicial: resultado.gramatura_peca_inicial,
+  gramatura_peca_real: resultado.gramatura_peca_real,
+  mensagens: resultado.mensagens,
+  plano_corte_aproximado: resultado.plano_corte_aproximado,
+  kg_gasto_plano_corte: resultado.kg_gasto_plano_corte,
+  consumo_real_por_tamanho: resultado.consumo_real_por_tamanho,
+  pecas_possiveis_media: resultado.pecas_possiveis_media,
+  gramatura_real_por_tamanho: resultado.gramatura_real_por_tamanho,
+  consumo_total_real: resultado.consumo_total_real,
+  metodo_calculo: resultado.metodo_calculo,
+  media_real_gramatura: resultado.media_real_gramatura,
+  tem_pagina_dupla: resultado.tem_pagina_dupla
+})
+
+const obterVariantesResultado = (resultado: DistribuicaoResponse): DistribuicaoVariante[] => {
+  if (resultado.variantes && resultado.variantes.length > 0) {
+    return [...resultado.variantes].sort((a, b) => a.display_order - b.display_order)
+  }
+
+  return [criarVarianteBase(resultado)]
 }
 
 function Distribuicao(): React.JSX.Element {
@@ -51,6 +102,8 @@ function Distribuicao(): React.JSX.Element {
   const [kgTouched, setKgTouched] = useState(false)
   const [rollTouched, setRollTouched] = useState(false)
   const [successMessage, setSuccessMessage] = useState('')
+  const [isRedistributingSurplus, setIsRedistributingSurplus] = useState(false)
+  const [activeVariantIndex, setActiveVariantIndex] = useState(0)
 
   // Carregar riscos ao montar componente
   useEffect(() => {
@@ -183,53 +236,71 @@ function Distribuicao(): React.JSX.Element {
     setCurrentStep('entrada-dados')
   }
 
-  const handleProximoEtapa2 = async (): Promise<void> => {
-    setErrorMessage('')
-    
-    // Validar demanda
-    const demandaNumeros: Record<string, number> = {}
-    let temDemanda = false
-    
-    for (const [tamanho, qtdStr] of Object.entries(demandaTamanhos)) {
-      const qtd = parseInt(qtdStr)
-      if (isNaN(qtd) || qtd < 0) {
-        setErrorMessage(`Quantidade inválida para tamanho ${tamanho}`)
-        return
+  const montarRequestCalculo = useCallback(
+    (incluirRedistribuicaoSobra: boolean = false): DistribuicaoRequest | null => {
+      if (!riscoSelecionado) {
+        setErrorMessage('Selecione um risco de corte')
+        return null
       }
-      demandaNumeros[tamanho] = qtd
-      if (qtd > 0) temDemanda = true
-    }
-    
-    if (!temDemanda) {
-      setErrorMessage('Informe a demanda para pelo menos um tamanho')
-      return
-    }
-    
-    // Executar cálculo
-    setIsCalculating(true)
-    
-    try {
+
+      const demandaNumeros: Record<string, number> = {}
+      let temDemanda = false
+
+      for (const [tamanho, qtdStr] of Object.entries(demandaTamanhos)) {
+        const qtd = parseInt(qtdStr)
+        if (isNaN(qtd) || qtd < 0) {
+          setErrorMessage(`Quantidade inválida para tamanho ${tamanho}`)
+          return null
+        }
+        demandaNumeros[tamanho] = qtd
+        if (qtd > 0) {
+          temDemanda = true
+        }
+      }
+
+      if (!temDemanda) {
+        setErrorMessage('Informe a demanda para pelo menos um tamanho')
+        return null
+      }
+
       const kgBase = parseFloat(kgDisponivel)
       const rollQty = parseInt(rollQuantity || '0')
-      const taraPorRolo = riscoSelecionado?.gramatura_metro 
-        ? calcularTaraPorRolo(riscoSelecionado.gramatura_metro) 
+      const taraPorRolo = riscoSelecionado.gramatura_metro
+        ? calcularTaraPorRolo(riscoSelecionado.gramatura_metro)
         : 1
       const kgDisponivelAjustado = kgBase - rollQty * taraPorRolo
 
       if (isNaN(kgDisponivelAjustado) || kgDisponivelAjustado <= 0) {
         setErrorMessage('Kg disponível após tara deve ser maior que zero')
+        return null
+      }
+
+      return {
+        risco_corte_id: riscoSelecionado.id,
+        kg_disponivel: kgDisponivelAjustado,
+        demanda_tamanhos: demandaNumeros,
+        incluir_redistribuicao_sobra: incluirRedistribuicaoSobra
+      }
+    },
+    [demandaTamanhos, kgDisponivel, riscoSelecionado, rollQuantity]
+  )
+
+  const handleProximoEtapa2 = async (): Promise<void> => {
+    setErrorMessage('')
+
+    // Executar cálculo
+    setIsCalculating(true)
+    
+    try {
+      const request = montarRequestCalculo(false)
+      if (!request) {
         setIsCalculating(false)
         return
       }
 
-      const request: DistribuicaoRequest = {
-        risco_corte_id: riscoSelecionado!.id,
-        kg_disponivel: kgDisponivelAjustado,
-        demanda_tamanhos: demandaNumeros
-      }
-      
       const resp = await distribuicaoService.calcularDistribuicao(request)
       setResultado(resp)
+      setActiveVariantIndex(0)
       setCurrentStep('resultado')
       
       // Mensagem de sucesso
@@ -270,6 +341,8 @@ function Distribuicao(): React.JSX.Element {
     setSuccessMessage('')
     setKgTouched(false)
     setRollTouched(false)
+    setIsRedistributingSurplus(false)
+    setActiveVariantIndex(0)
   }
 
   // ============================================
@@ -325,7 +398,11 @@ function Distribuicao(): React.JSX.Element {
         metodo_calculo: resultado.metodo_calculo,
         consumo_total_real: resultado.consumo_total_real,
         media_real_gramatura: resultado.media_real_gramatura,
-        tem_pagina_dupla: resultado.tem_pagina_dupla
+        tem_pagina_dupla: resultado.tem_pagina_dupla,
+        selected_strategy: resultado.selected_strategy,
+        has_surplus_variant: resultado.has_surplus_variant,
+        variantes: obterVariantesResultado(resultado),
+        consolidado_final: resultado.consolidado_final ?? null
       }
 
       await distribuicaoService.salvarHistorico(dadosHistorico)
@@ -334,6 +411,35 @@ function Distribuicao(): React.JSX.Element {
       setErrorMessage(error.message || 'Erro ao salvar distribuição')
     } finally {
       setIsSaving(false)
+    }
+  }
+
+  const handleRedistribuirSobra = async (): Promise<void> => {
+    if (!resultado) return
+
+    setIsRedistributingSurplus(true)
+    setErrorMessage('')
+    setSuccessMessage('')
+
+    try {
+      const request = montarRequestCalculo(true)
+      if (!request) {
+        return
+      }
+
+      const resp = await distribuicaoService.calcularDistribuicao(request)
+      setResultado(resp)
+      setActiveVariantIndex(resp.has_surplus_variant ? 1 : 0)
+
+      if (resp.has_surplus_variant) {
+        setSuccessMessage('✅ Sobra redistribuída com sucesso!')
+      } else {
+        setSuccessMessage('ℹ️ A sobra não gerou produção adicional aproveitável.')
+      }
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Erro ao redistribuir sobra')
+    } finally {
+      setIsRedistributingSurplus(false)
     }
   }
 
@@ -811,28 +917,25 @@ function Distribuicao(): React.JSX.Element {
   const renderEtapa3 = (): React.JSX.Element => {
     if (!resultado) return <div>Nenhum resultado disponível</div>
 
+    const variantes = obterVariantesResultado(resultado)
+    const indiceVarianteAtiva = Math.min(activeVariantIndex, variantes.length - 1)
+    const varianteAtiva = variantes[indiceVarianteAtiva]
+
     const percentualUtilizado = distribuicaoService.calcularPercentualViabilidade(
-      resultado.kg_gasto,
-      resultado.kg_ajustado
+      varianteAtiva.kg_gasto,
+      varianteAtiva.kg_ajustado
     )
 
     const isApertado = distribuicaoService.isDistribuicaoApertada(
-      resultado.kg_gasto,
-      resultado.kg_ajustado
+      varianteAtiva.kg_gasto,
+      varianteAtiva.kg_ajustado
     )
 
-    // Calcular comparação detalhada (ordenada numericamente)
-    const totalDemandado = Object.values(resultado.demanda_original).reduce((sum, q) => sum + q, 0)
-    const comparacaoItems = Object.keys(resultado.demanda_original)
-      .sort((a, b) => {
-        const aNum = parseInt(a)
-        const bNum = parseInt(b)
-        if (!isNaN(aNum) && !isNaN(bNum)) return aNum - bNum
-        return a.localeCompare(b)
-      })
+    const totalDemandado = Object.values(varianteAtiva.demanda_original).reduce((sum, q) => sum + q, 0)
+    const comparacaoItems = ordenarTamanhos(Object.keys(varianteAtiva.demanda_original))
       .map((tamanho) => {
-        const demandado = resultado.demanda_original[tamanho]
-        const produzido = resultado.distribuicao_final[tamanho] || 0
+        const demandado = varianteAtiva.demanda_original[tamanho]
+        const produzido = varianteAtiva.distribuicao_final[tamanho] || 0
         const percentualMix = totalDemandado > 0 ? (demandado / totalDemandado) * 100 : 0
         const diferenca = produzido - demandado
         const atendido = produzido >= demandado
@@ -847,9 +950,9 @@ function Distribuicao(): React.JSX.Element {
         }
       })
 
-    const totalProduzido = Object.values(resultado.distribuicao_final).reduce((sum, q) => sum + q, 0)
+    const totalProduzido = Object.values(varianteAtiva.distribuicao_final).reduce((sum, q) => sum + q, 0)
     const metodoBadge = (() => {
-      if (resultado.metodo_calculo === 'gramatura_real') {
+      if (varianteAtiva.metodo_calculo === 'gramatura_real') {
         return {
           className: 'metodo-real',
           background: 'var(--success-bg, #d4edda)',
@@ -858,7 +961,7 @@ function Distribuicao(): React.JSX.Element {
         }
       }
 
-      if (resultado.metodo_calculo === 'consumo_folha') {
+      if (varianteAtiva.metodo_calculo === 'consumo_folha') {
         return {
           className: 'metodo-folha',
           background: 'rgba(255, 138, 101, 0.14)',
@@ -874,8 +977,13 @@ function Distribuicao(): React.JSX.Element {
         label: 'Cálculo por Média Global'
       }
     })()
-    const exibeConsumoPorTamanho = !resultado.tem_pagina_dupla && resultado.consumo_real_por_tamanho && resultado.consumo_total_real != null
-    const exibeResumoPorFolha = !!resultado.tem_pagina_dupla && resultado.consumo_total_real != null
+    const exibeConsumoPorTamanho = !varianteAtiva.tem_pagina_dupla && varianteAtiva.consumo_real_por_tamanho && varianteAtiva.consumo_total_real != null
+    const exibeResumoPorFolha = !!varianteAtiva.tem_pagina_dupla && varianteAtiva.consumo_total_real != null
+    const podeRedistribuirSobra = resultado.viavel && resultado.kg_sobrando > 0 && !resultado.has_surplus_variant
+    const mediaReferenciaSobra = resultado.media_real_gramatura ?? resultado.gramatura_peca_real
+    const estimativaPecasSobra = mediaReferenciaSobra
+      ? Math.floor((resultado.kg_sobrando * 1000) / mediaReferenciaSobra)
+      : null
 
     return (
       <div className="distribuicao-etapa fade-in">
@@ -886,25 +994,84 @@ function Distribuicao(): React.JSX.Element {
           </p>
         </div>
 
+        {resultado.selected_strategy === 'base_plus_surplus' && (
+          <div className="alert-info" style={{ marginBottom: '1rem' }}>
+            <span>ℹ️</span>
+            <div>
+              <strong>Estratégia oficial: Base + Sobra</strong>
+              <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.875rem' }}>
+                Use o carrossel abaixo para alternar entre a distribuição inicial e a redistribuição da sobra.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {variantes.length > 1 && (
+          <div className="variant-carousel">
+            <button
+              type="button"
+              className="variant-carousel-nav"
+              onClick={() => setActiveVariantIndex((indiceVarianteAtiva - 1 + variantes.length) % variantes.length)}
+            >
+              ←
+            </button>
+            <div className="variant-carousel-track">
+              {variantes.map((variante, index) => (
+                <button
+                  key={`${variante.variant_kind}-${index}`}
+                  type="button"
+                  className={`variant-pill ${index === indiceVarianteAtiva ? 'active' : ''}`}
+                  onClick={() => setActiveVariantIndex(index)}
+                >
+                  <span className="variant-pill-title">{variante.title}</span>
+                  <span className="variant-pill-meta">{variante.kg_gasto.toFixed(2)} kg • {variante.total_chapas} chapas</span>
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="variant-carousel-nav"
+              onClick={() => setActiveVariantIndex((indiceVarianteAtiva + 1) % variantes.length)}
+            >
+              →
+            </button>
+          </div>
+        )}
+
+        <div className="variant-header-card">
+          <div>
+            <h3>{varianteAtiva.title}</h3>
+            {varianteAtiva.description && <p>{varianteAtiva.description}</p>}
+          </div>
+          <div className="variant-header-badges">
+            <span className={`badge ${varianteAtiva.viavel ? 'badge-success' : 'badge-warning'}`}>
+              {varianteAtiva.viavel ? 'Variante Viável' : 'Variante Ajustada'}
+            </span>
+            {varianteAtiva.variant_kind === 'surplus' && (
+              <span className="badge badge-info">Derivada da sobra</span>
+            )}
+          </div>
+        </div>
+
         {/* Status de Viabilidade */}
-        <div className={`viabilidade-status ${resultado.viavel ? 'viavel' : 'inviavel'}`}>
+        <div className={`viabilidade-status ${varianteAtiva.viavel ? 'viavel' : 'inviavel'}`}>
           <div className="status-icon">
-            {resultado.viavel ? '✓' : '⚠'}
+            {varianteAtiva.viavel ? '✓' : '⚠'}
           </div>
           <div className="status-content">
-            <h3>{resultado.viavel ? 'Tecido Suficiente' : 'Tecido Insuficiente para produção desejada'}</h3>
+            <h3>{varianteAtiva.viavel ? 'Tecido Suficiente' : 'Tecido Insuficiente para produção desejada'}</h3>
             <p>
-              {resultado.viavel
-                ? resultado.metodo_calculo === 'gramatura_real'
+              {varianteAtiva.viavel
+                ? varianteAtiva.metodo_calculo === 'gramatura_real'
                   ? 'Tecido suficiente — verificado pelo cálculo real de consumo por tamanho.'
-                  : resultado.metodo_calculo === 'consumo_folha'
+                  : varianteAtiva.metodo_calculo === 'consumo_folha'
                     ? 'Tecido suficiente — verificado pelo plano real de consumo por folha em todas as páginas do PDF.'
                   : 'Há tecido suficiente para produzir toda a demanda solicitada.'
-                : resultado.metodo_calculo === 'consumo_folha'
+                : varianteAtiva.metodo_calculo === 'consumo_folha'
                   ? 'A quantidade de tecido disponível não atende a demanda total no plano por folha. Foi aplicada redistribuição proporcional.'
                   : 'A quantidade de tecido disponível não atende a demanda total. Foi aplicada redistribuição proporcional.'}
             </p>
-            {resultado.metodo_calculo && (
+            {varianteAtiva.metodo_calculo && (
               <span
                 className={`metodo-badge ${metodoBadge.className}`}
                 style={{
@@ -921,14 +1088,13 @@ function Distribuicao(): React.JSX.Element {
                 {metodoBadge.label}
               </span>
             )}
-            {/* Info de peças possíveis pela média */}
-            {resultado.pecas_possiveis_media != null && (
+            {varianteAtiva.pecas_possiveis_media != null && (
               <p className="pecas-media-info">
-                Pela gramatura média ({resultado.gramatura_peca_inicial ?? '—'}g/peça), seria possível produzir no máximo <strong>{resultado.pecas_possiveis_media.toLocaleString('pt-BR')} peças</strong> com o tecido disponível.
-                {resultado.viavel && resultado.pecas_possiveis_media < totalProduzido && (
+                Pela gramatura média ({varianteAtiva.gramatura_peca_inicial ?? '—'}g/peça), seria possível produzir no máximo <strong>{varianteAtiva.pecas_possiveis_media.toLocaleString('pt-BR')} peças</strong> com o tecido disponível.
+                {varianteAtiva.viavel && varianteAtiva.pecas_possiveis_media < totalProduzido && (
                   <span className="falso-negativo-nota">
                     {' '}
-                    {resultado.metodo_calculo === 'consumo_folha'
+                    {varianteAtiva.metodo_calculo === 'consumo_folha'
                       ? 'A média indicaria escassez, mas o plano por folha confirmou que a demanda cabe.'
                       : 'A média indicaria escassez, mas o cálculo real confirmou que a demanda cabe.'}
                   </span>
@@ -938,9 +1104,37 @@ function Distribuicao(): React.JSX.Element {
           </div>
         </div>
 
+        {podeRedistribuirSobra && (
+          <div className="surplus-cta-card">
+            <div>
+              <h4>Redistribuir a sobra de tecido</h4>
+              <p>
+                A distribuição base deixou {resultado.kg_sobrando.toFixed(2)} kg disponíveis.
+                {estimativaPecasSobra != null && estimativaPecasSobra > 0 && (
+                  <>
+                    {' '}Pela média real atual, a sobra equivale a cerca de <strong>{estimativaPecasSobra}</strong> peças extras,
+                    preservando o mix original da demanda.
+                  </>
+                )}
+              </p>
+              <small>
+                Se você não redistribuir, o resultado atual já é mantido. Ao redistribuir, o sistema calcula uma segunda variante completa e salva ambas no histórico.
+              </small>
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleRedistribuirSobra}
+              disabled={isRedistributingSurplus}
+            >
+              {isRedistributingSurplus ? 'Redistribuindo...' : 'Redistribuir Sobra'}
+            </button>
+          </div>
+        )}
+
         {/* Tabela Comparativa TRANSPOSTA - Demanda vs Possível */}
         <div className="comparacao-producao-nova">
-          <h4>Demanda vs Produção</h4>
+          <h4>Demanda vs Produção da Variante</h4>
           <div className="tabela-wrapper">
             <table className="tabela-comparativa tabela-transposta">
               <thead>
@@ -1020,7 +1214,7 @@ function Distribuicao(): React.JSX.Element {
             </table>
           </div>
 
-          {!resultado.viavel && (
+          {!varianteAtiva.viavel && (
             <div className="alerta-redistribuicao">
               <div className="alerta-icon">⚠️</div>
               <div className="alerta-content">
@@ -1037,7 +1231,7 @@ function Distribuicao(): React.JSX.Element {
         {/* Resumo de Consumo */}
         <div className="resumo-consumo">
           <h4>Resumo de Consumo:</h4>
-          {resultado.plano_corte_aproximado && (
+          {varianteAtiva.plano_corte_aproximado && (
             <div className="alert-info" style={{ marginBottom: '1rem' }}>
               <span>ℹ️</span>
               <div>
@@ -1052,22 +1246,22 @@ function Distribuicao(): React.JSX.Element {
           <div className="resumo-grid">
             <div className="resumo-item">
               <span className="resumo-label">Kg Disponível Inicial:</span>
-              <span className="resumo-value">{resultado.kg_disponivel_inicial.toFixed(2)} kg</span>
+              <span className="resumo-value">{varianteAtiva.kg_disponivel_inicial.toFixed(2)} kg</span>
             </div>
             <div className="resumo-item">
               <span className="resumo-label">Perda de Tecido:</span>
-              <span className="resumo-value">{resultado.perda_tecido.toFixed(2)} kg</span>
+              <span className="resumo-value">{varianteAtiva.perda_tecido.toFixed(2)} kg</span>
             </div>
             <div className="resumo-item">
               <span className="resumo-label">Kg Ajustado (após perda):</span>
-              <span className="resumo-value">{resultado.kg_ajustado.toFixed(2)} kg</span>
+              <span className="resumo-value">{varianteAtiva.kg_ajustado.toFixed(2)} kg</span>
             </div>
             <div className="resumo-item">
               <span className="resumo-label">Kg Efetivamente Gasto:</span>
-              <span className="resumo-value highlight">{resultado.kg_gasto.toFixed(2)} kg</span>
+              <span className="resumo-value highlight">{varianteAtiva.kg_gasto.toFixed(2)} kg</span>
               {(() => {
-                const somaKgRiscos = resultado.riscos_utilizados.reduce((soma, risco) => soma + risco.kg_utilizado, 0)
-                const diferenca = Math.abs(resultado.kg_gasto - somaKgRiscos)
+                const somaKgRiscos = varianteAtiva.riscos_utilizados.reduce((soma, risco) => soma + risco.kg_utilizado, 0)
+                const diferenca = Math.abs(varianteAtiva.kg_gasto - somaKgRiscos)
                 const verificacao = diferenca < 0.01 ? '✓' : '⚠'
                 return (
                   <span style={{ fontSize: '0.75rem', marginLeft: '8px', color: diferenca < 0.01 ? 'var(--success)' : 'var(--warning)' }}>
@@ -1078,13 +1272,13 @@ function Distribuicao(): React.JSX.Element {
             </div>
             <div className="resumo-item">
               <span className="resumo-label">Kg Sobrando:</span>
-              <span className="resumo-value">{resultado.kg_sobrando.toFixed(2)} kg</span>
+              <span className="resumo-value">{varianteAtiva.kg_sobrando.toFixed(2)} kg</span>
             </div>
             <div className="resumo-item">
               <span className="resumo-label">Total de Chapas:</span>
               <span className="resumo-value">
-                {resultado.total_chapas}
-                {resultado.plano_corte_aproximado && <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}> (aprox.)</span>}
+                {varianteAtiva.total_chapas}
+                {varianteAtiva.plano_corte_aproximado && <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}> (aprox.)</span>}
               </span>
             </div>
             <div className="resumo-item">
@@ -1094,14 +1288,14 @@ function Distribuicao(): React.JSX.Element {
                 {isApertado && ' (Muito próximo do limite!)'}
               </span>
             </div>
-            {resultado.pecas_possiveis_media != null && (
+            {varianteAtiva.pecas_possiveis_media != null && (
               <div className="resumo-item resumo-item-destaque">
                 <span className="resumo-label">Máx. peças pela média:</span>
                 <span className="resumo-value">
-                  {resultado.pecas_possiveis_media.toLocaleString('pt-BR')} peças
-                  {resultado.gramatura_peca_inicial && (
+                  {varianteAtiva.pecas_possiveis_media.toLocaleString('pt-BR')} peças
+                  {varianteAtiva.gramatura_peca_inicial && (
                     <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginLeft: '6px' }}>
-                      ({resultado.gramatura_peca_inicial}g/peça)
+                      ({varianteAtiva.gramatura_peca_inicial}g/peça)
                     </span>
                   )}
                 </span>
@@ -1110,15 +1304,33 @@ function Distribuicao(): React.JSX.Element {
           </div>
         </div>
 
+        {resultado.consolidado_final && varianteAtiva.variant_kind === 'surplus' && (
+          <div className="resumo-consumo resumo-consumo-consolidado">
+            <h4>Consolidado Final da Estratégia</h4>
+            <div className="resumo-grid">
+              <div className="resumo-item resumo-item-destaque">
+                <span className="resumo-label">Kg Gasto Total:</span>
+                <span className="resumo-value highlight">{resultado.consolidado_final.kg_gasto_total.toFixed(2)} kg</span>
+              </div>
+              <div className="resumo-item">
+                <span className="resumo-label">Kg Sobrando Final:</span>
+                <span className="resumo-value">{resultado.consolidado_final.kg_sobrando_total.toFixed(2)} kg</span>
+              </div>
+              <div className="resumo-item">
+                <span className="resumo-label">Chapas Totais:</span>
+                <span className="resumo-value">{resultado.consolidado_final.total_chapas_total}</span>
+              </div>
+              <div className="resumo-item">
+                <span className="resumo-label">Utilização Consolidada:</span>
+                <span className="resumo-value">{resultado.consolidado_final.percentual_utilizacao_total.toFixed(2)}%</span>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Tabela de Consumo Real por Tamanho */}
         {exibeConsumoPorTamanho && (() => {
-          const sortedSizes = Object.keys(resultado.consumo_real_por_tamanho!)
-            .sort((a, b) => {
-              const aNum = parseInt(a)
-              const bNum = parseInt(b)
-              if (!isNaN(aNum) && !isNaN(bNum)) return aNum - bNum
-              return a.localeCompare(b)
-            })
+          const sortedSizes = ordenarTamanhos(Object.keys(varianteAtiva.consumo_real_por_tamanho!))
 
           return (
             <div className="consumo-real-section">
@@ -1143,28 +1355,28 @@ function Distribuicao(): React.JSX.Element {
                       <td className="col-metrica"><strong>Peças</strong></td>
                       {sortedSizes.map((tamanho) => (
                         <td key={tamanho} className="col-valor">
-                          {resultado.distribuicao_final[tamanho] || 0}
+                          {varianteAtiva.distribuicao_final[tamanho] || 0}
                         </td>
                       ))}
                       <td className="col-total">
-                        <strong>{Object.values(resultado.distribuicao_final).reduce((s, v) => s + v, 0)}</strong>
+                        <strong>{Object.values(varianteAtiva.distribuicao_final).reduce((s, v) => s + v, 0)}</strong>
                       </td>
                     </tr>
                     {/* Linha: Gramatura Real (g/peça) */}
-                    {resultado.gramatura_real_por_tamanho && (
+                    {varianteAtiva.gramatura_real_por_tamanho && (
                       <tr>
                         <td className="col-metrica"><strong>Gram. Real (g/peça)</strong></td>
                         {sortedSizes.map((tamanho) => (
                           <td key={tamanho} className="col-valor col-gramatura-real">
-                            {resultado.gramatura_real_por_tamanho![tamanho] != null
-                              ? resultado.gramatura_real_por_tamanho![tamanho].toFixed(1)
+                            {varianteAtiva.gramatura_real_por_tamanho![tamanho] != null
+                              ? varianteAtiva.gramatura_real_por_tamanho![tamanho].toFixed(1)
                               : '—'}
                           </td>
                         ))}
                         <td className="col-total">
                           <strong>
                             {(() => {
-                              const vals = Object.values(resultado.gramatura_real_por_tamanho!)
+                              const vals = Object.values(varianteAtiva.gramatura_real_por_tamanho!)
                               return vals.length > 0
                                 ? (vals.reduce((s, v) => s + v, 0) / vals.length).toFixed(1)
                                 : '—'
@@ -1179,11 +1391,11 @@ function Distribuicao(): React.JSX.Element {
                       <td className="col-metrica"><strong>Consumo (kg)</strong></td>
                       {sortedSizes.map((tamanho) => (
                         <td key={tamanho} className="col-valor">
-                          {resultado.consumo_real_por_tamanho![tamanho].toFixed(2)}
+                          {varianteAtiva.consumo_real_por_tamanho![tamanho].toFixed(2)}
                         </td>
                       ))}
                       <td className="col-total">
-                        <strong>{resultado.consumo_total_real!.toFixed(2)} kg</strong>
+                        <strong>{varianteAtiva.consumo_total_real!.toFixed(2)} kg</strong>
                       </td>
                     </tr>
                   </tbody>
@@ -1191,15 +1403,15 @@ function Distribuicao(): React.JSX.Element {
               </div>
 
               {/* Indicador de sobra */}
-              {resultado.viavel && resultado.consumo_total_real! < resultado.kg_ajustado && (
+              {varianteAtiva.viavel && varianteAtiva.consumo_total_real! < varianteAtiva.kg_ajustado && (
                 <div className="sobra-indicador">
-                  Sobram {(resultado.kg_ajustado - resultado.consumo_total_real!).toFixed(2)} kg de tecido
-                  (consumo real: {resultado.consumo_total_real!.toFixed(2)} kg de {resultado.kg_ajustado.toFixed(2)} kg disponíveis)
+                  Sobram {(varianteAtiva.kg_ajustado - varianteAtiva.consumo_total_real!).toFixed(2)} kg de tecido
+                  (consumo real: {varianteAtiva.consumo_total_real!.toFixed(2)} kg de {varianteAtiva.kg_ajustado.toFixed(2)} kg disponíveis)
                 </div>
               )}
-              {resultado.media_real_gramatura && (
+              {varianteAtiva.media_real_gramatura && (
                 <div className="media-real-info">
-                  Média real: <strong>{resultado.media_real_gramatura.toFixed(1)} g/peça</strong>
+                  Média real: <strong>{varianteAtiva.media_real_gramatura.toFixed(1)} g/peça</strong>
                   {' '}(calculada pelo consumo real das folhas)
                 </div>
               )}
@@ -1217,12 +1429,12 @@ function Distribuicao(): React.JSX.Element {
             <div className="resumo-grid consumo-real-dupla-grid">
               <div className="resumo-item resumo-item-destaque">
                 <span className="resumo-label">Consumo Total Real:</span>
-                <span className="resumo-value highlight">{resultado.consumo_total_real!.toFixed(2)} kg</span>
+                <span className="resumo-value highlight">{varianteAtiva.consumo_total_real!.toFixed(2)} kg</span>
               </div>
-              {resultado.media_real_gramatura != null && (
+              {varianteAtiva.media_real_gramatura != null && (
                 <div className="resumo-item resumo-item-destaque">
                   <span className="resumo-label">Média Real Final:</span>
-                  <span className="resumo-value">{resultado.media_real_gramatura.toFixed(1)} g/peça</span>
+                  <span className="resumo-value">{varianteAtiva.media_real_gramatura.toFixed(1)} g/peça</span>
                 </div>
               )}
               <div className="resumo-item">
@@ -1240,7 +1452,7 @@ function Distribuicao(): React.JSX.Element {
             Ordem de processamento: páginas duplas primeiro (maior tamanho), depois simples (maior tamanho)
           </p>
           <div className="riscos-detalhes-grid">
-            {resultado.riscos_utilizados.map((risco, index) => (
+            {varianteAtiva.riscos_utilizados.map((risco, index) => (
               <div key={index} className="risco-card risco-card-simplificado">
                 <div className="risco-card-header-simples">
                   <span className="risco-numero">{index + 1}.</span>
@@ -1255,7 +1467,7 @@ function Distribuicao(): React.JSX.Element {
                     <tr>
                       <th>Tamanho</th>
                       <th>Peças/Chapa</th>
-                      {!resultado.tem_pagina_dupla && <th>Gram. Real</th>}
+                      {!varianteAtiva.tem_pagina_dupla && <th>Gram. Real</th>}
                       <th>Produzidas</th>
                     </tr>
                   </thead>
@@ -1266,7 +1478,7 @@ function Distribuicao(): React.JSX.Element {
                         <tr key={tamanho}>
                           <td className="tam-destaque">{tamanho}</td>
                           <td>{risco.tamanhos_na_pagina[tamanho] || '—'}x</td>
-                          {!resultado.tem_pagina_dupla && (
+                          {!varianteAtiva.tem_pagina_dupla && (
                             <td className="gram-destaque">
                               {risco.gramatura_por_tamanho_pagina?.[tamanho]?.toFixed(1) ?? risco.gramatura_real.toFixed(1)} g
                             </td>
@@ -1305,7 +1517,7 @@ function Distribuicao(): React.JSX.Element {
                 Salvando...
               </>
             ) : (
-              '💾 Salvar Distribuição'
+              resultado.has_surplus_variant ? '💾 Salvar Distribuições' : '💾 Salvar Distribuição'
             )}
           </button>
           <button onClick={handleNovoCalculo} className="btn btn-primary">
