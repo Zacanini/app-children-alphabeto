@@ -108,6 +108,20 @@ function HistoricoDistribuicao(): React.JSX.Element {
     return kg.toFixed(2) + ' kg'
   }
 
+  const formatarMetodoCalculo = (
+    metodo?: DistribuicaoHistoricoResponse['metodo_calculo']
+  ): string => {
+    if (metodo === 'gramatura_real') {
+      return 'Gramatura real por tamanho'
+    }
+
+    if (metodo === 'consumo_folha') {
+      return 'Consumo por folha'
+    }
+
+    return 'Média global'
+  }
+
   return (
     <div className="historico-distribuicao">
       <div className="historico-header">
@@ -246,6 +260,18 @@ function HistoricoDistribuicao(): React.JSX.Element {
                       {selectedItem.viabilidade ? '✅ Produção Viável' : '❌ Tecido Insuficiente para produção desejada'}
                     </span>
                   </div>
+                  {selectedItem.metodo_calculo && (
+                    <div className="info-item">
+                      <span className="info-label">Método:</span>
+                      <span className="info-value">{formatarMetodoCalculo(selectedItem.metodo_calculo)}</span>
+                    </div>
+                  )}
+                  {selectedItem.tem_pagina_dupla != null && (
+                    <div className="info-item">
+                      <span className="info-label">Página Dupla:</span>
+                      <span className="info-value">{selectedItem.tem_pagina_dupla ? 'Sim' : 'Não'}</span>
+                    </div>
+                  )}
                 </div>
               </section>
 
@@ -325,6 +351,27 @@ function HistoricoDistribuicao(): React.JSX.Element {
                       </div>
                     </div>
                   </div>
+
+                  {(selectedItem.consumo_total_real != null || selectedItem.tem_pagina_dupla) && (
+                    <div className="info-grid info-grid-consumo-real">
+                      <div className="info-item">
+                        <span className="info-label">Consumo Total Real</span>
+                        <span className="info-value">{formatKg(selectedItem.consumo_total_real ?? selectedItem.kg_gasto)}</span>
+                      </div>
+                      {selectedItem.media_real_gramatura != null && (
+                        <div className="info-item">
+                          <span className="info-label">Média Real Final</span>
+                          <span className="info-value">{selectedItem.media_real_gramatura.toFixed(1)} g/peça</span>
+                        </div>
+                      )}
+                      {selectedItem.tem_pagina_dupla && (
+                        <div className="info-item">
+                          <span className="info-label">Regra Aplicada</span>
+                          <span className="info-value">Sem gramatura real por tamanho</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               </section>
 
@@ -481,17 +528,19 @@ function HistoricoDistribuicao(): React.JSX.Element {
                             <span className="risco-value">{formatKg(risco.kg_utilizado)}</span>
                           </div>
                         </div>
-                        <div className="risco-info-item-modal">
-                          <svg className="info-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <path d="M12 2L2 7l10 5 10-5-10-5z"/>
-                            <path d="M2 17l10 5 10-5"/>
-                            <path d="M2 12l10 5 10-5"/>
-                          </svg>
-                          <div className="info-content">
-                            <span className="risco-label">Gramatura</span>
-                            <span className="risco-value">{risco.gramatura_real.toFixed(2)} g/m</span>
+                        {!selectedItem.tem_pagina_dupla && risco.gramatura_real != null && (
+                          <div className="risco-info-item-modal">
+                            <svg className="info-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                              <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+                              <path d="M2 17l10 5 10-5"/>
+                              <path d="M2 12l10 5 10-5"/>
+                            </svg>
+                            <div className="info-content">
+                              <span className="risco-label">Gramatura</span>
+                              <span className="risco-value">{risco.gramatura_real.toFixed(2)} g/peça</span>
+                            </div>
                           </div>
-                        </div>
+                        )}
                       </div>
                     </div>
                   ))}

@@ -315,6 +315,10 @@
   gap: 1.5rem;
 }
 
+.info-grid-consumo-real {
+  margin-top: 1.5rem;
+}
+
 .info-item {
   display: flex;
   flex-direction: column;

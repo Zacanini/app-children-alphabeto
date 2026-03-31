@@ -1,4 +1,6 @@
 import fitz
+import io
+import base64
 from typing import Tuple, Dict, List, Any, Optional
 
 
@@ -133,5 +135,32 @@ class PDFProcessor:
         # Coordenadas não podem ser negativas
         if any(coord < 0 for coord in bbox):
             return False
-        
+
         return True
+
+    @staticmethod
+    def extract_pages_as_pdf(pdf_base64: str, page_numbers: List[int]) -> str:
+        """
+        Extrai páginas específicas de um PDF e retorna um novo PDF como base64.
+
+        Args:
+            pdf_base64: PDF original codificado em base64
+            page_numbers: Números das páginas a extrair (1-based)
+
+        Returns:
+            Novo PDF contendo apenas as páginas solicitadas, em base64
+        """
+        pdf_bytes = base64.b64decode(pdf_base64)
+        src_doc = fitz.open(stream=io.BytesIO(pdf_bytes), filetype="pdf")
+
+        new_doc = fitz.open()
+        for page_num in sorted(page_numbers):
+            # fitz usa indexação 0-based
+            new_doc.insert_pdf(src_doc, from_page=page_num - 1, to_page=page_num - 1)
+
+        output = io.BytesIO()
+        new_doc.save(output)
+        new_doc.close()
+        src_doc.close()
+
+        return base64.b64encode(output.getvalue()).decode('utf-8')

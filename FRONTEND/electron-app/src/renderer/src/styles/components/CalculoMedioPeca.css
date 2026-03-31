@@ -992,3 +992,109 @@
   background-color: rgba(102, 126, 234, 0.15);
 }
 
+/* ===== GRAMATURA POR MODELO (Etapa 2) ===== */
+
+.gramatura-mode-toggle {
+  margin-bottom: 1.25rem;
+}
+
+.gramatura-mode-label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+  color: var(--text-primary);
+}
+
+.gramatura-mode-options {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.gramatura-mode-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 1rem;
+  border: 2px solid var(--border-color);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  background: var(--bg-secondary);
+}
+
+.gramatura-mode-option:hover {
+  border-color: var(--primary-color);
+}
+
+.gramatura-mode-option.active {
+  border-color: var(--primary-color);
+  background: rgba(102, 126, 234, 0.1);
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+[data-theme="dark"] .gramatura-mode-option.active {
+  background: rgba(102, 126, 234, 0.2);
+}
+
+.gramatura-mode-option input[type="radio"] {
+  accent-color: var(--primary-color);
+}
+
+.gramatura-por-modelo {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.gramatura-modelo-item {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 1rem 1.25rem;
+}
+
+.gramatura-modelo-item label {
+  font-weight: 600;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+}
+
+.gramatura-modelo-pages {
+  font-weight: 400;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.gramatura-input-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.gramatura-input-wrapper input {
+  flex: 1;
+  max-width: 200px;
+}
+
+.gramatura-unit {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+
+/* Resumo de gramatura por modelo na Etapa 3 */
+.gramatura-resumo-modelos {
+  margin: 0.25rem 0;
+}
+
+.gramatura-resumo-item {
+  margin: 0.15rem 0 0.15rem 1rem;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+

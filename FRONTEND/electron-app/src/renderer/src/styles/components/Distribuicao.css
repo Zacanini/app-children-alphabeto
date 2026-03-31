@@ -1902,12 +1902,292 @@
   .risco-info-grid {
     grid-template-columns: 1fr;
   }
-  
+
   .producao-items {
     flex-direction: column;
   }
-  
+
   .producao-item {
     min-width: 100%;
+  }
+}
+
+/* ===== CARDS SIMPLIFICADOS DO PLANO DE CORTE ===== */
+
+.risco-card-simplificado {
+  border: 1px solid var(--border-color, #e0e0e0);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--card-bg, #fff);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  transition: box-shadow 0.2s ease;
+}
+
+.risco-card-simplificado:hover {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+}
+
+[data-theme="dark"] .risco-card-simplificado {
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+[data-theme="dark"] .risco-card-simplificado:hover {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+}
+
+.risco-card-header-simples {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  background: var(--primary, #667eea);
+  color: white;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.risco-numero {
+  font-size: 1.1rem;
+  font-weight: 700;
+  opacity: 0.8;
+}
+
+.risco-pagina-simples {
+  flex: 1;
+}
+
+.risco-badge-dupla-simples {
+  background: rgba(255, 255, 255, 0.25);
+  padding: 0.2rem 0.6rem;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+/* Tabela simples dentro do card */
+.risco-tabela-simples {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 1rem;
+}
+
+.risco-tabela-simples th {
+  background: rgba(128, 128, 128, 0.08);
+  padding: 0.6rem 1rem;
+  text-align: left;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-secondary, #6c757d);
+  border-bottom: 1px solid var(--border-color, #e0e0e0);
+}
+
+[data-theme="dark"] .risco-tabela-simples th {
+  background: rgba(255, 255, 255, 0.05);
+  color: #B0BEC5;
+}
+
+[data-theme="dark"] .risco-tabela-simples td {
+  color: #E0E0E0;
+}
+
+[data-theme="dark"] .risco-tabela-simples .tam-destaque {
+  color: #FFFFFF;
+}
+
+.risco-tabela-simples td {
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.1);
+  font-size: 1rem;
+  color: var(--text-color, #333);
+}
+
+.risco-tabela-simples .tam-destaque {
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+.risco-tabela-simples .pecas-destaque {
+  font-weight: 700;
+  color: var(--success, #28a745);
+  font-size: 1.1rem;
+}
+
+.risco-tabela-simples .gram-destaque {
+  font-weight: 600;
+  color: var(--primary, #4a90d9);
+  font-size: 0.95rem;
+}
+
+[data-theme="dark"] .risco-tabela-simples .pecas-destaque {
+  color: #81C784;
+}
+
+[data-theme="dark"] .risco-tabela-simples .gram-destaque {
+  color: #64B5F6;
+}
+
+/* Footer do card com estatísticas */
+.risco-resumo-simples {
+  display: flex;
+  justify-content: space-around;
+  padding: 0.75rem 1rem;
+  background: rgba(128, 128, 128, 0.04);
+  border-top: 1px solid var(--border-color, #e0e0e0);
+}
+
+[data-theme="dark"] .risco-resumo-simples {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+[data-theme="dark"] .resumo-stat .stat-label {
+  color: #B0BEC5;
+}
+
+[data-theme="dark"] .resumo-stat .stat-valor {
+  color: #FFFFFF;
+}
+
+.resumo-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.resumo-stat .stat-label {
+  font-size: 0.8rem;
+  color: var(--text-secondary, #6c757d);
+  font-weight: 500;
+}
+
+.resumo-stat .stat-valor {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-color, #333);
+}
+
+/* Info de peças possíveis pela média */
+.pecas-media-info {
+  margin: 0.75rem 0 0;
+  font-size: 0.9rem;
+  color: var(--text-secondary, #6c757d);
+  line-height: 1.5;
+}
+
+.pecas-media-info strong {
+  color: var(--text-color, #333);
+}
+
+[data-theme="dark"] .pecas-media-info strong {
+  color: var(--text-primary, #e0e0e0);
+}
+
+.falso-negativo-nota {
+  color: var(--success, #28a745);
+  font-weight: 500;
+  font-style: italic;
+}
+
+[data-theme="dark"] .falso-negativo-nota {
+  color: #81C784;
+}
+
+/* Item destaque no resumo de consumo */
+.resumo-item-destaque {
+  background: rgba(102, 126, 234, 0.08);
+  border: 1px dashed var(--primary, #667eea);
+  border-radius: 8px;
+  padding: 0.75rem 1rem !important;
+}
+
+[data-theme="dark"] .resumo-item-destaque {
+  background: rgba(102, 126, 234, 0.12);
+}
+
+/* Gramatura real destaque na tabela de consumo */
+.col-gramatura-real {
+  color: var(--primary, #667eea);
+  font-weight: 600;
+}
+
+/* Indicador de sobra */
+.sobra-indicador {
+  margin-top: 0.75rem;
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  background: var(--success-bg, #d4edda);
+  color: var(--success, #28a745);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+[data-theme="dark"] .sobra-indicador {
+  background: rgba(40, 167, 69, 0.15);
+  color: #81C784;
+}
+
+.media-real-info {
+  margin-top: 0.75rem;
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  background: var(--info-bg, #d1ecf1);
+  color: var(--info, #0c5460);
+  font-size: 0.9rem;
+}
+
+[data-theme="dark"] .media-real-info {
+  background: rgba(33, 150, 243, 0.15);
+  color: #64B5F6;
+}
+
+/* Consumo real section */
+.consumo-real-section {
+  margin-top: 1.5rem;
+  padding: 1.25rem;
+  background: var(--card-bg, #fff);
+  border: 1px solid var(--border-color, #e0e0e0);
+  border-radius: 10px;
+}
+
+[data-theme="dark"] .consumo-real-section {
+  background: var(--card-bg, #1a1a2e);
+}
+
+.consumo-real-section h4 {
+  margin-top: 0;
+  margin-bottom: 0.5rem;
+}
+
+.consumo-real-dupla-grid {
+  margin-top: 1rem;
+}
+
+.consumo-real-dupla-grid .resumo-item {
+  min-height: 84px;
+}
+
+/* Grid responsivo para cards simplificados */
+.riscos-detalhes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 1rem;
+}
+
+@media (max-width: 480px) {
+  .riscos-detalhes-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .risco-resumo-simples {
+    flex-direction: column;
+    gap: 0.5rem;
+    align-items: flex-start;
+    padding: 0.75rem 1rem;
+  }
+
+  .resumo-stat {
+    flex-direction: row;
+    gap: 0.5rem;
   }
 }

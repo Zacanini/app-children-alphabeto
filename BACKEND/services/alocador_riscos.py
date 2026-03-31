@@ -46,18 +46,24 @@ class AlocadorRiscos:
     """
     
     def __init__(self, gramatura_peca: float, kg_disponivel: float,
-                 gramatura_por_tamanho: Optional[Dict[int, float]] = None):
+                 gramatura_por_tamanho: Optional[Dict[int, float]] = None,
+                 gramatura_metro: float = 0.0,
+                 usar_kg_por_pagina: bool = False):
         """
         Inicializa o alocador.
-        
+
         Args:
             gramatura_peca: Gramatura por peça em gramas (fallback/média)
             kg_disponivel: Kg disponível para alocação
             gramatura_por_tamanho: Gramatura real por tamanho {tamanho: gramas}
+            gramatura_metro: Gramatura do tecido em g/m (para cálculo por página)
+            usar_kg_por_pagina: Se True, calcula kg pela folha inteira (PDFs com dupla)
         """
         self.gramatura_peca = gramatura_peca
         self.kg_disponivel = kg_disponivel
         self.gramatura_por_tamanho = gramatura_por_tamanho or {}
+        self.gramatura_metro = gramatura_metro
+        self.usar_kg_por_pagina = usar_kg_por_pagina
         self._kg_gasto_acumulado = 0.0  # Rastreia kg gasto durante alocação
         self._debug = True  # Ativar logs de debug
     
@@ -122,7 +128,21 @@ class AlocadorRiscos:
         if kg_por_chapa <= 0:
             return 0
         return int(self._kg_restante() / kg_por_chapa)
-    
+
+    def _calcular_kg_pagina(self, chapas: int, comprimento_bruto: float) -> float:
+        """Calcula kg pela folha inteira: chapas × (ceil(comp)+3)/100 × gram_metro / 1000.
+        Usado quando PDF tem páginas duplas (comprimento compartilhado entre tamanhos)."""
+        comprimento_arred = math.ceil(comprimento_bruto) + 3
+        return chapas * (comprimento_arred / 100) * self.gramatura_metro / 1000
+
+    def _chapas_que_cabem_no_kg_pagina(self, comprimento_bruto: float) -> int:
+        """Quantas chapas cabem no kg restante usando cálculo por página inteira."""
+        comprimento_arred = math.ceil(comprimento_bruto) + 3
+        kg_por_chapa = (comprimento_arred / 100) * self.gramatura_metro / 1000
+        if kg_por_chapa <= 0:
+            return 0
+        return int(self._kg_restante() / kg_por_chapa)
+
     def _separar_paginas(
         self, 
         paginas: List[PaginaRisco]
@@ -217,38 +237,44 @@ class AlocadorRiscos:
                       f"mas tam {tamanho_mais_eficiente} é mais eficiente), chapas_desejadas={chapas_desejadas}")
         
         # LIMITAR AO KG DISPONÍVEL
-        chapas_que_cabem = self._chapas_que_cabem_no_kg_composicao(pagina.tamanhos_pecas_por_chapa)
+        if self.usar_kg_por_pagina and pagina.comprimento:
+            chapas_que_cabem = self._chapas_que_cabem_no_kg_pagina(pagina.comprimento)
+        else:
+            chapas_que_cabem = self._chapas_que_cabem_no_kg_composicao(pagina.tamanhos_pecas_por_chapa)
         chapas_a_cortar = min(chapas_desejadas, chapas_que_cabem)
-        
+
         self._log(f"Página {pagina.numero} (dupla): limite kg -> chapas_que_cabem={chapas_que_cabem}, "
                   f"chapas_a_cortar={chapas_a_cortar}")
-        
+
         if chapas_a_cortar <= 0:
             # Se floor deu 0, mas ainda há saldo, podemos fazer 1 chapa
             # e verificar se o excesso pode ser absorvido depois
             # Por ora, pulamos (a página simples vai completar)
             self._log(f"Página {pagina.numero} (dupla): 0 chapas por floor(), pulando")
             return None
-        
+
         # Produção física: chapas * pecas_por_chapa (para TODOS os tamanhos da página)
         producao = {}
         excesso = {}
-        
+
         for tam in pagina.tamanhos:
             pecas = pagina.pecas_por_chapa(tam)
             produzido_fisico = chapas_a_cortar * pecas
-            
+
             # Consumir do saldo (registra excesso internamente)
             saldos.consumir(tam, produzido_fisico)
-            
+
             producao[tam] = produzido_fisico
-            
+
             # Verificar se houve excesso
             saldo_antes = saldos.get_saldo(tam)
             if saldo_antes < 0:
                 excesso[tam] = abs(saldo_antes)
-        
-        kg = self._calcular_kg_composicao(producao)
+
+        if self.usar_kg_por_pagina and pagina.comprimento:
+            kg = self._calcular_kg_pagina(chapas_a_cortar, pagina.comprimento)
+        else:
+            kg = self._calcular_kg_composicao(producao)
         
         # Atualizar kg gasto acumulado
         self._kg_gasto_acumulado += kg
@@ -305,7 +331,10 @@ class AlocadorRiscos:
         chapas_desejadas = math.ceil(saldo / pecas_por_chapa)
         
         # LIMITAR AO KG DISPONÍVEL
-        chapas_que_cabem = self._chapas_que_cabem_no_kg_composicao({tamanho: pecas_por_chapa})
+        if self.usar_kg_por_pagina and pagina.comprimento:
+            chapas_que_cabem = self._chapas_que_cabem_no_kg_pagina(pagina.comprimento)
+        else:
+            chapas_que_cabem = self._chapas_que_cabem_no_kg_composicao({tamanho: pecas_por_chapa})
         chapas_a_cortar = min(chapas_desejadas, chapas_que_cabem)
         
         self._log(f"Página {pagina.numero} (simples, tam {tamanho}): saldo={saldo}, "
@@ -340,8 +369,11 @@ class AlocadorRiscos:
         
         producao = {tamanho: producao_fisica}
         excesso_dict = {tamanho: excesso_real} if excesso_real > 0 else {}
-        
-        kg = self._calcular_kg_composicao(producao)
+
+        if self.usar_kg_por_pagina and pagina.comprimento:
+            kg = self._calcular_kg_pagina(chapas_a_cortar, pagina.comprimento)
+        else:
+            kg = self._calcular_kg_composicao(producao)
         
         # Atualizar kg gasto acumulado
         self._kg_gasto_acumulado += kg
@@ -513,6 +545,7 @@ def criar_paginas_do_risco(medidas_por_pagina: list, quotas: Dict[int, int]) -> 
         Lista de PaginaRisco
     """
     paginas = []
+    quota_lookup = {str(chave): chave for chave in quotas.keys()}
     
     for medida in medidas_por_pagina:
         # Reconstruir tamanhos_na_pagina
@@ -528,8 +561,15 @@ def criar_paginas_do_risco(medidas_por_pagina: list, quotas: Dict[int, int]) -> 
         if not tamanhos_na_pagina:
             continue
         
-        # Filtrar apenas tamanhos que estão nas quotas
-        tamanhos_filtrados = {t: p for t, p in tamanhos_na_pagina.items() if t in quotas}
+        # Filtrar apenas tamanhos que estão nas quotas, normalizando str/int.
+        # Isso evita que a mesma página seja tratada de forma diferente entre
+        # a análise do risco e a geração do plano por causa do tipo da chave.
+        tamanhos_filtrados = {}
+        for tamanho, pecas_por_chapa in tamanhos_na_pagina.items():
+            chave_quota = quota_lookup.get(str(tamanho))
+            if chave_quota is None:
+                continue
+            tamanhos_filtrados[chave_quota] = pecas_por_chapa
         
         if not tamanhos_filtrados:
             continue

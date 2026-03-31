@@ -4,7 +4,7 @@ Gerencia endpoints relacionados ao cálculo de peso médio por peça
 """
 
 from fastapi import APIRouter, HTTPException, Depends, status
-from typing import List
+from typing import Dict, List, Optional
 
 from models.risco_corte import (
     RiscoCorteResponse,
@@ -34,11 +34,15 @@ class CalcularPesoMedioRequest(BaseModel):
 class CalcularPesoMedioMultiplosRequest(BaseModel):
     """Request para cálculo de peso médio de múltiplos modelos"""
     nome_arquivo: str = Field(..., min_length=1, max_length=255, description="Nome do arquivo PDF original")
-    gramatura_metro: float = Field(..., gt=0, description="Gramatura do tecido em g/m")
+    gramatura_metro: float = Field(..., gt=0, description="Gramatura do tecido em g/m (fallback global)")
     modelos: List[ModeloGrupo] = Field(..., min_length=1, description="Lista de grupos de modelos com suas medidas")
     pdf_base64: str | None = Field(
         default=None,
         description="PDF original em base64 para ser salvo junto a cada modelo"
+    )
+    gramaturas_por_modelo: Optional[Dict[str, float]] = Field(
+        default=None,
+        description="Gramatura por modelo. Se fornecido, sobrepõe gramatura_metro. Chave = modelo_base"
     )
 
 
@@ -126,7 +130,8 @@ async def calcular_peso_medio_multiplos_modelos(
             nome_arquivo=request.nome_arquivo,
             gramatura_metro=request.gramatura_metro,
             modelos=request.modelos,
-            pdf_base64=request.pdf_base64
+            pdf_base64=request.pdf_base64,
+            gramaturas_por_modelo=request.gramaturas_por_modelo
         )
         return resultado
     

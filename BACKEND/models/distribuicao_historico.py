@@ -15,7 +15,7 @@ class RiscoDetalhadoHistorico(BaseModel):
     tamanhos_str: str = Field(..., description="String com os tamanhos e quantidades, ex: 'P (2x), M (1x)'")
     producao_str: str = Field(..., description="String com a produção, ex: 'P: 10, M: 5'")
     kg_utilizado: float = Field(..., description="Kg de tecido utilizado neste risco")
-    gramatura_real: float = Field(..., description="Gramatura real do tecido")
+    gramatura_real: Optional[float] = Field(None, description="Média real da página em g/peça")
     eh_distribuicao_dupla: bool = Field(default=False, description="Se é distribuição dupla")
 
 
@@ -40,6 +40,10 @@ class DistribuicaoHistoricoCreate(BaseModel):
     demanda_tamanhos: dict[str, int] = Field(..., description="Demanda por tamanho {tamanho: quantidade}")
     producao_tamanhos: dict[str, int] = Field(..., description="Produção por tamanho {tamanho: quantidade}")
     riscos_detalhados: list[RiscoDetalhadoHistorico] = Field(..., description="Lista de riscos utilizados com detalhes")
+    metodo_calculo: Optional[str] = Field(None, description="Método de cálculo usado no resultado salvo")
+    consumo_total_real: Optional[float] = Field(None, description="Consumo total real em kg")
+    media_real_gramatura: Optional[float] = Field(None, description="Média real final em g/peça")
+    tem_pagina_dupla: Optional[bool] = Field(None, description="Se o PDF possuía ao menos uma página dupla")
 
 
 class DistribuicaoHistoricoResponse(BaseModel):
@@ -64,6 +68,10 @@ class DistribuicaoHistoricoResponse(BaseModel):
     demanda_tamanhos: dict[str, int]
     producao_tamanhos: dict[str, int]
     riscos_detalhados: list[RiscoDetalhadoHistorico]
+    metodo_calculo: Optional[str] = None
+    consumo_total_real: Optional[float] = None
+    media_real_gramatura: Optional[float] = None
+    tem_pagina_dupla: Optional[bool] = None
     
     # Metadata
     data_criacao: datetime

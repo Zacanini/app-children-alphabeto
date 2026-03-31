@@ -7,6 +7,7 @@ Run: pytest test_alocador_riscos.py -v
 """
 
 import pytest
+from types import SimpleNamespace
 from models.domain.distribuicao_domain import (
     SaldoTamanhos,
     PaginaRisco,
@@ -151,6 +152,28 @@ class TestPaginaRisco:
         )
         
         assert pagina_12.maior_tamanho_ordem() > pagina_10.maior_tamanho_ordem()
+
+
+class TestCriarPaginasDoRisco:
+    """Testes para a função utilitária de montagem de páginas."""
+
+    def test_normaliza_chave_str_para_quota_int_em_pagina_dupla(self):
+        """Garante que páginas duplas não sejam perdidas por incompatibilidade str/int."""
+        medida = SimpleNamespace(
+            pagina=6,
+            tamanhos_na_pagina={'2': 1, '12': 3},
+            grades=None,
+            T=None,
+            P=None,
+            LARGURA=1.6,
+            COMPRIMENTO=100.2,
+        )
+
+        paginas = criar_paginas_do_risco([medida], {2: 22, 12: 66})
+
+        assert len(paginas) == 1
+        assert paginas[0].eh_dupla is True
+        assert paginas[0].tamanhos_pecas_por_chapa == {2: 1, 12: 3}
 
 
 class TestAlocadorRiscos:
@@ -398,6 +421,60 @@ class TestAlocadorRiscos:
         # 10 * 100g / 1000 = 1.0 kg
         assert plano.alocacoes[0].chapas_alocadas == 2
         assert abs(plano.kg_gasto - 1.0) < 0.01
+
+    def test_calcula_kg_por_folha_em_pagina_dupla(self):
+        """Testa o cálculo de kg pela folha inteira quando o PDF entra no modo por página."""
+        alocador = AlocadorRiscos(
+            gramatura_peca=100.0,
+            kg_disponivel=10.0,
+            gramatura_metro=200.0,
+            usar_kg_por_pagina=True
+        )
+        quotas = {2: 3, 12: 9}
+
+        paginas = [
+            PaginaRisco(
+                numero=6,
+                tamanhos_pecas_por_chapa={2: 1, 12: 3},
+                tipo=TipoPagina.DUPLA,
+                comprimento=100.2
+            )
+        ]
+
+        plano = alocador.alocar(paginas, quotas)
+
+        # ceil(100.2) + 3 = 104 cm -> 1.04 m
+        # 3 chapas * 1.04 m * 200 g/m / 1000 = 0.624 kg
+        assert plano.alocacoes[0].chapas_alocadas == 3
+        assert plano.kg_gasto == pytest.approx(0.624, abs=0.001)
+
+    def test_limita_chapas_pelo_kg_da_folha(self):
+        """Testa que o modo por página respeita o limite real de kg disponível."""
+        alocador = AlocadorRiscos(
+            gramatura_peca=100.0,
+            kg_disponivel=0.50,
+            gramatura_metro=200.0,
+            usar_kg_por_pagina=True
+        )
+        quotas = {2: 3, 12: 9}
+
+        paginas = [
+            PaginaRisco(
+                numero=6,
+                tamanhos_pecas_por_chapa={2: 1, 12: 3},
+                tipo=TipoPagina.DUPLA,
+                comprimento=100.2
+            )
+        ]
+
+        plano = alocador.alocar(paginas, quotas)
+
+        # Cada chapa consome 0.208 kg, então com 0.50 kg só cabem 2 chapas.
+        assert plano.alocacoes[0].chapas_alocadas == 2
+        assert plano.producao_real[2] == 2
+        assert plano.producao_real[12] == 6
+        assert plano.kg_gasto == pytest.approx(0.416, abs=0.001)
+        assert plano.kg_gasto <= 0.50
 
 
 class TestCenarioCompleto:

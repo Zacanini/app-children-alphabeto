@@ -61,6 +61,11 @@ class DistributionRunRepository:
         agora = datetime.now().isoformat()
         is_feasible = 1 if response.viavel else 0
         adjustment_type = response.tipo_ajuste or ("none" if response.viavel else "redistribution")
+        calculation_mode = self._resolver_calculation_mode(
+            response.metodo_calculo,
+            response.tem_pagina_dupla,
+            response.riscos_utilizados,
+        )
 
         with self._get_connection() as conn:
             # 1. distribution_run
@@ -70,7 +75,7 @@ class DistributionRunRepository:
                     loss_kg, adjusted_kg, used_kg, remaining_kg,
                     total_sheets, is_feasible, utilization_percent,
                     adjustment_type, calculation_mode, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'weight', ?)""",
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     risk_cut_id,
                     response.kg_disponivel_inicial,
@@ -84,6 +89,7 @@ class DistributionRunRepository:
                     is_feasible,
                     self._calcular_utilizacao(response),
                     adjustment_type,
+                    calculation_mode,
                     agora,
                 ),
             )
@@ -94,12 +100,18 @@ class DistributionRunRepository:
             for tamanho in todos_tamanhos:
                 dem = response.demanda_original.get(tamanho, 0)
                 prod = response.distribuicao_final.get(tamanho, 0)
+                piece_weight_g_used = None
+                if response.gramatura_real_por_tamanho:
+                    piece_weight_g_used = response.gramatura_real_por_tamanho.get(str(tamanho))
+                elif response.tem_pagina_dupla and response.media_real_gramatura is not None:
+                    piece_weight_g_used = response.media_real_gramatura
+
                 conn.execute(
                     """INSERT OR IGNORE INTO distribution_run_size
                        (distribution_run_id, size_code, demanded_qty, produced_qty,
                         piece_weight_g_used, measure_unit)
-                       VALUES (?, ?, ?, ?, NULL, 'g')""",
-                    (run_id, str(tamanho), dem, prod),
+                       VALUES (?, ?, ?, ?, ?, 'g')""",
+                    (run_id, str(tamanho), dem, prod, piece_weight_g_used),
                 )
 
             # 3. distribution_run_page_allocation + allocation_size
@@ -142,6 +154,11 @@ class DistributionRunRepository:
         agora = datetime.now().isoformat()
         viavel = 1 if dados.viabilidade else 0
         adjustment_type = "none" if dados.viabilidade else "redistribution"
+        calculation_mode = self._resolver_calculation_mode(
+            dados.metodo_calculo,
+            dados.tem_pagina_dupla,
+            dados.riscos_detalhados,
+        )
 
         # Montar page_id_map buscando do banco pelo risk_cut_id
         page_id_map = self._buscar_page_id_map(dados.risco_corte_id)
@@ -153,7 +170,7 @@ class DistributionRunRepository:
                     loss_kg, adjusted_kg, used_kg, remaining_kg,
                     total_sheets, is_feasible, utilization_percent,
                     adjustment_type, calculation_mode, created_at
-                ) VALUES (?, ?, NULL, 1.0, ?, ?, ?, ?, ?, ?, ?, ?, 'weight', ?)""",
+                ) VALUES (?, ?, NULL, 1.0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     dados.risco_corte_id,
                     dados.kg_disponivel_inicial,
@@ -165,6 +182,7 @@ class DistributionRunRepository:
                     viavel,
                     dados.percentual_utilizacao,
                     adjustment_type,
+                    calculation_mode,
                     agora,
                 ),
             )
@@ -173,16 +191,20 @@ class DistributionRunRepository:
             # distribution_run_size
             todos_tamanhos = set(dados.demanda_tamanhos.keys()) | set(dados.producao_tamanhos.keys())
             for tamanho in todos_tamanhos:
+                piece_weight_g_used = None
+                if dados.tem_pagina_dupla and dados.media_real_gramatura is not None:
+                    piece_weight_g_used = dados.media_real_gramatura
                 conn.execute(
                     """INSERT OR IGNORE INTO distribution_run_size
                        (distribution_run_id, size_code, demanded_qty, produced_qty,
                         piece_weight_g_used, measure_unit)
-                       VALUES (?, ?, ?, ?, NULL, 'g')""",
+                       VALUES (?, ?, ?, ?, ?, 'g')""",
                     (
                         run_id,
                         str(tamanho),
                         dados.demanda_tamanhos.get(tamanho, 0),
                         dados.producao_tamanhos.get(tamanho, 0),
+                        piece_weight_g_used,
                     ),
                 )
 
@@ -292,6 +314,32 @@ class DistributionRunRepository:
         return 0.0
 
     @staticmethod
+    def _resolver_calculation_mode(
+        metodo_calculo: Optional[str],
+        tem_pagina_dupla: Optional[bool],
+        riscos: List[object],
+    ) -> str:
+        if metodo_calculo == "consumo_folha":
+            return "page"
+        if metodo_calculo == "media_global":
+            return "media"
+        if tem_pagina_dupla:
+            return "page"
+        if any(getattr(r, "eh_distribuicao_dupla", False) for r in riscos):
+            return "page"
+        return "weight"
+
+    @staticmethod
+    def _mapear_metodo_calculo(calculation_mode: Optional[str], tem_pagina_dupla: bool) -> Optional[str]:
+        if calculation_mode == "page" or tem_pagina_dupla:
+            return "consumo_folha"
+        if calculation_mode == "media":
+            return "media_global"
+        if calculation_mode == "weight":
+            return "gramatura_real"
+        return calculation_mode
+
+    @staticmethod
     def _parse_producao_str(producao_str: str) -> Dict[str, int]:
         """Parseia 'P: 10, M: 5' -> {'P': 10, 'M': 5}. Retorna {} em caso de falha."""
         result = {}
@@ -332,16 +380,24 @@ class DistributionRunRepository:
 
         demanda = {r["size_code"]: r["demanded_qty"] for r in size_rows}
         producao = {r["size_code"]: r["produced_qty"] for r in size_rows}
+        total_pecas = sum(producao.values())
 
         # distribution_run_page_allocation
         alloc_rows = conn.execute(
-            """SELECT dpa.*, rcp.page_number, rcp.width_cm
+            """SELECT dpa.*, rcp.page_number, rcp.width_cm, rcp.length_cm
                FROM distribution_run_page_allocation dpa
                JOIN risk_cut_page rcp ON rcp.id = dpa.risk_cut_page_id
                WHERE dpa.distribution_run_id = ?
                ORDER BY rcp.page_number""",
             (run_id,),
         ).fetchall()
+
+        tem_pagina_dupla = any(bool(alloc["is_multi_size"]) for alloc in alloc_rows)
+        metodo_calculo = self._mapear_metodo_calculo(row["calculation_mode"], tem_pagina_dupla)
+        consumo_total_real = row["used_kg"]
+        media_real_gramatura = None
+        if tem_pagina_dupla and total_pecas > 0:
+            media_real_gramatura = round((row["used_kg"] / total_pecas) * 1000, 2)
 
         riscos_detalhados: List[RiscoDetalhadoHistorico] = []
         for alloc in alloc_rows:
@@ -351,9 +407,20 @@ class DistributionRunRepository:
                 (alloc["id"],),
             ).fetchall()
 
+            page_size_rows = conn.execute(
+                "SELECT size_code, pieces_per_sheet FROM risk_cut_page_size WHERE risk_cut_page_id = ? ORDER BY size_code",
+                (alloc["risk_cut_page_id"],),
+            ).fetchall()
+
             prod_dict = {r["size_code"]: r["produced_qty"] for r in prod_size_rows}
+            tamanhos_por_chapa = {r["size_code"]: r["pieces_per_sheet"] for r in page_size_rows}
+            total_pecas_alocacao = sum(prod_dict.values())
             producao_str = ", ".join(f"{t}: {q}" for t, q in prod_dict.items())
-            tamanhos_str = ", ".join(f"{t} ({q}x)" for t, q in prod_dict.items())
+            tamanhos_str = ", ".join(f"{t} ({q}x)" for t, q in tamanhos_por_chapa.items())
+
+            gramatura_real = None
+            if total_pecas_alocacao > 0:
+                gramatura_real = round((alloc["used_kg"] / total_pecas_alocacao) * 1000, 2)
 
             riscos_detalhados.append(
                 RiscoDetalhadoHistorico(
@@ -362,7 +429,7 @@ class DistributionRunRepository:
                     tamanhos_str=tamanhos_str,
                     producao_str=producao_str,
                     kg_utilizado=alloc["used_kg"],
-                    gramatura_real=alloc["used_kg"] / max(alloc["sheet_qty"], 1),
+                    gramatura_real=gramatura_real,
                     eh_distribuicao_dupla=bool(alloc["is_multi_size"]),
                 )
             )
@@ -382,6 +449,10 @@ class DistributionRunRepository:
             demanda_tamanhos=demanda,
             producao_tamanhos=producao,
             riscos_detalhados=riscos_detalhados,
+            metodo_calculo=metodo_calculo,
+            consumo_total_real=consumo_total_real,
+            media_real_gramatura=media_real_gramatura,
+            tem_pagina_dupla=tem_pagina_dupla,
             data_criacao=datetime.fromisoformat(row["created_at"]),
         )
 

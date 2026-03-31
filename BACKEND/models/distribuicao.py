@@ -35,8 +35,16 @@ class RiscoUtilizado(BaseModel):
         description="Quantos de cada tamanho serão produzidos. Ex: {'6': 10, '2': 5}"
     )
     kg_utilizado: float = Field(..., ge=0, description="Kg de tecido gasto neste risco")
-    gramatura_real: float = Field(..., gt=0, description="Gramatura real por peça")
-    
+    gramatura_real: float = Field(
+        ...,
+        gt=0,
+        description="Média real da página em g/peça. Em PDFs com página dupla, não representa gramatura por tamanho."
+    )
+    gramatura_por_tamanho_pagina: Optional[Dict[str, float]] = Field(
+        None,
+        description="Gramatura real (g/peça) por tamanho nesta página. Nulo em PDFs com página dupla."
+    )
+
     # Campos adicionais para compatibilidade interna
     largura: Optional[float] = Field(None, gt=0, description="Largura do risco em metros")
     comprimento: Optional[float] = Field(None, gt=0, description="Comprimento do risco em metros")
@@ -107,7 +115,7 @@ class DistribuicaoResponse(BaseModel):
     # Campos do cálculo de consumo real por tamanho
     consumo_real_por_tamanho: Optional[Dict[str, float]] = Field(
         None,
-        description="Consumo real em kg por tamanho, calculado via folhas × comprimento × gramatura"
+        description="Consumo real em kg por tamanho, calculado via folhas × comprimento × gramatura. Nulo em PDFs com página dupla."
     )
     consumo_total_real: Optional[float] = Field(
         None,
@@ -116,7 +124,24 @@ class DistribuicaoResponse(BaseModel):
     )
     metodo_calculo: Optional[str] = Field(
         None,
-        description="Método usado para viabilidade: 'gramatura_real' ou 'media_global'"
+        description="Método usado para viabilidade: 'gramatura_real', 'consumo_folha' ou 'media_global'"
+    )
+    pecas_possiveis_media: Optional[int] = Field(
+        None,
+        ge=0,
+        description="Máximo de peças possíveis com o tecido disponível, calculado pela gramatura média"
+    )
+    gramatura_real_por_tamanho: Optional[Dict[str, float]] = Field(
+        None,
+        description="Gramatura real em g/peça por tamanho"
+    )
+    media_real_gramatura: Optional[float] = Field(
+        None,
+        description="Média real final em g/peça baseada no consumo real das folhas do plano produzido"
+    )
+    tem_pagina_dupla: Optional[bool] = Field(
+        None,
+        description="Indica se o PDF tem alguma página dupla"
     )
 
 

@@ -336,48 +336,78 @@ class RiscoCorteService:
         nome_arquivo: str,
         gramatura_metro: float,
         modelos: List[ModeloGrupo],
-        pdf_base64: Optional[str] = None
+        pdf_base64: Optional[str] = None,
+        gramaturas_por_modelo: Optional[Dict[str, float]] = None
     ) -> RiscoCorteMultiplosResponse:
         """
         Calcula o peso médio por peça para múltiplos modelos em um único PDF.
         Cada modelo gera um registro separado no banco de dados.
-        
+
         Args:
             nome_arquivo: Nome do arquivo PDF original
-            gramatura_metro: Gramatura do tecido em g/m
+            gramatura_metro: Gramatura do tecido em g/m (fallback global)
             modelos: Lista de grupos de modelos com suas medidas
-        
+            pdf_base64: PDF original em base64
+            gramaturas_por_modelo: Gramatura específica por modelo (opcional).
+                Se fornecido, sobrepõe gramatura_metro para cada modelo.
+
         Returns:
             RiscoCorteMultiplosResponse com resultados de todos os modelos
-        
+
         Raises:
             ValueError: Se gramatura_metro <= 0 ou lista de modelos vazia
         """
+        from utils.pdf_processor import PDFProcessor
+
         # Validações
         if gramatura_metro <= 0:
             raise ValueError("Gramatura deve ser maior que zero")
-        
+
         if not modelos:
             raise ValueError("Lista de modelos não pode estar vazia")
-        
+
+        # Split de PDF: extrair apenas as páginas de cada modelo
+        pdf_por_modelo: Dict[str, str] = {}
+        if pdf_base64:
+            for modelo_grupo in modelos:
+                try:
+                    pdf_por_modelo[modelo_grupo.modelo_base] = PDFProcessor.extract_pages_as_pdf(
+                        pdf_base64, modelo_grupo.paginas
+                    )
+                    print(f"[PDF Split] {modelo_grupo.modelo_base}: extraídas páginas {modelo_grupo.paginas}")
+                except Exception as e:
+                    print(f"[PDF Split] Erro ao dividir PDF para {modelo_grupo.modelo_base}: {e}")
+                    # Fallback: usar o PDF inteiro
+                    pdf_por_modelo[modelo_grupo.modelo_base] = pdf_base64
+
         resultados: List[RiscoCorteMultiplosItem] = []
         modelos_processados: List[str] = []
         total_pecas_geral = 0
         total_paginas_geral = 0
-        
+
         for modelo_grupo in modelos:
             # Construir nome do arquivo com identificador do modelo
             nome_arquivo_modelo = f"{nome_arquivo} - {modelo_grupo.modelo_base}"
-            
+
+            # Determinar gramatura para este modelo
+            gramatura_modelo = (
+                gramaturas_por_modelo.get(modelo_grupo.modelo_base, gramatura_metro)
+                if gramaturas_por_modelo
+                else gramatura_metro
+            )
+
+            # PDF parcial (só as páginas deste modelo) ou None
+            pdf_modelo = pdf_por_modelo.get(modelo_grupo.modelo_base) if pdf_base64 else None
+
             # Calcular peso médio para este modelo usando método existente
             try:
                 risco_response = self.calcular_peso_medio(
                     nome_arquivo=nome_arquivo_modelo,
-                    gramatura_metro=gramatura_metro,
+                    gramatura_metro=gramatura_modelo,
                     medidas_por_pagina=modelo_grupo.medidas,
-                    pdf_base64=pdf_base64
+                    pdf_base64=pdf_modelo
                 )
-                
+
                 # Criar item de resultado
                 resultado_item = RiscoCorteMultiplosItem(
                     modelo_base=modelo_grupo.modelo_base,
@@ -389,17 +419,17 @@ class RiscoCorteService:
                     distribuicao_tamanhos=risco_response.distribuicao_tamanhos,
                     calculos_intermediarios=risco_response.calculos_intermediarios
                 )
-                
+
                 resultados.append(resultado_item)
                 modelos_processados.append(modelo_grupo.modelo_base)
                 total_pecas_geral += risco_response.quantidade_total_pecas
                 total_paginas_geral += modelo_grupo.quantidade_paginas
-                
+
             except Exception as e:
                 # Log do erro mas continua processando outros modelos
                 print(f"Erro ao processar modelo {modelo_grupo.modelo_base}: {str(e)}")
                 raise ValueError(f"Erro ao processar modelo {modelo_grupo.modelo_base}: {str(e)}")
-        
+
         # Construir resumo geral
         resumo = {
             "total_modelos": len(modelos_processados),
@@ -408,7 +438,14 @@ class RiscoCorteService:
             "gramatura_utilizada": gramatura_metro,
             "modelos": modelos_processados
         }
-        
+
+        # Incluir gramaturas por modelo no resumo se fornecidas
+        if gramaturas_por_modelo:
+            resumo["gramaturas_por_modelo"] = {
+                m: gramaturas_por_modelo.get(m, gramatura_metro)
+                for m in modelos_processados
+            }
+
         return RiscoCorteMultiplosResponse(
             nome_arquivo_original=nome_arquivo,
             quantidade_modelos=len(modelos_processados),

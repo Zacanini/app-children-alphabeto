@@ -94,6 +94,8 @@ function CalculoMedioPeca(): React.JSX.Element {
   const [gramaturaInput, setGramaturaInput] = useState('')
   const [pdfBase64, setPdfBase64] = useState<string | null>(null)
   const [isDragging, setIsDragging] = useState(false)
+  const [gramaturaMode, setGramaturaMode] = useState<'same' | 'different'>('same')
+  const [gramaturasPorModelo, setGramaturasPorModelo] = useState<Record<string, string>>({})
 
   // Helper: Calcular total de peças de uma lista de medidas (suporta multi-grade)
   const calcularTotalPecas = (medidas: MedidaPagina[]): number => {
@@ -195,6 +197,8 @@ function CalculoMedioPeca(): React.JSX.Element {
     setSelectedFile(null)
     setPdfBase64(null)
     setErrorMessage('')
+    setGramaturaMode('same')
+    setGramaturasPorModelo({})
   }
 
   const handleUploadPdf = async (): Promise<void> => {
@@ -364,7 +368,20 @@ function CalculoMedioPeca(): React.JSX.Element {
   }
 
   const handleAvancarRevisao = (): void => {
-    if (gramatura && gramatura > 0) {
+    if (temMultiplosModelos && gramaturaMode === 'different') {
+      // Validar que todos os modelos têm gramatura válida
+      const todosValidos = modelosDetectados.every(m => {
+        const val = parseFloat(gramaturasPorModelo[m.modelo_base] ?? '')
+        return !isNaN(val) && val > 0
+      })
+      if (!todosValidos) return
+
+      // Usar a primeira gramatura como fallback global
+      const primeiraGramatura = parseFloat(Object.values(gramaturasPorModelo)[0])
+      setGramatura(primeiraGramatura)
+      setGramaturaInput(Object.values(gramaturasPorModelo)[0])
+      goToNextStep()
+    } else if (gramatura && gramatura > 0) {
       goToNextStep()
     }
   }
@@ -400,11 +417,20 @@ function CalculoMedioPeca(): React.JSX.Element {
           }))
         }))
 
-        const payloadMultiplos = {
+        const payloadMultiplos: Record<string, unknown> = {
           nome_arquivo: nomeArquivo,
           gramatura_metro: gramatura,
           modelos: gruposComLargura,
           pdf_base64: pdfBase64
+        }
+
+        // Se gramatura diferente por modelo, enviar mapa
+        if (gramaturaMode === 'different' && Object.keys(gramaturasPorModelo).length > 0) {
+          payloadMultiplos.gramaturas_por_modelo = Object.fromEntries(
+            Object.entries(gramaturasPorModelo)
+              .map(([k, v]) => [k, parseFloat(v)])
+              .filter(([, v]) => typeof v === 'number' && v > 0)
+          )
         }
 
         console.log('📊 [Cálculo] Enviando para calcular-multiplos:', payloadMultiplos)
@@ -484,6 +510,8 @@ function CalculoMedioPeca(): React.JSX.Element {
     setSelectedFile(null)
     setGramaturaInput('')
     setPdfBase64(null)
+    setGramaturaMode('same')
+    setGramaturasPorModelo({})
   }
 
   const handleDescartarResultado = async (): Promise<void> => {
@@ -504,6 +532,8 @@ function CalculoMedioPeca(): React.JSX.Element {
       setSelectedFile(null)
       setGramaturaInput('')
       setPdfBase64(null)
+      setGramaturaMode('same')
+      setGramaturasPorModelo({})
     } catch (error) {
       console.error('Erro ao descartar resultado:', error)
       alert('Erro ao descartar resultado')
@@ -718,21 +748,96 @@ function CalculoMedioPeca(): React.JSX.Element {
               Gramatura em gramas por metro (g/m). Este valor será usado para calcular o peso total.
             </p>
 
-            <div className="form-group">
-              <label htmlFor="gramatura">Gramatura (g/m):</label>
-              <input
-                id="gramatura"
-                type="number"
-                step="0.01"
-                min="0"
-                value={gramaturaInput}
-                onChange={handleGramaturaChange}
-                placeholder="Ex: 150.5"
-              />
-            </div>
+            {/* Banner de múltiplos modelos detectados */}
+            {temMultiplosModelos && modelosDetectados.length > 0 && (
+              <div className="multiplos-modelos-banner">
+                <div className="banner-icon">📦</div>
+                <div className="banner-content">
+                  <strong>{modelosDetectados.length} referências detectadas neste PDF</strong>
+                  <p>
+                    {modelosDetectados.map(m => `${m.modelo_base} (${m.quantidade_paginas} pág)`).join(', ')}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Toggle: mesma gramatura ou diferente por modelo */}
+            {temMultiplosModelos && modelosDetectados.length > 0 && (
+              <div className="gramatura-mode-toggle">
+                <label className="gramatura-mode-label">Gramatura por referência:</label>
+                <div className="gramatura-mode-options">
+                  <label className={`gramatura-mode-option ${gramaturaMode === 'same' ? 'active' : ''}`}>
+                    <input
+                      type="radio"
+                      name="gramaturaMode"
+                      value="same"
+                      checked={gramaturaMode === 'same'}
+                      onChange={() => setGramaturaMode('same')}
+                    />
+                    Mesma gramatura para todos
+                  </label>
+                  <label className={`gramatura-mode-option ${gramaturaMode === 'different' ? 'active' : ''}`}>
+                    <input
+                      type="radio"
+                      name="gramaturaMode"
+                      value="different"
+                      checked={gramaturaMode === 'different'}
+                      onChange={() => setGramaturaMode('different')}
+                    />
+                    Gramatura diferente por referência
+                  </label>
+                </div>
+              </div>
+            )}
+
+            {/* Input único (modo padrão ou "mesma gramatura") */}
+            {(!temMultiplosModelos || gramaturaMode === 'same') && (
+              <div className="form-group">
+                <label htmlFor="gramatura">Gramatura (g/m):</label>
+                <input
+                  id="gramatura"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={gramaturaInput}
+                  onChange={handleGramaturaChange}
+                  placeholder="Ex: 150.5"
+                />
+              </div>
+            )}
+
+            {/* Inputs por modelo (modo "diferente") */}
+            {temMultiplosModelos && gramaturaMode === 'different' && (
+              <div className="gramatura-por-modelo">
+                {modelosDetectados.map(modelo => (
+                  <div key={modelo.modelo_base} className="form-group gramatura-modelo-item">
+                    <label htmlFor={`gramatura-${modelo.modelo_base}`}>
+                      {modelo.modelo_base} <span className="gramatura-modelo-pages">({modelo.quantidade_paginas} páginas)</span>
+                    </label>
+                    <div className="gramatura-input-wrapper">
+                      <input
+                        id={`gramatura-${modelo.modelo_base}`}
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={gramaturasPorModelo[modelo.modelo_base] ?? ''}
+                        onChange={(e) => {
+                          setGramaturasPorModelo(prev => ({
+                            ...prev,
+                            [modelo.modelo_base]: e.target.value
+                          }))
+                        }}
+                        placeholder="Ex: 150.5"
+                      />
+                      <span className="gramatura-unit">g/m</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
 
             <div className="info-box info-box-enhanced">
-              <h4>📋 Resumo do PDF Processado</h4>
+              <h4>Resumo do PDF Processado</h4>
               <div className="info-grid-compact">
                 <div className="info-item-compact">
                   <span className="info-label-compact">Arquivo:</span>
@@ -778,7 +883,14 @@ function CalculoMedioPeca(): React.JSX.Element {
               </button>
               <button
                 onClick={handleAvancarRevisao}
-                disabled={!gramatura || gramatura <= 0}
+                disabled={
+                  temMultiplosModelos && gramaturaMode === 'different'
+                    ? !modelosDetectados.every(m => {
+                        const val = parseFloat(gramaturasPorModelo[m.modelo_base] ?? '')
+                        return !isNaN(val) && val > 0
+                      })
+                    : !gramatura || gramatura <= 0
+                }
                 className="btn-primary"
               >
                 Próximo
@@ -807,7 +919,18 @@ function CalculoMedioPeca(): React.JSX.Element {
               <div className="summary-card">
                 <h4>Informações Gerais</h4>
                 <p><strong>Arquivo:</strong> {nomeArquivo}</p>
-                <p><strong>Gramatura:</strong> {gramatura} g/m</p>
+                {temMultiplosModelos && gramaturaMode === 'different' ? (
+                  <div className="gramatura-resumo-modelos">
+                    <strong>Gramatura por referência:</strong>
+                    {modelosDetectados.map(m => (
+                      <p key={m.modelo_base} className="gramatura-resumo-item">
+                        {m.modelo_base}: <strong>{gramaturasPorModelo[m.modelo_base] ?? '—'} g/m</strong>
+                      </p>
+                    ))}
+                  </div>
+                ) : (
+                  <p><strong>Gramatura:</strong> {gramatura} g/m</p>
+                )}
                 <p><strong>Páginas:</strong> {medidasPorPagina.length}</p>
                 <p><strong>Total de peças:</strong> {calcularTotalPecas(medidasPorPagina)}</p>
               </div>
@@ -833,9 +956,14 @@ function CalculoMedioPeca(): React.JSX.Element {
                   {modeloSelecionado && medidasPorModelo[modeloSelecionado] && (
                     <div className="modelo-content">
                       <div className="summary-card">
-                        <h4>📋 Modelo: {modeloSelecionado}</h4>
+                        <h4>Modelo: {modeloSelecionado}</h4>
                         <p><strong>Páginas:</strong> {medidasPorModelo[modeloSelecionado].length}</p>
                         <p><strong>Total de peças:</strong> {calcularTotalPecas(medidasPorModelo[modeloSelecionado])}</p>
+                        {gramaturaMode === 'different' && gramaturasPorModelo[modeloSelecionado] ? (
+                          <p><strong>Gramatura:</strong> {gramaturasPorModelo[modeloSelecionado]} g/m</p>
+                        ) : (
+                          <p><strong>Gramatura:</strong> {gramatura} g/m</p>
+                        )}
                       </div>
 
                       <div className="summary-card">

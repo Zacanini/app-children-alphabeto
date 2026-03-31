@@ -355,6 +355,15 @@ interface CalculoContextType {
 3. **Distribuição Proporcional:** Algoritmo exato do escopo implementado
 4. **Conversão de Unidades:** Suporte a kg ↔ metros com gramatura
 
+### ✅ Regra Especial para PDFs com Página Dupla
+
+- Se o PDF tiver pelo menos uma página dupla, todo o cálculo final passa para o modo `consumo_folha`
+- Nesse modo o sistema não calcula nem exibe gramatura real por tamanho
+- O consumo real da página passa a usar a folha inteira: `chapas × (ceil(comprimento) + 3) / 100 × gramatura_metro / 1000`
+- A média real final passa a ser calculada apenas no fechamento do plano: `media_real_gramatura = total_kg_real / total_pecas_produzidas × 1000`
+- O resultado e o histórico mostram `consumo_total_real` e `media_real_gramatura` como resumo oficial desse cenário
+- Para PDFs sem página dupla, o comportamento anterior continua válido: cálculo real por tamanho + gramatura real por tamanho
+
 ---
 
 ## 🔄 Fluxo de Trabalho

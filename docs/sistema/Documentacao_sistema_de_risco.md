@@ -240,6 +240,8 @@ O processo envolve cálculos complexos que o sistema realiza automaticamente:
 
 4. **Distribuição Inteligente**: Se não for possível produzir exatamente a quantidade solicitada de todos os tamanhos, o sistema distribui a produção de forma proporcional à demanda.
 
+5. **Regra para Página Dupla**: Se o PDF tiver ao menos uma página com dois tamanhos compartilhando a mesma folha, todo o cálculo final passa a ser fechado por folha. Nesse caso, o sistema deixa de mostrar gramatura real por tamanho e apresenta apenas o consumo total real do plano e a média real final em g/peça.
+
 ### Entendendo Distribuição Desejada vs. Possível
 
 **Distribuição Desejada:**
@@ -368,6 +370,12 @@ Esta seção mostra:
 - 80-90%: Bom aproveitamento
 - Abaixo de 80%: Há bastante tecido sobrando
 
+**Quando o PDF possui página dupla:**
+- O badge do cálculo muda para **Consumo por Folha**
+- A tabela **Consumo Real por Tamanho** não é exibida
+- O sistema mostra apenas **Consumo Total Real** e **Média Real Final**
+- A média real final é calculada com base no total de kg usado dividido pelo total de peças efetivamente produzidas no plano
+
 ##### Detalhamento por Página do Risco
 
 O sistema mostra exatamente como o tecido será utilizado:
@@ -379,14 +387,14 @@ O sistema mostra exatamente como o tecido será utilizado:
    Tamanhos: 8 (4x)
    Produção: 8: 132
    Kg Utilizado: 18.15 kg
-   Gramatura Real: 300.00 g/m
+   Gramatura Real: 300.00 g/peça
 
 📄 Página 3
    Chapas: 49
    Tamanhos: 6 (4x)
    Produção: 6: 196
    Kg Utilizado: 26.98 kg
-   Gramatura Real: 300.00 g/m
+   Gramatura Real: 300.00 g/peça
 ```
 
 **O que significa cada informação:**
@@ -394,7 +402,11 @@ O sistema mostra exatamente como o tecido será utilizado:
 - **Tamanhos**: Quais tamanhos estão nesta página e quantas peças por chapa (4x = 4 peças)
 - **Produção**: Total de peças produzidas desta página
 - **Kg Utilizado**: Quanto tecido será consumido por esta página
-- **Gramatura Real**: Peso do tecido usado
+- **Gramatura Real**: Média da página em g/peça
+
+**Observação para PDFs com página dupla:**
+- O detalhamento por página continua mostrando chapas, produção e kg utilizado
+- A gramatura deixa de aparecer por página porque o fechamento oficial acontece apenas no resumo final do plano
 
 ##### Mensagem de Alerta (quando aplicável)
 
@@ -521,6 +533,7 @@ No rodapé do modal de detalhes, você encontra o botão **"⬇️ Baixar Corte 
 - Kg sobrando
 - Total de chapas
 - Percentual de utilização
+- Consumo total real e média real final quando o risco tiver página dupla
 
 ##### Distribuição por Página
 Informações de como o risco foi utilizado:
@@ -529,7 +542,7 @@ Informações de como o risco foi utilizado:
 - Quais tamanhos foram produzidos
 - Quantidade de peças por tamanho
 - Kg utilizado por página
-- Gramatura real
+- Gramatura real apenas para PDFs sem página dupla
 
 **Badges de Status:**
 - ✅ **Tecido Suficiente**: Produção completamente atendida
