@@ -87,8 +87,9 @@
   border-right: 1px solid var(--border-color);
   display: flex;
   flex-direction: column;
-  transition: width var(--transition-base);
+  transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
   flex-shrink: 0;
+  overflow: hidden;
 }
 
 .sidebar.collapsed {
@@ -102,6 +103,7 @@
   justify-content: space-between;
   padding: 0 var(--spacing-md);
   border-bottom: 1px solid var(--border-color);
+  flex-shrink: 0;
 }
 
 .sidebar-logo {
@@ -110,11 +112,14 @@
   gap: var(--spacing-sm);
   font-weight: var(--font-weight-semibold);
   color: var(--text-primary);
+  cursor: pointer;
+  user-select: none;
 }
 
 .sidebar-logo-icon {
   width: 32px;
   height: 32px;
+  min-width: 32px;
   background: linear-gradient(135deg, var(--color-primary), var(--color-primary-hover));
   border-radius: var(--radius-md);
   display: flex;
@@ -125,10 +130,31 @@
   padding: 4px;
 }
 
+.sidebar-toggle-btn {
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--text-tertiary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  flex-shrink: 0;
+}
+
+.sidebar-toggle-btn:hover {
+  background-color: var(--bg-tertiary);
+  color: var(--text-primary);
+}
+
 .sidebar-nav {
   flex: 1;
-  padding: var(--spacing-md);
+  padding: var(--spacing-sm);
   overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .sidebar-nav-item {
@@ -136,14 +162,21 @@
   align-items: center;
   gap: var(--spacing-md);
   height: 40px;
-  padding: 0 var(--spacing-md);
+  padding: 0 var(--spacing-sm);
   border-radius: var(--radius-md);
   color: var(--text-secondary);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
   cursor: pointer;
   transition: all var(--transition-fast);
-  margin-bottom: var(--spacing-xs);
+  margin-bottom: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.sidebar.collapsed .sidebar-nav-item {
+  justify-content: center;
+  padding: 0;
 }
 
 .sidebar-nav-item:hover {
@@ -152,7 +185,11 @@
 }
 
 .sidebar-nav-item.active {
-  background-color: color-mix(in srgb, var(--color-primary) 15%, transparent);
+  background-color: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  color: var(--color-primary);
+}
+
+.sidebar-nav-item.active .sidebar-nav-icon {
   color: var(--color-primary);
 }
 
@@ -165,6 +202,7 @@
 .sidebar-nav-icon {
   width: 20px;
   height: 20px;
+  min-width: 20px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -175,15 +213,43 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.sidebar.collapsed .sidebar-nav-text {
-  display: none;
+  line-height: 1;
 }
 
 .sidebar-footer {
-  padding: var(--spacing-md);
+  padding: var(--spacing-sm);
   border-top: 1px solid var(--border-color);
+  flex-shrink: 0;
+}
+
+.sidebar-logout-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-md);
+  width: 100%;
+  height: 36px;
+  padding: 0 var(--spacing-sm);
+  margin-top: var(--spacing-xs);
+  border: none;
+  background: transparent;
+  color: var(--text-tertiary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.sidebar.collapsed .sidebar-logout-btn {
+  justify-content: center;
+  padding: 0;
+}
+
+.sidebar-logout-btn:hover {
+  background-color: color-mix(in srgb, var(--color-danger) 10%, transparent);
+  color: var(--color-danger);
 }
 
 /* === CONTENT AREA === */
@@ -292,20 +358,22 @@
   display: flex;
   align-items: center;
   gap: var(--spacing-md);
-  padding: var(--spacing-md);
+  padding: var(--spacing-sm);
   border-radius: var(--radius-md);
   background-color: var(--bg-tertiary);
-  cursor: pointer;
   transition: background-color var(--transition-fast);
+  overflow: hidden;
 }
 
-.user-menu:hover {
-  background-color: var(--border-color);
+.sidebar.collapsed .user-menu {
+  justify-content: center;
+  padding: var(--spacing-xs);
 }
 
 .user-avatar {
   width: 32px;
   height: 32px;
+  min-width: 32px;
   border-radius: var(--radius-full);
   background: linear-gradient(135deg, var(--color-primary), var(--color-primary-hover));
   display: flex;
