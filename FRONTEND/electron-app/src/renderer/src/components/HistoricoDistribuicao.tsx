@@ -246,18 +246,31 @@ function HistoricoDistribuicao(): React.JSX.Element {
       ) : (
         <div className="historico-table-container">
           <table className="historico-table">
+            <colgroup>
+              <col className="col-id" />
+              <col className="col-risco" />
+              <col className="col-data" />
+              <col className="col-kg" />
+              <col className="col-kg" />
+              <col className="col-kg" />
+              <col className="col-chapas" />
+              <col className="col-estrategia" />
+              <col className="col-viabilidade" />
+              <col className="col-utilizacao" />
+              <col className="col-acoes" />
+            </colgroup>
             <thead>
               <tr>
                 <th>ID</th>
                 <th>Risco</th>
                 <th>Data</th>
-                <th>Kg Disponível</th>
+                <th>Kg Disp.</th>
                 <th>Kg Gasto</th>
-                <th>Kg Sobrando</th>
+                <th>Kg Sobra</th>
                 <th>Chapas</th>
                 <th>Estratégia</th>
-                <th>Viabilidade</th>
-                <th>Utilização</th>
+                <th>Viabil.</th>
+                <th>Util.</th>
                 <th>Ações</th>
               </tr>
             </thead>
@@ -298,7 +311,6 @@ function HistoricoDistribuicao(): React.JSX.Element {
                         <polyline points="7 10 12 15 17 10"/>
                         <line x1="12" y1="15" x2="12" y2="3"/>
                       </svg>
-                      <span>{downloadingId === item.id ? 'Baixando...' : 'Corte'}</span>
                     </button>
                     <button
                       onClick={() => abrirDetalhes(item.id)}
@@ -310,18 +322,16 @@ function HistoricoDistribuicao(): React.JSX.Element {
                         <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
                         <circle cx="12" cy="12" r="3"/>
                       </svg>
-                      <span>Detalhes</span>
                     </button>
                     <button
                       onClick={() => deletarRegistro(item.id)}
                       className="btn-action btn-deletar-pro"
-                      title="Deletar este registro"
+                      title="Excluir este registro"
                     >
                       <svg className="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                         <polyline points="3 6 5 6 21 6"/>
                         <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
                       </svg>
-                      <span>Excluir</span>
                     </button>
                   </td>
                 </tr>
