@@ -460,65 +460,6 @@ class DistribuicaoService:
         return round(kg, 3)
     
     # ========================================================================
-    # ETAPA 6: RECÁLCULO COM GRAMATURA REAL
-    # ========================================================================
-    
-    @staticmethod
-    def recalcular_com_gramatura_real(
-        resultado_inicial: Dict,
-        kg_disponivel_ajustado: float,
-        risco_analise: Dict,
-        gramatura_metro: float,
-        risco_completo: RiscoCorteResponse,
-        demanda_original: Dict[str, int]
-    ) -> Dict:
-        """
-        Recalcula a distribuição usando o peso_medio_gramas_peca do RISCO.
-        
-        CORREÇÃO: Usa peso médio do risco cadastrado, não calcula a partir do resultado.
-        
-        Args:
-            resultado_inicial: Resultado da otimização inicial
-            kg_disponivel_ajustado: Kg disponível
-            risco_analise: Análise do risco
-            gramatura_metro: Gramatura do tecido
-            risco_completo: Risco completo
-            demanda_original: Demanda original
-        
-        Returns:
-            Novo resultado otimizado
-        """
-        # CORREÇÃO: Usar peso médio do RISCO, não calcular a partir do resultado distorcido
-        gramatura_real_peca = risco_completo.peso_medio_gramas_peca
-        
-        print(f"[DEBUG] recalcular_com_gramatura_real: usando {gramatura_real_peca}g do risco")
-        
-        # Recalcular quantidade possível com gramatura do RISCO
-        pecas_possiveis = DistribuicaoService.calcular_pecas_possiveis(
-            kg_disponivel_ajustado,
-            gramatura_real_peca
-        )
-        
-        # Se a quantidade possível é menor que a demanda, redistribuir
-        demanda_total = sum(demanda_original.values())
-        
-        print(f"[DEBUG] Peças possíveis: {pecas_possiveis}, Demanda: {demanda_total}")
-        
-        if pecas_possiveis < demanda_total:
-            # Redistribuir proporcionalmente
-            return DistribuicaoService.redistribuir_proporcional(
-                demanda_original,
-                kg_disponivel_ajustado,
-                gramatura_real_peca,
-                risco_analise,
-                gramatura_metro,
-                risco_completo,
-                pecas_possiveis_override=pecas_possiveis
-            )
-        
-        return resultado_inicial
-    
-    # ========================================================================
     # HAMILTON/HARE — DISTRIBUIÇÃO PROPORCIONAL PURA
     # ========================================================================
 
@@ -726,35 +667,16 @@ class DistribuicaoService:
         print(f"[DEBUG] Gramatura por peça (média): {gramatura_real_peca:.2f}g")
         print(f"[DEBUG] Kg disponível: {kg_disponivel_ajustado:.2f}kg")
         
-        # Obter gramatura por tamanho — PRIORIZAR o parâmetro calculado (gramatura real)
-        # NOTA: será anulado abaixo se o PDF tiver páginas duplas
+        # Obter gramatura por tamanho — apenas informacional no fluxo unificado
         gram_por_tam: Dict[int, float] = {}
-        if gramatura_real_por_tamanho:
-            gram_por_tam = gramatura_real_por_tamanho
-            print(f"[DEBUG] Gramatura REAL por tamanho (calculada): {gram_por_tam}")
-        elif hasattr(risco_completo, 'calculos_intermediarios') and risco_completo.calculos_intermediarios:
-            # Fallback legado (compatibilidade)
-            gram_dict = risco_completo.calculos_intermediarios.gramatura_por_tamanho
-            if gram_dict:
-                for k, v in gram_dict.items():
-                    try:
-                        gram_por_tam[int(k)] = v
-                    except (ValueError, TypeError):
-                        pass
-                print(f"[DEBUG] Gramatura por tamanho (legado): {gram_por_tam}")
 
-        if tem_pagina_dupla:
-            # PDF com dupla → gramatura real por tamanho é inválida
-            gram_por_tam = {}
-            print(f"[DEBUG] PDF tem página dupla → gram_por_tam DESATIVADO, usando cálculo por página")
-
-        # Inicializar alocador inteligente
+        # Inicializar alocador inteligente — sempre usa kg por página
         alocador = AlocadorRiscos(
             gramatura_peca=gramatura_real_peca,
             kg_disponivel=kg_disponivel_ajustado,
             gramatura_por_tamanho=gram_por_tam,
             gramatura_metro=gramatura_metro,
-            usar_kg_por_pagina=tem_pagina_dupla
+            usar_kg_por_pagina=True
         )
         
         # Converter páginas do risco para o formato do alocador
@@ -1110,7 +1032,7 @@ class DistribuicaoService:
         return [agrupados[numero] for numero in sorted(agrupados.keys())]
 
     @staticmethod
-    def _buscar_melhor_resultado_pagina_dupla(
+    def _buscar_melhor_resultado(
         demanda_original: Dict[str, int],
         kg_disponivel_ajustado: float,
         risco_analise: Dict,
@@ -1119,7 +1041,7 @@ class DistribuicaoService:
         gramatura_media_peca: float,
     ) -> Dict:
         """
-        Para PDFs com página dupla, usa o plano por folha como fonte de verdade.
+        Usa o plano por folha como fonte de verdade para todos os PDFs.
 
         1. Tenta atender a demanda original completa.
         2. Se não couber, busca por bisseção a maior quantidade total de peças que
@@ -1311,8 +1233,6 @@ class DistribuicaoService:
         # A regra de negócio é do PDF inteiro: se existir ao menos uma página dupla,
         # todo o cálculo final precisa migrar para consumo por folha.
         tem_pagina_dupla = len(risco_analise['paginas_duplas']) > 0
-        if tem_pagina_dupla:
-            print(f"[DEBUG] PDF tem página dupla → gramatura real por tamanho DESATIVADA")
 
         print(f"[DEBUG] === DISTRIBUICAO ===")
         print(f"[DEBUG] Demanda total: {demanda_total} pecas")
@@ -1325,196 +1245,53 @@ class DistribuicaoService:
         )
 
         if tem_dados_para_consumo_real:
-            if tem_pagina_dupla:
-                # ==============================================================
-                # FLUXO ESPECÍFICO PARA PDF COM PÁGINA DUPLA
-                # 1. Usa a média apenas como informação inicial
-                # 2. Gera o plano de corte usando consumo por folha para TODAS as páginas
-                # 3. Calcula a média real final somente ao fim do processo
-                # ==============================================================
-                metodo_calculo = "consumo_folha"
-                pecas_possiveis_media = int((kg_ajustado * 1000) / risco.peso_medio_gramas_peca)
+            # ==============================================================
+            # FLUXO UNIFICADO: CONSUMO POR FOLHA
+            # Usa o motor de alocação por página (bisseção) para TODOS os
+            # PDFs com dados de página, independente de ter página dupla.
+            # Gramatura real por tamanho é mantida como dado informacional.
+            # ==============================================================
+            metodo_calculo = "consumo_folha"
+            pecas_possiveis_media = int((kg_ajustado * 1000) / risco.peso_medio_gramas_peca)
 
-                print(f"[DEBUG] === FLUXO PÁGINA DUPLA ===")
-                print(f"[DEBUG] Pecas possiveis pela MEDIA (informativo): {pecas_possiveis_media}")
+            print(f"[DEBUG] === FLUXO CONSUMO POR FOLHA (unificado) ===")
+            print(f"[DEBUG] Pecas possiveis pela MEDIA (informativo): {pecas_possiveis_media}")
+            print(f"[DEBUG] tem_pagina_dupla={tem_pagina_dupla}")
 
+            mensagens.append(
+                "[INFO] Consumo final calculado por folha para todas as páginas"
+            )
+
+            resultado = DistribuicaoService._buscar_melhor_resultado(
+                request.demanda_tamanhos,
+                kg_ajustado,
+                risco_analise,
+                risco,
+                risco.gramatura_metro,
+                risco.peso_medio_gramas_peca,
+            )
+
+            consumo_total_real = resultado['kg_gasto']
+            gramatura_real = DistribuicaoService._calcular_media_real_das_paginas(
+                resultado['riscos_utilizados']
+            )
+
+            total_redistribuido = sum(resultado['distribuicao_final'].values())
+            print(f"[DEBUG] Resultado fluxo unificado: {total_redistribuido} pecas, {consumo_total_real:.2f} kg")
+
+            if total_redistribuido < demanda_total:
+                tipo_ajuste = "redistribuicao_proporcional"
+                houve_ajuste = True
                 mensagens.append(
-                    "[INFO] PDF com página dupla detectado: o consumo final será calculado por folha para todas as páginas"
+                    f"[ATENCAO] Escassez no plano por folha: {demanda_total} desejadas, {total_redistribuido} possíveis"
                 )
-
-                resultado = DistribuicaoService._buscar_melhor_resultado_pagina_dupla(
-                    request.demanda_tamanhos,
-                    kg_ajustado,
-                    risco_analise,
-                    risco,
-                    risco.gramatura_metro,
-                    risco.peso_medio_gramas_peca,
+                mensagens.append(
+                    f"[INFO] Consumo total real recalculado por folha: {consumo_total_real:.2f} kg de {kg_ajustado:.2f} kg"
                 )
-
-                consumo_total_real = resultado['kg_gasto']
-                gramatura_real = DistribuicaoService._calcular_media_real_das_paginas(
-                    resultado['riscos_utilizados']
-                )
-
-                total_redistribuido = sum(resultado['distribuicao_final'].values())
-                print(f"[DEBUG] Resultado fluxo dupla: {total_redistribuido} pecas, {consumo_total_real:.2f} kg")
-
-                if total_redistribuido < demanda_total:
-                    tipo_ajuste = "redistribuicao_proporcional"
-                    houve_ajuste = True
-                    mensagens.append(
-                        f"[ATENCAO] Escassez no plano por folha: {demanda_total} desejadas, {total_redistribuido} possíveis"
-                    )
-                    mensagens.append(
-                        f"[INFO] Consumo total real recalculado por folha: {consumo_total_real:.2f} kg de {kg_ajustado:.2f} kg"
-                    )
-                else:
-                    mensagens.append(
-                        f"[OK] Consumo total real por folha: {consumo_total_real:.2f} kg (cabe no tecido disponível)"
-                    )
             else:
-                # ==============================================================
-                # FLUXO PARA PDF SEM PÁGINA DUPLA
-                # media → distribui (auxiliar) → calcula gramatura real por tamanho →
-                # redistribui usando gramatura real → distribui chapas
-                # ==============================================================
-                metodo_calculo = "gramatura_real"
-
-                # ------------------------------------------------------------------
-                # PASSO 2: DISTRIBUIÇÃO AUXILIAR pela média
-                # A distribuição pela média não desaparece — ela vira o
-                # "passo intermediário" que gera os números necessários.
-                # ------------------------------------------------------------------
-                pecas_possiveis_media = int((kg_ajustado * 1000) / risco.peso_medio_gramas_peca)
-                print(f"[DEBUG] === PASSO 2: DISTRIBUICAO AUXILIAR (media) ===")
-                print(f"[DEBUG] Pecas possiveis pela MEDIA: {pecas_possiveis_media}")
-
-                if pecas_possiveis_media < demanda_total:
-                    # Média diz escassez → gera grade reduzida (Hamilton/Hare)
-                    grade_auxiliar = DistribuicaoService._aplicar_hamilton_hare(
-                        request.demanda_tamanhos, pecas_possiveis_media
-                    )
-                    print(f"[DEBUG] Media diz ESCASSEZ: {demanda_total} desejadas > {pecas_possiveis_media} possiveis")
-                    print(f"[DEBUG] Grade auxiliar (reduzida): {grade_auxiliar}")
-                    mensagens.append(
-                        f"[INFO] Distribuicao auxiliar (media): {pecas_possiveis_media} pecas "
-                        f"(media diz que faltam {demanda_total - pecas_possiveis_media})"
-                    )
-                else:
-                    # Média diz que cabe → grade auxiliar = demanda original
-                    grade_auxiliar = dict(request.demanda_tamanhos)
-                    print(f"[DEBUG] Media diz SEM ESCASSEZ: demanda {demanda_total} <= possivel {pecas_possiveis_media}")
-                    print(f"[DEBUG] Grade auxiliar = demanda original")
-
-                # ------------------------------------------------------------------
-                # PASSO 3: CALCULAR CONSUMO REAL a partir da grade auxiliar
-                # Fórmula: folhas × comprimento_risco × gramatura_metro
-                # ------------------------------------------------------------------
-                print(f"[DEBUG] === PASSO 3: CONSUMO REAL (a partir da grade auxiliar) ===")
-                consumo_auxiliar, total_auxiliar = (
-                    DistribuicaoService.calcular_consumo_real_por_tamanho(
-                        grade_auxiliar,
-                        risco.medidas_por_pagina,
-                        risco.gramatura_metro
-                    )
+                mensagens.append(
+                    f"[OK] Consumo total real por folha: {consumo_total_real:.2f} kg (cabe no tecido disponível)"
                 )
-                print(f"[DEBUG] Consumo real da grade auxiliar: {total_auxiliar:.4f} kg")
-                mensagens.append(f"[INFO] Consumo real da grade auxiliar: {total_auxiliar:.2f} kg")
-
-                # ------------------------------------------------------------------
-                # PASSO 4: VERIFICAR se a demanda ORIGINAL cabe pelo cálculo real
-                # ------------------------------------------------------------------
-                print(f"[DEBUG] === PASSO 4: VERIFICAR DEMANDA ORIGINAL ===")
-                consumo_original, total_original = (
-                    DistribuicaoService.calcular_consumo_real_por_tamanho(
-                        request.demanda_tamanhos,
-                        risco.medidas_por_pagina,
-                        risco.gramatura_metro
-                    )
-                )
-                print(f"[DEBUG] Consumo real da demanda ORIGINAL ({demanda_total} pecas): {total_original:.4f} kg")
-                print(f"[DEBUG] Kg disponivel: {kg_ajustado:.2f} kg")
-                print(f"[DEBUG] Resultado: {'CABE' if total_original <= kg_ajustado else 'NAO CABE'}")
-
-                gram_real = DistribuicaoService._calcular_gramatura_real_por_tamanho(
-                    risco.medidas_por_pagina,
-                    risco.gramatura_metro
-                )
-                print(f"[DEBUG] Gramatura real por tamanho para plano de corte: {gram_real}")
-
-                if total_original <= kg_ajustado:
-                    # A demanda ORIGINAL cabe pelo cálculo real!
-                    print(f"[DEBUG] DEMANDA ORIGINAL CABE (calculo real)!")
-                    consumo_por_tamanho = consumo_original
-                    consumo_total_real = total_original
-
-                    if pecas_possiveis_media < demanda_total:
-                        mensagens.append(
-                            f"[OK] A media indicaria escassez ({pecas_possiveis_media} pecas), "
-                            f"mas o calculo real mostra que {demanda_total} pecas cabem "
-                            f"(consumo: {total_original:.2f} kg de {kg_ajustado:.2f} kg)"
-                        )
-                    else:
-                        mensagens.append(
-                            f"[OK] Consumo real: {total_original:.2f} kg (cabe no tecido disponivel)"
-                        )
-
-                    # PASSO 5: DISTRIBUIR CHAPAS com demanda original (gramatura real)
-                    resultado = DistribuicaoService.redistribuir_proporcional(
-                        request.demanda_tamanhos,
-                        kg_ajustado,
-                        risco.peso_medio_gramas_peca,
-                        risco_analise,
-                        risco.gramatura_metro,
-                        risco,
-                        pecas_possiveis_override=demanda_total,
-                        gramatura_real_por_tamanho=gram_real,
-                        tem_pagina_dupla=False
-                    )
-                else:
-                    # Não cabe nem pelo cálculo real → redistribuir com consumo real
-                    print(f"[DEBUG] ESCASSEZ REAL: consumo {total_original:.2f} > disponivel {kg_ajustado:.2f}")
-
-                    fator_reducao = kg_ajustado / total_original
-                    pecas_possiveis_real = int(demanda_total * fator_reducao)
-
-                    print(f"[DEBUG] Fator reducao (real): {fator_reducao:.4f}")
-                    print(f"[DEBUG] Pecas possiveis (real): {pecas_possiveis_real}")
-
-                    mensagens.append(
-                        f"[ATENCAO] Escassez real: consumo de {total_original:.2f} kg "
-                        f"excede {kg_ajustado:.2f} kg disponiveis"
-                    )
-                    mensagens.append("[INFO] Redistribuindo com base no consumo real (Hamilton/Hare)...")
-
-                    tipo_ajuste = "redistribuicao_proporcional"
-                    houve_ajuste = True
-
-                    # PASSO 5: DISTRIBUIR CHAPAS com grade redistribuída (gramatura real)
-                    resultado = DistribuicaoService.redistribuir_proporcional(
-                        request.demanda_tamanhos,
-                        kg_ajustado,
-                        risco.peso_medio_gramas_peca,
-                        risco_analise,
-                        risco.gramatura_metro,
-                        risco,
-                        pecas_possiveis_override=pecas_possiveis_real,
-                        gramatura_real_por_tamanho=gram_real,
-                        tem_pagina_dupla=False
-                    )
-
-                    total_redistribuido = sum(resultado['distribuicao_final'].values())
-                    mensagens.append(f"[OK] Redistribuicao aplicada: {total_redistribuido} pecas")
-                    print(f"[DEBUG] Apos redistribuicao: {total_redistribuido} pecas")
-
-                    # Recalcular consumo real com a grade redistribuída final
-                    consumo_por_tamanho, consumo_total_real = (
-                        DistribuicaoService.calcular_consumo_real_por_tamanho(
-                            resultado['distribuicao_final'],
-                            risco.medidas_por_pagina,
-                            risco.gramatura_metro
-                        )
-                    )
         else:
             # ==================================================================
             # FLUXO LEGADO: SEM DADOS DE PÁGINA (retrocompatibilidade)
@@ -1575,33 +1352,14 @@ class DistribuicaoService:
 
         kg_sobrando = max(0, kg_ajustado - resultado['kg_gasto'])
 
-        if not tem_pagina_dupla and gram_real and total_produzido_final > 0:
-            soma_gramatura_ponderada = 0.0
-            total_pecas_com_gramatura = 0
-
-            for tamanho, quantidade in resultado['distribuicao_final'].items():
-                try:
-                    gramatura_tamanho = gram_real.get(int(tamanho))
-                except (TypeError, ValueError):
-                    gramatura_tamanho = None
-
-                if gramatura_tamanho is None or quantidade <= 0:
-                    continue
-
-                soma_gramatura_ponderada += gramatura_tamanho * quantidade
-                total_pecas_com_gramatura += quantidade
-
-            if total_pecas_com_gramatura > 0:
-                gramatura_real = round(soma_gramatura_ponderada / total_pecas_com_gramatura, 2)
-
-        # Calcular média real quando PDF tem páginas duplas
+        # Calcular média real a partir das páginas utilizadas
         media_real_gramatura = None
-        if tem_pagina_dupla and resultado.get('riscos_utilizados'):
+        if resultado.get('riscos_utilizados'):
             media_real_gramatura = DistribuicaoService._calcular_media_real_das_paginas(
                 resultado['riscos_utilizados']
             )
             if media_real_gramatura is not None:
-                print(f"[DEBUG] Média real gramatura (dupla): {media_real_gramatura} g/peça")
+                print(f"[DEBUG] Média real gramatura: {media_real_gramatura} g/peça")
                 gramatura_real = media_real_gramatura
 
         base_response = DistribuicaoResponse(
@@ -1625,11 +1383,11 @@ class DistribuicaoService:
             mensagens=mensagens,
             plano_corte_aproximado=resultado.get('plano_corte_aproximado', False),
             kg_gasto_plano_corte=resultado.get('kg_gasto_plano_corte'),
-            consumo_real_por_tamanho=consumo_por_tamanho,
+            consumo_real_por_tamanho=None,
             consumo_total_real=consumo_total_real,
             metodo_calculo=metodo_calculo,
             pecas_possiveis_media=pecas_possiveis_media,
-            gramatura_real_por_tamanho={str(k): v for k, v in gram_real.items()} if gram_real else None,
+            gramatura_real_por_tamanho=None,
             media_real_gramatura=media_real_gramatura,
             tem_pagina_dupla=tem_pagina_dupla,
             selected_strategy='base_only',

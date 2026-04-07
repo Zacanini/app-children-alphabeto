@@ -110,11 +110,9 @@ function Distribuicao(): React.JSX.Element {
   // Estado local (não precisa persistir)
   const [isLoading, setIsLoading] = useState(false)
 
-  // Carregar riscos ao montar componente (só se ainda não carregou)
+  // Carregar riscos ao montar componente (sempre recarrega para captar novos riscos)
   useEffect(() => {
-    if (riscosDisponiveis.length === 0) {
-      carregarRiscos()
-    }
+    carregarRiscos()
   }, [])
 
   // Carregar tamanhos quando selecionar risco
@@ -958,21 +956,12 @@ function Distribuicao(): React.JSX.Element {
 
     const totalProduzido = Object.values(varianteAtiva.distribuicao_final).reduce((sum, q) => sum + q, 0)
     const metodoBadge = (() => {
-      if (varianteAtiva.metodo_calculo === 'gramatura_real') {
-        return {
-          className: 'metodo-real',
-          background: 'var(--success-bg, #d4edda)',
-          color: 'var(--success, #28a745)',
-          label: '✓ Gramatura Real por Tamanho'
-        }
-      }
-
-      if (varianteAtiva.metodo_calculo === 'consumo_folha') {
+      if (varianteAtiva.metodo_calculo === 'consumo_folha' || varianteAtiva.metodo_calculo === 'gramatura_real') {
         return {
           className: 'metodo-folha',
-          background: 'rgba(255, 138, 101, 0.14)',
-          color: 'var(--primary-color, #ff8a65)',
-          label: 'Consumo por Folha (páginas duplas)'
+          background: 'var(--success-bg, #d4edda)',
+          color: 'var(--success, #28a745)',
+          label: '✓ Consumo por Folha'
         }
       }
 
@@ -983,8 +972,7 @@ function Distribuicao(): React.JSX.Element {
         label: 'Média Global (sem dados de página)'
       }
     })()
-    const exibeConsumoPorTamanho = !varianteAtiva.tem_pagina_dupla && varianteAtiva.consumo_real_por_tamanho && varianteAtiva.consumo_total_real != null
-    const exibeResumoPorFolha = !!varianteAtiva.tem_pagina_dupla && varianteAtiva.consumo_total_real != null
+    const exibeConsumoReal = varianteAtiva.consumo_total_real != null
     const podeRedistribuirSobra = resultado.kg_sobrando > 0 && !resultado.has_surplus_variant
     const mediaReferenciaSobra = resultado.media_real_gramatura ?? resultado.gramatura_peca_real
     const estimativaPecasSobra = mediaReferenciaSobra
@@ -995,15 +983,10 @@ function Distribuicao(): React.JSX.Element {
     const estadoVisual = (() => {
       const metodo = varianteAtiva.metodo_calculo
       const viavel = varianteAtiva.viavel
-      if (metodo === 'consumo_folha') {
+      if (metodo === 'consumo_folha' || metodo === 'gramatura_real') {
         return viavel
-          ? { tag: 'Cenário A', titulo: 'Suficiente com páginas duplas', cor: 'var(--success, #28a745)' }
-          : { tag: 'Cenário B', titulo: 'Insuficiente com páginas duplas', cor: 'var(--warning, #ffc107)' }
-      }
-      if (metodo === 'gramatura_real') {
-        return viavel
-          ? { tag: 'Cenário C', titulo: 'Suficiente com gramatura real', cor: 'var(--success, #28a745)' }
-          : { tag: 'Cenário D', titulo: 'Insuficiente — redistribuição aplicada', cor: 'var(--warning, #ffc107)' }
+          ? { tag: 'Cenário A', titulo: 'Suficiente (consumo por folha)', cor: 'var(--success, #28a745)' }
+          : { tag: 'Cenário B', titulo: 'Insuficiente — redistribuição aplicada', cor: 'var(--warning, #ffc107)' }
       }
       return viavel
         ? { tag: 'Cenário E', titulo: 'Suficiente (média global)', cor: 'var(--success, #28a745)' }
@@ -1382,117 +1365,13 @@ function Distribuicao(): React.JSX.Element {
         </div>
 
         {/* ============================================================
-            BLOCO 5 — DETALHES TÉCNICOS (colapsável)
+            BLOCO 5 — CONSUMO REAL DO PLANO
             ============================================================ */}
-        {exibeConsumoPorTamanho && (
-          <div className="consumo-real-section">
-            <button
-              type="button"
-              className="section-toggle"
-              onClick={() => toggleSection('consumoDetalhe')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                padding: '0.5rem 0',
-                width: '100%',
-                textAlign: 'left',
-              }}
-            >
-              <span style={{ transition: 'transform 0.2s', transform: collapsedSections.consumoDetalhe ? 'rotate(-90deg)' : 'rotate(0deg)' }}>▼</span>
-              <h4 style={{ margin: 0 }}>Consumo Projetado por Tamanho</h4>
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginLeft: 'auto' }}>
-                {collapsedSections.consumoDetalhe ? 'Expandir' : 'Recolher'}
-              </span>
-            </button>
-            {!collapsedSections.consumoDetalhe && (() => {
-              const sortedSizes = ordenarTamanhos(Object.keys(varianteAtiva.consumo_real_por_tamanho!))
-              return (
-                <>
-                  <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
-                    Projeção baseada em: peças demandadas × gramatura real por tamanho (extraída do PDF)
-                  </p>
-                  <div className="tabela-wrapper">
-                    <table className="tabela-comparativa tabela-transposta">
-                      <thead>
-                        <tr>
-                          <th className="col-metrica">Métrica</th>
-                          {sortedSizes.map((tamanho) => (
-                            <th key={tamanho} className="col-tamanho">{tamanho}</th>
-                          ))}
-                          <th className="col-total">Total</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr>
-                          <td className="col-metrica"><strong>Peças</strong></td>
-                          {sortedSizes.map((tamanho) => (
-                            <td key={tamanho} className="col-valor">
-                              {varianteAtiva.distribuicao_final[tamanho] || 0}
-                            </td>
-                          ))}
-                          <td className="col-total">
-                            <strong>{Object.values(varianteAtiva.distribuicao_final).reduce((s, v) => s + v, 0)}</strong>
-                          </td>
-                        </tr>
-                        {varianteAtiva.gramatura_real_por_tamanho && (
-                          <tr>
-                            <td className="col-metrica"><strong>Gram. Real (g/peça)</strong></td>
-                            {sortedSizes.map((tamanho) => (
-                              <td key={tamanho} className="col-valor col-gramatura-real">
-                                {varianteAtiva.gramatura_real_por_tamanho![tamanho] != null
-                                  ? varianteAtiva.gramatura_real_por_tamanho![tamanho].toFixed(1)
-                                  : '—'}
-                              </td>
-                            ))}
-                            <td className="col-total">
-                              <strong>
-                                {(() => {
-                                  const vals = Object.values(varianteAtiva.gramatura_real_por_tamanho!)
-                                  return vals.length > 0
-                                    ? (vals.reduce((s, v) => s + v, 0) / vals.length).toFixed(1)
-                                    : '—'
-                                })()}
-                              </strong>
-                              <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginLeft: '4px' }}>média simples</span>
-                            </td>
-                          </tr>
-                        )}
-                        <tr>
-                          <td className="col-metrica"><strong>Consumo (kg)</strong></td>
-                          {sortedSizes.map((tamanho) => (
-                            <td key={tamanho} className="col-valor">
-                              {varianteAtiva.consumo_real_por_tamanho![tamanho].toFixed(2)}
-                            </td>
-                          ))}
-                          <td className="col-total">
-                            <strong>{varianteAtiva.consumo_total_real!.toFixed(2)} kg</strong>
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-
-                  {varianteAtiva.viavel && varianteAtiva.consumo_total_real! < varianteAtiva.kg_ajustado && (
-                    <div className="sobra-indicador">
-                      Sobram {(varianteAtiva.kg_ajustado - varianteAtiva.consumo_total_real!).toFixed(2)} kg de tecido
-                      (consumo real: {varianteAtiva.consumo_total_real!.toFixed(2)} kg de {varianteAtiva.kg_ajustado.toFixed(2)} kg disponíveis)
-                    </div>
-                  )}
-                </>
-              )
-            })()}
-          </div>
-        )}
-
-        {exibeResumoPorFolha && (
+        {exibeConsumoReal && (
           <div className="consumo-real-section">
             <h4>Consumo Real do Plano</h4>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
-              Como o PDF possui ao menos uma página dupla, todo o cálculo final foi fechado por folha.
+              O cálculo final foi fechado por consumo de folha.
             </p>
             <div className="resumo-grid consumo-real-dupla-grid">
               <div className="resumo-item resumo-item-destaque">
@@ -1560,7 +1439,6 @@ function Distribuicao(): React.JSX.Element {
                         <tr>
                           <th>Tamanho</th>
                           <th>Peças/Chapa</th>
-                          {!varianteAtiva.tem_pagina_dupla && <th>Gram. Real</th>}
                           <th>Produzidas</th>
                         </tr>
                       </thead>
@@ -1571,11 +1449,6 @@ function Distribuicao(): React.JSX.Element {
                             <tr key={tamanho}>
                               <td className="tam-destaque">{tamanho}</td>
                               <td>{risco.tamanhos_na_pagina[tamanho] || '—'}x</td>
-                              {!varianteAtiva.tem_pagina_dupla && (
-                                <td className="gram-destaque">
-                                  {risco.gramatura_por_tamanho_pagina?.[tamanho]?.toFixed(1) ?? risco.gramatura_real.toFixed(1)} g
-                                </td>
-                              )}
                               <td className="pecas-destaque">{quantidade}</td>
                             </tr>
                           ))}

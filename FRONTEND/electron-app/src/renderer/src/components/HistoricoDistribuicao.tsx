@@ -190,11 +190,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
   const formatarMetodoCalculo = (
     metodo?: DistribuicaoHistoricoResponse['metodo_calculo']
   ): string => {
-    if (metodo === 'gramatura_real') {
-      return 'Gramatura real por tamanho'
-    }
-
-    if (metodo === 'consumo_folha') {
+    if (metodo === 'gramatura_real' || metodo === 'consumo_folha') {
       return 'Consumo por folha'
     }
 
@@ -530,12 +526,6 @@ function HistoricoDistribuicao(): React.JSX.Element {
                           <span className="info-value">{varianteAtiva.media_real_gramatura.toFixed(1)} g/peça</span>
                         </div>
                       )}
-                      {varianteAtiva.tem_pagina_dupla && (
-                        <div className="info-item">
-                          <span className="info-label">Regra Aplicada</span>
-                          <span className="info-value">Sem gramatura real por tamanho</span>
-                        </div>
-                      )}
                     </div>
                   )}
 
@@ -698,7 +688,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
                             <span className="risco-value">{formatKg(risco.kg_utilizado)}</span>
                           </div>
                         </div>
-                        {!varianteAtiva.tem_pagina_dupla && risco.gramatura_real != null && (
+                        {risco.gramatura_real != null && (
                           <div className="risco-info-item-modal">
                             <svg className="info-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                               <path d="M12 2L2 7l10 5 10-5-10-5z"/>
