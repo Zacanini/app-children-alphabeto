@@ -9,6 +9,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react'
 import distribuicaoService from '../services/distribuicao.service'
+import { useDistribuicao } from '../contexts/DistribuicaoContext'
 import type {
   RiscoCorteOption,
   DistribuicaoRequest,
@@ -81,33 +82,39 @@ const obterVariantesResultado = (resultado: DistribuicaoResponse): DistribuicaoV
 }
 
 function Distribuicao(): React.JSX.Element {
-  // Estado do wizard
-  const [currentStep, setCurrentStep] = useState<DistribuicaoStep>('selecao-risco')
-  
-  // Dados do formulário
-  const [riscosDisponiveis, setRiscosDisponiveis] = useState<RiscoCorteOption[]>([])
-  const [riscoSelecionado, setRiscoSelecionado] = useState<RiscoCorteOption | null>(null)
-  const [kgDisponivel, setKgDisponivel] = useState<string>('')
-  const [rollQuantity, setRollQuantity] = useState<string>('1')
-  const [demandaTamanhos, setDemandaTamanhos] = useState<Record<string, string>>({})
-  const [tamanhos, setTamanhos] = useState<string[]>([])
-  
-  // Resultado e estados
-  const [resultado, setResultado] = useState<DistribuicaoResponse | null>(null)
-  const [isLoading, setIsLoading] = useState(false)
-  const [isCalculating, setIsCalculating] = useState(false)
-  const [isSaving, setIsSaving] = useState(false)
-  const [errorMessage, setErrorMessage] = useState('')
-  const [showHelp, setShowHelp] = useState(false)
-  const [kgTouched, setKgTouched] = useState(false)
-  const [rollTouched, setRollTouched] = useState(false)
-  const [successMessage, setSuccessMessage] = useState('')
-  const [isRedistributingSurplus, setIsRedistributingSurplus] = useState(false)
-  const [activeVariantIndex, setActiveVariantIndex] = useState(0)
+  // Estado persistido via context (sobrevive a troca de view)
+  const {
+    currentStep, setCurrentStep,
+    riscosDisponiveis, setRiscosDisponiveis,
+    riscoSelecionado, setRiscoSelecionado,
+    kgDisponivel, setKgDisponivel,
+    rollQuantity, setRollQuantity,
+    demandaTamanhos, setDemandaTamanhos,
+    tamanhos, setTamanhos,
+    resultado, setResultado,
+    isCalculating, setIsCalculating,
+    isSaving, setIsSaving,
+    errorMessage, setErrorMessage,
+    successMessage, setSuccessMessage,
+    showHelp, setShowHelp,
+    kgTouched, setKgTouched,
+    rollTouched, setRollTouched,
+    isRedistributingSurplus, setIsRedistributingSurplus,
+    activeVariantIndex, setActiveVariantIndex,
+    taraCalculada, setTaraCalculada,
+    collapsedSections,
+    toggleSection,
+    resetWizard,
+  } = useDistribuicao()
 
-  // Carregar riscos ao montar componente
+  // Estado local (não precisa persistir)
+  const [isLoading, setIsLoading] = useState(false)
+
+  // Carregar riscos ao montar componente (só se ainda não carregou)
   useEffect(() => {
-    carregarRiscos()
+    if (riscosDisponiveis.length === 0) {
+      carregarRiscos()
+    }
   }, [])
 
   // Carregar tamanhos quando selecionar risco
@@ -299,6 +306,12 @@ function Distribuicao(): React.JSX.Element {
       }
 
       const resp = await distribuicaoService.calcularDistribuicao(request)
+      // Guardar tara calculada para exibição no resultado
+      const rollQtyCalc = parseInt(rollQuantity || '0')
+      const taraPorRoloCalc = riscoSelecionado?.gramatura_metro
+        ? calcularTaraPorRolo(riscoSelecionado.gramatura_metro)
+        : 1
+      setTaraCalculada(rollQtyCalc * taraPorRoloCalc)
       setResultado(resp)
       setActiveVariantIndex(0)
       setCurrentStep('resultado')
@@ -330,19 +343,7 @@ function Distribuicao(): React.JSX.Element {
   }
 
   const handleNovoCalculo = (): void => {
-    setCurrentStep('selecao-risco')
-    setRiscoSelecionado(null)
-    setKgDisponivel('')
-    setRollQuantity('1')
-    setDemandaTamanhos({})
-    setTamanhos([])
-    setResultado(null)
-    setErrorMessage('')
-    setSuccessMessage('')
-    setKgTouched(false)
-    setRollTouched(false)
-    setIsRedistributingSurplus(false)
-    setActiveVariantIndex(0)
+    resetWizard()
   }
 
   // ============================================
@@ -406,7 +407,12 @@ function Distribuicao(): React.JSX.Element {
       }
 
       await distribuicaoService.salvarHistorico(dadosHistorico)
-      setSuccessMessage('✅ Distribuição salva com sucesso!')
+
+      const totalPecas = Object.values(resultado.distribuicao_final).reduce((s, v) => s + v, 0)
+      const estrategia = resultado.has_surplus_variant ? ' (Base + Sobra)' : ''
+      alert(`Distribuição salva com sucesso!\n\n${totalPecas.toLocaleString('pt-BR')} peças${estrategia} — ${resultado.kg_gasto.toFixed(2)} kg gastos`)
+
+      handleNovoCalculo()
     } catch (error: any) {
       setErrorMessage(error.message || 'Erro ao salvar distribuição')
     } finally {
@@ -957,7 +963,7 @@ function Distribuicao(): React.JSX.Element {
           className: 'metodo-real',
           background: 'var(--success-bg, #d4edda)',
           color: 'var(--success, #28a745)',
-          label: '✓ Cálculo por Gramatura Real'
+          label: '✓ Gramatura Real por Tamanho'
         }
       }
 
@@ -966,7 +972,7 @@ function Distribuicao(): React.JSX.Element {
           className: 'metodo-folha',
           background: 'rgba(255, 138, 101, 0.14)',
           color: 'var(--primary-color, #ff8a65)',
-          label: 'Cálculo por Consumo de Folha'
+          label: 'Consumo por Folha (páginas duplas)'
         }
       }
 
@@ -974,16 +980,35 @@ function Distribuicao(): React.JSX.Element {
         className: 'metodo-media',
         background: 'var(--info-bg, #e2e8f0)',
         color: 'var(--text-secondary, #6c757d)',
-        label: 'Cálculo por Média Global'
+        label: 'Média Global (sem dados de página)'
       }
     })()
     const exibeConsumoPorTamanho = !varianteAtiva.tem_pagina_dupla && varianteAtiva.consumo_real_por_tamanho && varianteAtiva.consumo_total_real != null
     const exibeResumoPorFolha = !!varianteAtiva.tem_pagina_dupla && varianteAtiva.consumo_total_real != null
-    const podeRedistribuirSobra = resultado.viavel && resultado.kg_sobrando > 0 && !resultado.has_surplus_variant
+    const podeRedistribuirSobra = resultado.kg_sobrando > 0 && !resultado.has_surplus_variant
     const mediaReferenciaSobra = resultado.media_real_gramatura ?? resultado.gramatura_peca_real
     const estimativaPecasSobra = mediaReferenciaSobra
       ? Math.floor((resultado.kg_sobrando * 1000) / mediaReferenciaSobra)
       : null
+
+    // Determine visual state label
+    const estadoVisual = (() => {
+      const metodo = varianteAtiva.metodo_calculo
+      const viavel = varianteAtiva.viavel
+      if (metodo === 'consumo_folha') {
+        return viavel
+          ? { tag: 'Cenário A', titulo: 'Suficiente com páginas duplas', cor: 'var(--success, #28a745)' }
+          : { tag: 'Cenário B', titulo: 'Insuficiente com páginas duplas', cor: 'var(--warning, #ffc107)' }
+      }
+      if (metodo === 'gramatura_real') {
+        return viavel
+          ? { tag: 'Cenário C', titulo: 'Suficiente com gramatura real', cor: 'var(--success, #28a745)' }
+          : { tag: 'Cenário D', titulo: 'Insuficiente — redistribuição aplicada', cor: 'var(--warning, #ffc107)' }
+      }
+      return viavel
+        ? { tag: 'Cenário E', titulo: 'Suficiente (média global)', cor: 'var(--success, #28a745)' }
+        : { tag: 'Cenário F', titulo: 'Insuficiente (média global)', cor: 'var(--warning, #ffc107)' }
+    })()
 
     return (
       <div className="distribuicao-etapa fade-in">
@@ -994,131 +1019,140 @@ function Distribuicao(): React.JSX.Element {
           </p>
         </div>
 
-        {resultado.selected_strategy === 'base_plus_surplus' && (
-          <div className="alert-info" style={{ marginBottom: '1rem' }}>
-            <span>ℹ️</span>
-            <div>
-              <strong>Estratégia oficial: Base + Sobra</strong>
-              <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.875rem' }}>
-                Use o carrossel abaixo para alternar entre a distribuição inicial e a redistribuição da sobra.
-              </p>
+        {/* ============================================================
+            BLOCO 1 — CONSOLIDADO OFICIAL (sempre visível no topo)
+            ============================================================ */}
+        {resultado.consolidado_final && resultado.has_surplus_variant ? (
+          <div className="resumo-consumo resumo-consumo-consolidado" style={{ marginBottom: '1.5rem' }}>
+            <h4>Resultado Oficial — Base + Sobra</h4>
+            <div className="resumo-grid">
+              <div className="resumo-item resumo-item-destaque">
+                <span className="resumo-label">Total de Peças:</span>
+                <span className="resumo-value highlight">
+                  {Object.values(resultado.consolidado_final.producao_total).reduce((s, v) => s + v, 0).toLocaleString('pt-BR')}
+                </span>
+              </div>
+              <div className="resumo-item resumo-item-destaque">
+                <span className="resumo-label">Kg Gasto Total:</span>
+                <span className="resumo-value highlight">{resultado.consolidado_final.kg_gasto_total.toFixed(2)} kg</span>
+              </div>
+              <div className="resumo-item">
+                <span className="resumo-label">Kg Sobrando Final:</span>
+                <span className="resumo-value">{resultado.consolidado_final.kg_sobrando_total.toFixed(2)} kg</span>
+              </div>
+              <div className="resumo-item">
+                <span className="resumo-label">Chapas Totais:</span>
+                <span className="resumo-value">{resultado.consolidado_final.total_chapas_total}</span>
+              </div>
+              <div className="resumo-item">
+                <span className="resumo-label">Utilização:</span>
+                <span className="resumo-value">{resultado.consolidado_final.percentual_utilizacao_total.toFixed(1)}%</span>
+              </div>
+            </div>
+            {/* Tabela consolidada de produção */}
+            <div className="tabela-wrapper" style={{ marginTop: '1rem' }}>
+              <table className="tabela-comparativa tabela-transposta">
+                <thead>
+                  <tr>
+                    <th className="col-metrica">Tamanho</th>
+                    {ordenarTamanhos(Object.keys(resultado.consolidado_final.producao_total)).map(t => (
+                      <th key={t} className="col-tamanho">{t}</th>
+                    ))}
+                    <th className="col-total">Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td className="col-metrica"><strong>Demanda</strong></td>
+                    {ordenarTamanhos(Object.keys(resultado.demanda_original)).map(t => (
+                      <td key={t} className="col-valor">{resultado.demanda_original[t]}</td>
+                    ))}
+                    <td className="col-total"><strong>{Object.values(resultado.demanda_original).reduce((s, v) => s + v, 0)}</strong></td>
+                  </tr>
+                  <tr>
+                    <td className="col-metrica"><strong>Produção Total</strong></td>
+                    {ordenarTamanhos(Object.keys(resultado.consolidado_final.producao_total)).map(t => (
+                      <td key={t} className="col-valor">{resultado.consolidado_final!.producao_total[t]}</td>
+                    ))}
+                    <td className="col-total"><strong>{Object.values(resultado.consolidado_final.producao_total).reduce((s, v) => s + v, 0)}</strong></td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
           </div>
-        )}
-
-        {variantes.length > 1 && (
-          <div className="variant-carousel">
-            <button
-              type="button"
-              className="variant-carousel-nav"
-              onClick={() => setActiveVariantIndex((indiceVarianteAtiva - 1 + variantes.length) % variantes.length)}
-            >
-              ←
-            </button>
-            <div className="variant-carousel-track">
-              {variantes.map((variante, index) => (
-                <button
-                  key={`${variante.variant_kind}-${index}`}
-                  type="button"
-                  className={`variant-pill ${index === indiceVarianteAtiva ? 'active' : ''}`}
-                  onClick={() => setActiveVariantIndex(index)}
+        ) : (
+          /* Quando só tem base: status resumido no topo */
+          <div className={`viabilidade-status ${varianteAtiva.viavel ? 'viavel' : 'inviavel'}`} style={{ marginBottom: '1.5rem' }}>
+            <div className="status-icon">
+              {varianteAtiva.viavel ? '✓' : '⚠'}
+            </div>
+            <div className="status-content">
+              <h3>{varianteAtiva.viavel ? 'Tecido Suficiente' : 'Tecido Insuficiente — Redistribuição Aplicada'}</h3>
+              <p style={{ margin: '0.25rem 0' }}>
+                <strong>{totalProduzido.toLocaleString('pt-BR')}</strong> peças
+                {' · '}<strong>{varianteAtiva.kg_gasto.toFixed(2)}</strong> kg gastos
+                {' · '}<strong>{varianteAtiva.kg_sobrando.toFixed(2)}</strong> kg sobrando
+                {' · '}{percentualUtilizado}% utilização
+              </p>
+              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.5rem' }}>
+                <span
+                  className={`metodo-badge ${metodoBadge.className}`}
+                  style={{
+                    display: 'inline-block',
+                    padding: '0.25rem 0.75rem',
+                    borderRadius: '12px',
+                    fontSize: '0.8rem',
+                    fontWeight: 600,
+                    background: metodoBadge.background,
+                    color: metodoBadge.color,
+                  }}
                 >
-                  <span className="variant-pill-title">{variante.title}</span>
-                  <span className="variant-pill-meta">{variante.kg_gasto.toFixed(2)} kg • {variante.total_chapas} chapas</span>
-                </button>
-              ))}
+                  {metodoBadge.label}
+                </span>
+                <span
+                  style={{
+                    display: 'inline-block',
+                    padding: '0.25rem 0.75rem',
+                    borderRadius: '12px',
+                    fontSize: '0.75rem',
+                    fontWeight: 600,
+                    background: 'var(--bg-secondary, #f0f0f0)',
+                    color: estadoVisual.cor,
+                  }}
+                >
+                  {estadoVisual.tag}: {estadoVisual.titulo}
+                </span>
+              </div>
             </div>
-            <button
-              type="button"
-              className="variant-carousel-nav"
-              onClick={() => setActiveVariantIndex((indiceVarianteAtiva + 1) % variantes.length)}
-            >
-              →
-            </button>
           </div>
         )}
 
-        <div className="variant-header-card">
-          <div>
-            <h3>{varianteAtiva.title}</h3>
-            {varianteAtiva.description && <p>{varianteAtiva.description}</p>}
-          </div>
-          <div className="variant-header-badges">
-            <span className={`badge ${varianteAtiva.viavel ? 'badge-success' : 'badge-warning'}`}>
-              {varianteAtiva.viavel ? 'Variante Viável' : 'Variante Ajustada'}
-            </span>
-            {varianteAtiva.variant_kind === 'surplus' && (
-              <span className="badge badge-info">Derivada da sobra</span>
-            )}
-          </div>
-        </div>
-
-        {/* Status de Viabilidade */}
-        <div className={`viabilidade-status ${varianteAtiva.viavel ? 'viavel' : 'inviavel'}`}>
-          <div className="status-icon">
-            {varianteAtiva.viavel ? '✓' : '⚠'}
-          </div>
-          <div className="status-content">
-            <h3>{varianteAtiva.viavel ? 'Tecido Suficiente' : 'Tecido Insuficiente para produção desejada'}</h3>
-            <p>
-              {varianteAtiva.viavel
-                ? varianteAtiva.metodo_calculo === 'gramatura_real'
-                  ? 'Tecido suficiente — verificado pelo cálculo real de consumo por tamanho.'
-                  : varianteAtiva.metodo_calculo === 'consumo_folha'
-                    ? 'Tecido suficiente — verificado pelo plano real de consumo por folha em todas as páginas do PDF.'
-                  : 'Há tecido suficiente para produzir toda a demanda solicitada.'
-                : varianteAtiva.metodo_calculo === 'consumo_folha'
-                  ? 'A quantidade de tecido disponível não atende a demanda total no plano por folha. Foi aplicada redistribuição proporcional.'
-                  : 'A quantidade de tecido disponível não atende a demanda total. Foi aplicada redistribuição proporcional.'}
-            </p>
-            {varianteAtiva.metodo_calculo && (
-              <span
-                className={`metodo-badge ${metodoBadge.className}`}
-                style={{
-                  display: 'inline-block',
-                  marginTop: '0.5rem',
-                  padding: '0.25rem 0.75rem',
-                  borderRadius: '12px',
-                  fontSize: '0.8rem',
-                  fontWeight: 600,
-                  background: metodoBadge.background,
-                  color: metodoBadge.color,
-                }}
-              >
-                {metodoBadge.label}
-              </span>
-            )}
-            {varianteAtiva.pecas_possiveis_media != null && (
-              <p className="pecas-media-info">
-                Pela gramatura média ({varianteAtiva.gramatura_peca_inicial ?? '—'}g/peça), seria possível produzir no máximo <strong>{varianteAtiva.pecas_possiveis_media.toLocaleString('pt-BR')} peças</strong> com o tecido disponível.
-                {varianteAtiva.viavel && varianteAtiva.pecas_possiveis_media < totalProduzido && (
-                  <span className="falso-negativo-nota">
-                    {' '}
-                    {varianteAtiva.metodo_calculo === 'consumo_folha'
-                      ? 'A média indicaria escassez, mas o plano por folha confirmou que a demanda cabe.'
-                      : 'A média indicaria escassez, mas o cálculo real confirmou que a demanda cabe.'}
-                  </span>
-                )}
-              </p>
-            )}
-          </div>
-        </div>
-
+        {/* ============================================================
+            CTA REDISTRIBUIR SOBRA (disponível com ou sem viabilidade)
+            ============================================================ */}
         {podeRedistribuirSobra && (
           <div className="surplus-cta-card">
             <div>
-              <h4>Redistribuir a sobra de tecido</h4>
+              <h4>
+                {resultado.viavel
+                  ? 'Redistribuir a sobra de tecido'
+                  : 'Reaproveitar saldo restante'}
+              </h4>
               <p>
-                A distribuição base deixou {resultado.kg_sobrando.toFixed(2)} kg disponíveis.
+                {resultado.viavel
+                  ? <>A distribuição base deixou <strong>{resultado.kg_sobrando.toFixed(2)} kg</strong> disponíveis.</>
+                  : <>Mesmo após a redistribuição proporcional, restaram <strong>{resultado.kg_sobrando.toFixed(2)} kg</strong> de tecido.</>}
                 {estimativaPecasSobra != null && estimativaPecasSobra > 0 && (
                   <>
-                    {' '}Pela média real atual, a sobra equivale a cerca de <strong>{estimativaPecasSobra}</strong> peças extras,
+                    {' '}Pela média ponderada atual, isso equivale a cerca de <strong>{estimativaPecasSobra}</strong> peças extras,
                     preservando o mix original da demanda.
                   </>
                 )}
               </p>
               <small>
-                Se você não redistribuir, o resultado atual já é mantido. Ao redistribuir, o sistema calcula uma segunda variante completa e salva ambas no histórico.
+                {resultado.viavel
+                  ? 'Ao redistribuir, o sistema calcula uma segunda variante completa e salva ambas no histórico.'
+                  : 'O sistema tentará produzir peças adicionais com o saldo, usando a mesma proporção de tamanhos.'}
               </small>
             </div>
             <button
@@ -1127,14 +1161,80 @@ function Distribuicao(): React.JSX.Element {
               onClick={handleRedistribuirSobra}
               disabled={isRedistributingSurplus}
             >
-              {isRedistributingSurplus ? 'Redistribuindo...' : 'Redistribuir Sobra'}
+              {isRedistributingSurplus ? 'Redistribuindo...' : resultado.viavel ? 'Redistribuir Sobra' : 'Reaproveitar Saldo'}
             </button>
           </div>
         )}
 
-        {/* Tabela Comparativa TRANSPOSTA - Demanda vs Possível */}
+        {/* ============================================================
+            TABS DE VARIANTES (substitui o carrossel)
+            ============================================================ */}
+        {variantes.length > 1 && (
+          <div className="variant-tabs" style={{ display: 'flex', gap: '0', borderBottom: '2px solid var(--border-color, #dee2e6)', marginBottom: '1.5rem' }}>
+            {variantes.map((variante, index) => (
+              <button
+                key={`${variante.variant_kind}-${index}`}
+                type="button"
+                onClick={() => setActiveVariantIndex(index)}
+                style={{
+                  padding: '0.75rem 1.25rem',
+                  border: 'none',
+                  borderBottom: index === indiceVarianteAtiva ? '3px solid var(--primary-color, #ff8a65)' : '3px solid transparent',
+                  background: index === indiceVarianteAtiva ? 'var(--bg-secondary, #f8f9fa)' : 'transparent',
+                  fontWeight: index === indiceVarianteAtiva ? 700 : 400,
+                  color: index === indiceVarianteAtiva ? 'var(--text-primary, #212529)' : 'var(--text-secondary, #6c757d)',
+                  cursor: 'pointer',
+                  fontSize: '0.9rem',
+                  transition: 'all 0.2s',
+                }}
+              >
+                {variante.title}
+                <span style={{ display: 'block', fontSize: '0.75rem', fontWeight: 400, color: 'var(--text-secondary, #6c757d)' }}>
+                  {Object.values(variante.distribuicao_final).reduce((s, v) => s + v, 0)} peças · {variante.kg_gasto.toFixed(2)} kg
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* ============================================================
+            BLOCO 2 — HEADER + VIABILIDADE DA VARIANTE ATIVA
+            ============================================================ */}
+        {variantes.length > 1 && (
+          <div className="variant-header-card">
+            <div>
+              <h3>{varianteAtiva.title}</h3>
+              {varianteAtiva.description && <p>{varianteAtiva.description}</p>}
+            </div>
+            <div className="variant-header-badges">
+              <span className={`badge ${varianteAtiva.viavel ? 'badge-success' : 'badge-warning'}`}>
+                {varianteAtiva.viavel ? 'Viável' : 'Ajustada'}
+              </span>
+              {varianteAtiva.variant_kind === 'surplus' && (
+                <span className="badge badge-info">Sobra</span>
+              )}
+              <span
+                className={`metodo-badge ${metodoBadge.className}`}
+                style={{
+                  padding: '0.2rem 0.6rem',
+                  borderRadius: '12px',
+                  fontSize: '0.75rem',
+                  fontWeight: 600,
+                  background: metodoBadge.background,
+                  color: metodoBadge.color,
+                }}
+              >
+                {metodoBadge.label}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* ============================================================
+            BLOCO 3 — TABELA COMPARATIVA Demanda vs Produção
+            ============================================================ */}
         <div className="comparacao-producao-nova">
-          <h4>Demanda vs Produção da Variante</h4>
+          <h4>{variantes.length > 1 ? 'Demanda vs Produção da Variante' : 'Demanda vs Produção'}</h4>
           <div className="tabela-wrapper">
             <table className="tabela-comparativa tabela-transposta">
               <thead>
@@ -1149,41 +1249,30 @@ function Distribuicao(): React.JSX.Element {
                 </tr>
               </thead>
               <tbody>
-                {/* Linha: Desejado */}
                 <tr>
                   <td className="col-metrica"><strong>Desejado</strong></td>
                   {comparacaoItems.map((item) => (
-                    <td key={item.tamanho} className="col-valor">
-                      {item.demandado}
-                    </td>
+                    <td key={item.tamanho} className="col-valor">{item.demandado}</td>
                   ))}
                   <td className="col-total"><strong>{totalDemandado}</strong></td>
                 </tr>
-
-                {/* Linha: Mix % */}
                 <tr>
                   <td className="col-metrica"><strong>Mix %</strong></td>
                   {comparacaoItems.map((item) => (
-                    <td key={item.tamanho} className="col-valor">
-                      {item.percentualMix.toFixed(1)}%
-                    </td>
+                    <td key={item.tamanho} className="col-valor">{item.percentualMix.toFixed(1)}%</td>
                   ))}
                   <td className="col-total"><strong>100%</strong></td>
                 </tr>
-
-                {/* Linha: Possível */}
                 <tr className={comparacaoItems.some(item => !item.atendido) ? 'row-nao-atendido' : ''}>
                   <td className="col-metrica"><strong>Possível</strong></td>
                   {comparacaoItems.map((item) => (
-                    <td 
-                      key={item.tamanho} 
+                    <td
+                      key={item.tamanho}
                       className={`col-valor ${!item.atendido ? 'valor-reduzido' : 'valor-ok'}`}
                     >
                       {item.produzido}
                       {!item.atendido && (
-                        <span className="reducao-icon" title="Quantidade reduzida por falta de tecido">
-                          ⚠️
-                        </span>
+                        <span className="reducao-icon" title="Quantidade reduzida por falta de tecido">⚠️</span>
                       )}
                     </td>
                   ))}
@@ -1191,13 +1280,11 @@ function Distribuicao(): React.JSX.Element {
                     <strong>{totalProduzido}</strong>
                   </td>
                 </tr>
-
-                {/* Linha: Diferença */}
                 <tr>
                   <td className="col-metrica"><strong>Diferença</strong></td>
                   {comparacaoItems.map((item) => (
-                    <td 
-                      key={item.tamanho} 
+                    <td
+                      key={item.tamanho}
                       className={`col-valor ${item.diferenca < 0 ? 'diferenca-negativa' : 'diferenca-positiva'}`}
                     >
                       {item.diferenca > 0 && '+'}{item.diferenca}
@@ -1220,7 +1307,7 @@ function Distribuicao(): React.JSX.Element {
               <div className="alerta-content">
                 <strong>Redistribuição Proporcional Aplicada</strong>
                 <p>
-                  O sistema manteve o mix (proporção) original de tamanhos, 
+                  O sistema manteve o mix (proporção) original de tamanhos,
                   reduzindo proporcionalmente as quantidades para caber no tecido disponível.
                 </p>
               </div>
@@ -1228,54 +1315,36 @@ function Distribuicao(): React.JSX.Element {
           )}
         </div>
 
-        {/* Resumo de Consumo */}
+        {/* ============================================================
+            BLOCO 4 — RESUMO DE CONSUMO (indicadores-chave)
+            ============================================================ */}
         <div className="resumo-consumo">
-          <h4>Resumo de Consumo:</h4>
-          {varianteAtiva.plano_corte_aproximado && (
-            <div className="alert-info" style={{ marginBottom: '1rem' }}>
-              <span>ℹ️</span>
-              <div>
-                <strong>Redistribuição Proporcional Aplicada</strong>
-                <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.875rem' }}>
-                  Os valores são baseados na quantidade possível de produzir com o tecido disponível, 
-                  mantendo a proporção (mix) original de tamanhos.
-                </p>
-              </div>
-            </div>
-          )}
+          <h4>Resumo de Consumo</h4>
           <div className="resumo-grid">
             <div className="resumo-item">
               <span className="resumo-label">Kg Disponível Inicial:</span>
               <span className="resumo-value">{varianteAtiva.kg_disponivel_inicial.toFixed(2)} kg</span>
             </div>
+            {taraCalculada > 0 && (
+              <div className="resumo-item">
+                <span className="resumo-label">Tara ({parseInt(rollQuantity || '0')} rolos):</span>
+                <span className="resumo-value">{taraCalculada.toFixed(2)} kg</span>
+              </div>
+            )}
             <div className="resumo-item">
-              <span className="resumo-label">Perda de Tecido:</span>
-              <span className="resumo-value">{varianteAtiva.perda_tecido.toFixed(2)} kg</span>
-            </div>
-            <div className="resumo-item">
-              <span className="resumo-label">Kg Ajustado (após perda):</span>
+              <span className="resumo-label">Kg Ajustado (após tara):</span>
               <span className="resumo-value">{varianteAtiva.kg_ajustado.toFixed(2)} kg</span>
             </div>
             <div className="resumo-item">
-              <span className="resumo-label">Kg Efetivamente Gasto:</span>
+              <span className="resumo-label">Kg Gasto:</span>
               <span className="resumo-value highlight">{varianteAtiva.kg_gasto.toFixed(2)} kg</span>
-              {(() => {
-                const somaKgRiscos = varianteAtiva.riscos_utilizados.reduce((soma, risco) => soma + risco.kg_utilizado, 0)
-                const diferenca = Math.abs(varianteAtiva.kg_gasto - somaKgRiscos)
-                const verificacao = diferenca < 0.01 ? '✓' : '⚠'
-                return (
-                  <span style={{ fontSize: '0.75rem', marginLeft: '8px', color: diferenca < 0.01 ? 'var(--success)' : 'var(--warning)' }}>
-                    {verificacao} (soma riscos: {somaKgRiscos.toFixed(2)} kg)
-                  </span>
-                )
-              })()}
             </div>
             <div className="resumo-item">
               <span className="resumo-label">Kg Sobrando:</span>
               <span className="resumo-value">{varianteAtiva.kg_sobrando.toFixed(2)} kg</span>
             </div>
             <div className="resumo-item">
-              <span className="resumo-label">Total de Chapas:</span>
+              <span className="resumo-label">Chapas:</span>
               <span className="resumo-value">
                 {varianteAtiva.total_chapas}
                 {varianteAtiva.plano_corte_aproximado && <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}> (aprox.)</span>}
@@ -1285,12 +1354,20 @@ function Distribuicao(): React.JSX.Element {
               <span className="resumo-label">Utilização:</span>
               <span className={`resumo-value ${isApertado ? 'text-warning' : ''}`}>
                 {percentualUtilizado}%
-                {isApertado && ' (Muito próximo do limite!)'}
+                {isApertado && ' ⚠'}
               </span>
             </div>
-            {varianteAtiva.pecas_possiveis_media != null && (
+            {varianteAtiva.gramatura_peca_real != null && (
               <div className="resumo-item resumo-item-destaque">
-                <span className="resumo-label">Máx. peças pela média:</span>
+                <span className="resumo-label">Média ponderada (produção):</span>
+                <span className="resumo-value">
+                  {varianteAtiva.gramatura_peca_real.toFixed(1)} g/peça
+                </span>
+              </div>
+            )}
+            {varianteAtiva.pecas_possiveis_media != null && (
+              <div className="resumo-item">
+                <span className="resumo-label">Máx. peças pela média inicial:</span>
                 <span className="resumo-value">
                   {varianteAtiva.pecas_possiveis_media.toLocaleString('pt-BR')} peças
                   {varianteAtiva.gramatura_peca_inicial && (
@@ -1304,127 +1381,118 @@ function Distribuicao(): React.JSX.Element {
           </div>
         </div>
 
-        {resultado.consolidado_final && varianteAtiva.variant_kind === 'surplus' && (
-          <div className="resumo-consumo resumo-consumo-consolidado">
-            <h4>Consolidado Final da Estratégia</h4>
-            <div className="resumo-grid">
-              <div className="resumo-item resumo-item-destaque">
-                <span className="resumo-label">Kg Gasto Total:</span>
-                <span className="resumo-value highlight">{resultado.consolidado_final.kg_gasto_total.toFixed(2)} kg</span>
-              </div>
-              <div className="resumo-item">
-                <span className="resumo-label">Kg Sobrando Final:</span>
-                <span className="resumo-value">{resultado.consolidado_final.kg_sobrando_total.toFixed(2)} kg</span>
-              </div>
-              <div className="resumo-item">
-                <span className="resumo-label">Chapas Totais:</span>
-                <span className="resumo-value">{resultado.consolidado_final.total_chapas_total}</span>
-              </div>
-              <div className="resumo-item">
-                <span className="resumo-label">Utilização Consolidada:</span>
-                <span className="resumo-value">{resultado.consolidado_final.percentual_utilizacao_total.toFixed(2)}%</span>
-              </div>
-            </div>
+        {/* ============================================================
+            BLOCO 5 — DETALHES TÉCNICOS (colapsável)
+            ============================================================ */}
+        {exibeConsumoPorTamanho && (
+          <div className="consumo-real-section">
+            <button
+              type="button"
+              className="section-toggle"
+              onClick={() => toggleSection('consumoDetalhe')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                padding: '0.5rem 0',
+                width: '100%',
+                textAlign: 'left',
+              }}
+            >
+              <span style={{ transition: 'transform 0.2s', transform: collapsedSections.consumoDetalhe ? 'rotate(-90deg)' : 'rotate(0deg)' }}>▼</span>
+              <h4 style={{ margin: 0 }}>Consumo Projetado por Tamanho</h4>
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginLeft: 'auto' }}>
+                {collapsedSections.consumoDetalhe ? 'Expandir' : 'Recolher'}
+              </span>
+            </button>
+            {!collapsedSections.consumoDetalhe && (() => {
+              const sortedSizes = ordenarTamanhos(Object.keys(varianteAtiva.consumo_real_por_tamanho!))
+              return (
+                <>
+                  <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
+                    Projeção baseada em: peças demandadas × gramatura real por tamanho (extraída do PDF)
+                  </p>
+                  <div className="tabela-wrapper">
+                    <table className="tabela-comparativa tabela-transposta">
+                      <thead>
+                        <tr>
+                          <th className="col-metrica">Métrica</th>
+                          {sortedSizes.map((tamanho) => (
+                            <th key={tamanho} className="col-tamanho">{tamanho}</th>
+                          ))}
+                          <th className="col-total">Total</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <td className="col-metrica"><strong>Peças</strong></td>
+                          {sortedSizes.map((tamanho) => (
+                            <td key={tamanho} className="col-valor">
+                              {varianteAtiva.distribuicao_final[tamanho] || 0}
+                            </td>
+                          ))}
+                          <td className="col-total">
+                            <strong>{Object.values(varianteAtiva.distribuicao_final).reduce((s, v) => s + v, 0)}</strong>
+                          </td>
+                        </tr>
+                        {varianteAtiva.gramatura_real_por_tamanho && (
+                          <tr>
+                            <td className="col-metrica"><strong>Gram. Real (g/peça)</strong></td>
+                            {sortedSizes.map((tamanho) => (
+                              <td key={tamanho} className="col-valor col-gramatura-real">
+                                {varianteAtiva.gramatura_real_por_tamanho![tamanho] != null
+                                  ? varianteAtiva.gramatura_real_por_tamanho![tamanho].toFixed(1)
+                                  : '—'}
+                              </td>
+                            ))}
+                            <td className="col-total">
+                              <strong>
+                                {(() => {
+                                  const vals = Object.values(varianteAtiva.gramatura_real_por_tamanho!)
+                                  return vals.length > 0
+                                    ? (vals.reduce((s, v) => s + v, 0) / vals.length).toFixed(1)
+                                    : '—'
+                                })()}
+                              </strong>
+                              <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginLeft: '4px' }}>média simples</span>
+                            </td>
+                          </tr>
+                        )}
+                        <tr>
+                          <td className="col-metrica"><strong>Consumo (kg)</strong></td>
+                          {sortedSizes.map((tamanho) => (
+                            <td key={tamanho} className="col-valor">
+                              {varianteAtiva.consumo_real_por_tamanho![tamanho].toFixed(2)}
+                            </td>
+                          ))}
+                          <td className="col-total">
+                            <strong>{varianteAtiva.consumo_total_real!.toFixed(2)} kg</strong>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {varianteAtiva.viavel && varianteAtiva.consumo_total_real! < varianteAtiva.kg_ajustado && (
+                    <div className="sobra-indicador">
+                      Sobram {(varianteAtiva.kg_ajustado - varianteAtiva.consumo_total_real!).toFixed(2)} kg de tecido
+                      (consumo real: {varianteAtiva.consumo_total_real!.toFixed(2)} kg de {varianteAtiva.kg_ajustado.toFixed(2)} kg disponíveis)
+                    </div>
+                  )}
+                </>
+              )
+            })()}
           </div>
         )}
 
-        {/* Tabela de Consumo Real por Tamanho */}
-        {exibeConsumoPorTamanho && (() => {
-          const sortedSizes = ordenarTamanhos(Object.keys(varianteAtiva.consumo_real_por_tamanho!))
-
-          return (
-            <div className="consumo-real-section">
-              <h4>Consumo Real por Tamanho</h4>
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
-                Cálculo baseado em: folhas necessárias × comprimento do risco × gramatura do tecido
-              </p>
-              <div className="tabela-wrapper">
-                <table className="tabela-comparativa tabela-transposta">
-                  <thead>
-                    <tr>
-                      <th className="col-metrica">Métrica</th>
-                      {sortedSizes.map((tamanho) => (
-                        <th key={tamanho} className="col-tamanho">{tamanho}</th>
-                      ))}
-                      <th className="col-total">Total</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {/* Linha: Peças */}
-                    <tr>
-                      <td className="col-metrica"><strong>Peças</strong></td>
-                      {sortedSizes.map((tamanho) => (
-                        <td key={tamanho} className="col-valor">
-                          {varianteAtiva.distribuicao_final[tamanho] || 0}
-                        </td>
-                      ))}
-                      <td className="col-total">
-                        <strong>{Object.values(varianteAtiva.distribuicao_final).reduce((s, v) => s + v, 0)}</strong>
-                      </td>
-                    </tr>
-                    {/* Linha: Gramatura Real (g/peça) */}
-                    {varianteAtiva.gramatura_real_por_tamanho && (
-                      <tr>
-                        <td className="col-metrica"><strong>Gram. Real (g/peça)</strong></td>
-                        {sortedSizes.map((tamanho) => (
-                          <td key={tamanho} className="col-valor col-gramatura-real">
-                            {varianteAtiva.gramatura_real_por_tamanho![tamanho] != null
-                              ? varianteAtiva.gramatura_real_por_tamanho![tamanho].toFixed(1)
-                              : '—'}
-                          </td>
-                        ))}
-                        <td className="col-total">
-                          <strong>
-                            {(() => {
-                              const vals = Object.values(varianteAtiva.gramatura_real_por_tamanho!)
-                              return vals.length > 0
-                                ? (vals.reduce((s, v) => s + v, 0) / vals.length).toFixed(1)
-                                : '—'
-                            })()}
-                          </strong>
-                          <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginLeft: '4px' }}>média</span>
-                        </td>
-                      </tr>
-                    )}
-                    {/* Linha: Consumo (kg) */}
-                    <tr>
-                      <td className="col-metrica"><strong>Consumo (kg)</strong></td>
-                      {sortedSizes.map((tamanho) => (
-                        <td key={tamanho} className="col-valor">
-                          {varianteAtiva.consumo_real_por_tamanho![tamanho].toFixed(2)}
-                        </td>
-                      ))}
-                      <td className="col-total">
-                        <strong>{varianteAtiva.consumo_total_real!.toFixed(2)} kg</strong>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Indicador de sobra */}
-              {varianteAtiva.viavel && varianteAtiva.consumo_total_real! < varianteAtiva.kg_ajustado && (
-                <div className="sobra-indicador">
-                  Sobram {(varianteAtiva.kg_ajustado - varianteAtiva.consumo_total_real!).toFixed(2)} kg de tecido
-                  (consumo real: {varianteAtiva.consumo_total_real!.toFixed(2)} kg de {varianteAtiva.kg_ajustado.toFixed(2)} kg disponíveis)
-                </div>
-              )}
-              {varianteAtiva.media_real_gramatura && (
-                <div className="media-real-info">
-                  Média real: <strong>{varianteAtiva.media_real_gramatura.toFixed(1)} g/peça</strong>
-                  {' '}(calculada pelo consumo real das folhas)
-                </div>
-              )}
-            </div>
-          )
-        })()}
-
-        {/* Resumo do Consumo por Folha */}
         {exibeResumoPorFolha && (
           <div className="consumo-real-section">
             <h4>Consumo Real do Plano</h4>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
-              Como o PDF possui ao menos uma página dupla, todo o cálculo final foi fechado por folha. Não há gramatura real por tamanho neste cenário.
+              Como o PDF possui ao menos uma página dupla, todo o cálculo final foi fechado por folha.
             </p>
             <div className="resumo-grid consumo-real-dupla-grid">
               <div className="resumo-item resumo-item-destaque">
@@ -1433,78 +1501,107 @@ function Distribuicao(): React.JSX.Element {
               </div>
               {varianteAtiva.media_real_gramatura != null && (
                 <div className="resumo-item resumo-item-destaque">
-                  <span className="resumo-label">Média Real Final:</span>
+                  <span className="resumo-label">Média Real (ponderada):</span>
                   <span className="resumo-value">{varianteAtiva.media_real_gramatura.toFixed(1)} g/peça</span>
                 </div>
               )}
               <div className="resumo-item">
-                <span className="resumo-label">Método Aplicado:</span>
+                <span className="resumo-label">Método:</span>
                 <span className="resumo-value">Consumo por folha</span>
               </div>
             </div>
           </div>
         )}
 
-        {/* Detalhes dos Riscos Utilizados */}
+        {/* ============================================================
+            BLOCO 6 — PLANO DE CORTE (colapsável)
+            ============================================================ */}
         <div className="riscos-detalhes">
-          <h4>Plano de Corte - Riscos Utilizados</h4>
-          <p className="riscos-ordem-info">
-            Ordem de processamento: páginas duplas primeiro (maior tamanho), depois simples (maior tamanho)
-          </p>
-          <div className="riscos-detalhes-grid">
-            {varianteAtiva.riscos_utilizados.map((risco, index) => (
-              <div key={index} className="risco-card risco-card-simplificado">
-                <div className="risco-card-header-simples">
-                  <span className="risco-numero">{index + 1}.</span>
-                  <span className="risco-pagina-simples">Página {risco.numero_pagina}</span>
-                  {risco.eh_distribuicao_dupla && (
-                    <span className="risco-badge-dupla-simples">Dupla</span>
-                  )}
-                </div>
+          <button
+            type="button"
+            className="section-toggle"
+            onClick={() => toggleSection('planoCorte')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+              padding: '0.5rem 0',
+              width: '100%',
+              textAlign: 'left',
+            }}
+          >
+            <span style={{ transition: 'transform 0.2s', transform: collapsedSections.planoCorte ? 'rotate(-90deg)' : 'rotate(0deg)' }}>▼</span>
+            <h4 style={{ margin: 0 }}>Plano de Corte — Riscos Utilizados ({varianteAtiva.riscos_utilizados.length})</h4>
+            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginLeft: 'auto' }}>
+              {collapsedSections.planoCorte ? 'Expandir' : 'Recolher'}
+            </span>
+          </button>
+          {!collapsedSections.planoCorte && (
+            <>
+              <p className="riscos-ordem-info">
+                Ordem de processamento: páginas duplas primeiro (maior tamanho), depois simples (maior tamanho)
+              </p>
+              <div className="riscos-detalhes-grid">
+                {varianteAtiva.riscos_utilizados.map((risco, index) => (
+                  <div key={index} className="risco-card risco-card-simplificado">
+                    <div className="risco-card-header-simples">
+                      <span className="risco-numero">{index + 1}.</span>
+                      <span className="risco-pagina-simples">Página {risco.numero_pagina}</span>
+                      {risco.eh_distribuicao_dupla && (
+                        <span className="risco-badge-dupla-simples">Dupla</span>
+                      )}
+                    </div>
 
-                <table className="risco-tabela-simples">
-                  <thead>
-                    <tr>
-                      <th>Tamanho</th>
-                      <th>Peças/Chapa</th>
-                      {!varianteAtiva.tem_pagina_dupla && <th>Gram. Real</th>}
-                      <th>Produzidas</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {Object.entries(risco.distribuicao_produzida)
-                      .sort(([a], [b]) => parseInt(a) - parseInt(b))
-                      .map(([tamanho, quantidade]) => (
-                        <tr key={tamanho}>
-                          <td className="tam-destaque">{tamanho}</td>
-                          <td>{risco.tamanhos_na_pagina[tamanho] || '—'}x</td>
-                          {!varianteAtiva.tem_pagina_dupla && (
-                            <td className="gram-destaque">
-                              {risco.gramatura_por_tamanho_pagina?.[tamanho]?.toFixed(1) ?? risco.gramatura_real.toFixed(1)} g
-                            </td>
-                          )}
-                          <td className="pecas-destaque">{quantidade}</td>
+                    <table className="risco-tabela-simples">
+                      <thead>
+                        <tr>
+                          <th>Tamanho</th>
+                          <th>Peças/Chapa</th>
+                          {!varianteAtiva.tem_pagina_dupla && <th>Gram. Real</th>}
+                          <th>Produzidas</th>
                         </tr>
-                      ))}
-                  </tbody>
-                </table>
+                      </thead>
+                      <tbody>
+                        {Object.entries(risco.distribuicao_produzida)
+                          .sort(([a], [b]) => parseInt(a) - parseInt(b))
+                          .map(([tamanho, quantidade]) => (
+                            <tr key={tamanho}>
+                              <td className="tam-destaque">{tamanho}</td>
+                              <td>{risco.tamanhos_na_pagina[tamanho] || '—'}x</td>
+                              {!varianteAtiva.tem_pagina_dupla && (
+                                <td className="gram-destaque">
+                                  {risco.gramatura_por_tamanho_pagina?.[tamanho]?.toFixed(1) ?? risco.gramatura_real.toFixed(1)} g
+                                </td>
+                              )}
+                              <td className="pecas-destaque">{quantidade}</td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
 
-                <div className="risco-resumo-simples">
-                  <div className="resumo-stat">
-                    <span className="stat-label">Chapas</span>
-                    <span className="stat-valor">{risco.quantidade_chapas}</span>
+                    <div className="risco-resumo-simples">
+                      <div className="resumo-stat">
+                        <span className="stat-label">Chapas</span>
+                        <span className="stat-valor">{risco.quantidade_chapas}</span>
+                      </div>
+                      <div className="resumo-stat">
+                        <span className="stat-label">Kg Utilizado</span>
+                        <span className="stat-valor">{risco.kg_utilizado.toFixed(2)}</span>
+                      </div>
+                    </div>
                   </div>
-                  <div className="resumo-stat">
-                    <span className="stat-label">Kg Utilizado</span>
-                    <span className="stat-valor">{risco.kg_utilizado.toFixed(2)}</span>
-                  </div>
-                </div>
+                ))}
               </div>
-            ))}
-          </div>
+            </>
+          )}
         </div>
 
-        {/* Botões */}
+        {/* ============================================================
+            BOTÕES DE AÇÃO
+            ============================================================ */}
         <div className="button-group">
           <button
             onClick={handleSalvarDistribuicao}

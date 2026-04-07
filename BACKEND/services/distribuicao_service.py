@@ -1650,12 +1650,6 @@ class DistribuicaoService:
         if not request.incluir_redistribuicao_sobra:
             return base_response
 
-        if not base_response.viavel:
-            base_response.mensagens.append(
-                '[INFO] Redistribuição da sobra ignorada porque a distribuição base ainda não atende a demanda original.'
-            )
-            return base_response
-
         if base_response.kg_sobrando <= 0:
             base_response.mensagens.append(
                 '[INFO] Redistribuição da sobra ignorada porque não restou tecido após a distribuição base.'

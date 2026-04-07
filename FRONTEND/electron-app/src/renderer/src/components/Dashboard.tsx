@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { RiscoCorteProvider } from '../contexts/RiscoCorteContext'
+import { DistribuicaoProvider } from '../contexts/DistribuicaoContext'
 import CalculoMedioPeca from './CalculoMedioPeca'
 import HistoricoRiscos from './HistoricoRiscos'
 import HistoricoDistribuicao from './HistoricoDistribuicao'
@@ -16,6 +17,7 @@ function Dashboard(): React.JSX.Element {
 
   return (
     <RiscoCorteProvider>
+    <DistribuicaoProvider>
       <div className="desktop-layout">
       {/* Titlebar estilo Windows/Mac */}
       <div className="titlebar">
@@ -241,6 +243,7 @@ function Dashboard(): React.JSX.Element {
         </main>
       </div>
     </div>
+    </DistribuicaoProvider>
     </RiscoCorteProvider>
   )
 }
