@@ -116,10 +116,7 @@ function Dashboard(): React.JSX.Element {
         <aside className={`sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
           <div className="sidebar-header">
             <div className="sidebar-logo" onClick={() => setSidebarCollapsed(!sidebarCollapsed)}>
-              <div className="sidebar-logo-icon">
-                <img src={logoSvg} alt="Alphabeto" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
-              </div>
-              {!sidebarCollapsed && <span>Alphabeto</span>}
+              <img src={logoSvg} alt="Alphabeto" className="sidebar-logo-img" />
             </div>
             {!sidebarCollapsed && (
               <button
