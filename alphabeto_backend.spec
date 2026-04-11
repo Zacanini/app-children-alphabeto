@@ -1,15 +1,22 @@
 # -*- mode: python ; coding: utf-8 -*-
 # Configuração do PyInstaller para o Backend do Children Alphabeto
 
+import os
+
 block_cipher = None
+
+datas = [
+    ('BACKEND\\database\\schema.sql', 'database'),
+]
+
+if os.path.exists('BACKEND\\.env'):
+    datas.append(('BACKEND\\.env', '.'))
 
 a = Analysis(
     ['BACKEND\\main.py'],
     pathex=[],
     binaries=[],
-    datas=[
-        ('BACKEND\\.env', '.'),  # Inclui o arquivo .env na raiz do executável
-    ],
+    datas=datas,
     hiddenimports=[
         'uvicorn.logging',
         'uvicorn.loops',
@@ -50,7 +57,7 @@ exe = EXE(
     upx=True,
     upx_exclude=[],
     runtime_tmpdir=None,
-    console=True,  # Console ATIVADO para debug - Mude para False após testar
+    console=False,
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,

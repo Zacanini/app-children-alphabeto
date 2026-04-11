@@ -1,4 +1,4 @@
-import { app, shell, BrowserWindow, ipcMain } from 'electron'
+import { app, shell, BrowserWindow, ipcMain, dialog } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/logo.svg?asset'
@@ -7,10 +7,43 @@ import { existsSync } from 'fs'
 
 // Variável global para manter referência ao processo do backend
 let backendProcess: ChildProcess | null = null;
+const BACKEND_HOST = '127.0.0.1';
+const BACKEND_PORT = '8000';
+const BACKEND_HEALTHCHECK_URL = `http://${BACKEND_HOST}:${BACKEND_PORT}/health`;
+const BACKEND_STARTUP_TIMEOUT_MS = 30000;
+const BACKEND_POLL_INTERVAL_MS = 500;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function waitForBackendReady(): Promise<void> {
+  const deadline = Date.now() + BACKEND_STARTUP_TIMEOUT_MS;
+
+  while (Date.now() < deadline) {
+    if (backendProcess && backendProcess.exitCode !== null) {
+      throw new Error(`Backend encerrou antes de ficar pronto (code: ${backendProcess.exitCode})`);
+    }
+
+    try {
+      const response = await fetch(BACKEND_HEALTHCHECK_URL);
+      if (response.ok) {
+        console.log('✓ Backend respondeu ao healthcheck');
+        return;
+      }
+    } catch {
+      // Enquanto o backend sobe, o fetch pode falhar normalmente.
+    }
+
+    await sleep(BACKEND_POLL_INTERVAL_MS);
+  }
+
+  throw new Error(`Backend não respondeu em ${BACKEND_STARTUP_TIMEOUT_MS / 1000}s`);
+}
 
 // Esta função iniciará o backend. Ela escolhe o executável correto
 // para dev/produção e inicia como um processo filho sem janela.
-function startBackend(): void {
+async function startBackend(): Promise<void> {
   // Em produção, o backend está em: <pasta-do-exe>/resources/app.asar.unpacked/resources/backend/
   // Em desenvolvimento, está em: electron-app/resources/backend/
   const resourcesPath = app.isPackaged
@@ -32,15 +65,20 @@ function startBackend(): void {
 
   // Verificar se o arquivo existe
   if (!existsSync(backendExe)) {
-    console.error('ERRO: Executável do backend não encontrado em:', backendExe);
-    return;
+    throw new Error(`Executável do backend não encontrado em: ${backendExe}`);
   }
   console.log('✓ Executável encontrado!');
 
   try {
     backendProcess = spawn(backendExe, [], {
       windowsHide: true,
-      cwd: resourcesPath // Define o diretório de trabalho para encontrar o .env
+      cwd: resourcesPath,
+      env: {
+        ...process.env,
+        APP_CHILDREN_USER_DATA_DIR: app.getPath('userData'),
+        HOST: BACKEND_HOST,
+        PORT: BACKEND_PORT,
+      }
     });
 
     console.log('✓ Processo spawn iniciado com PID:', backendProcess.pid);
@@ -65,8 +103,11 @@ function startBackend(): void {
       console.error(`[Backend STDERR]: ${data}`);
     });
 
+    await waitForBackendReady();
+
   } catch (err) {
     console.error('❌ Erro ao tentar executar o backend:', err);
+    throw err;
   }
 }
 
@@ -113,7 +154,7 @@ function createWindow(): void {
 // This method will be called when Electron has finished
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.electron')
 
@@ -130,7 +171,7 @@ app.whenReady().then(() => {
   // INICIE O BACKEND AQUI antes de criar a janela
   // Use SKIP_BACKEND=true para desenvolvimento com backend manual
   if (process.env.SKIP_BACKEND !== 'true') {
-    startBackend();
+    await startBackend();
   } else {
     console.log('[AVISO] Backend automatico desabilitado (SKIP_BACKEND=true)');
     console.log('[DICA] Certifique-se de rodar o backend manualmente na porta 8000');
@@ -143,6 +184,11 @@ app.whenReady().then(() => {
     // dock icon is clicked and there are no other windows open.
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
+}).catch((error) => {
+  const message = error instanceof Error ? error.message : 'Falha desconhecida ao iniciar o backend.';
+  console.error('❌ Falha ao iniciar o aplicativo:', error);
+  dialog.showErrorBox('Falha ao iniciar o aplicativo', message);
+  app.quit();
 })
 
 // Quit when all windows are closed, except on macOS. There, it's common

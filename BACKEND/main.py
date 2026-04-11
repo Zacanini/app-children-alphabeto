@@ -1,8 +1,8 @@
-from fastapi import FastAPI, UploadFile, File, Depends, Body, Query
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, UploadFile, File, Depends
 from fastapi.middleware.cors import CORSMiddleware
 import sys
-from fastapi.responses import StreamingResponse
-from datetime import datetime
 
 # Forcar encoding UTF-8 no stdout/stderr para evitar erros no Windows
 if sys.platform == 'win32':
@@ -15,11 +15,19 @@ from middlewares.auth_middleware import get_current_user
 from models.user import TokenData
 # from repository.pdf_repository import PdfExtractionRepository  # TODO: Implementar repositório
 from services.pdf_extraction_service import PdfExtractionService, get_pdf_extraction_service
+from utils.database_bootstrap import initialize_database
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    initialize_database()
+    yield
 
 app = FastAPI(
     title="Children Alphabeto API",
     description="API para aplicação de alfabetização infantil",
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lifespan
 )
 
 # --- Configuração de CORS ---
@@ -52,6 +60,11 @@ def read_root():
     return {"Hello": "World"}
 
 
+@app.get("/health")
+def healthcheck():
+    return {"status": "ok"}
+
+
 @app.post("/upload-pdf/")
 async def create_upload_file(
     file: UploadFile = File(...),
@@ -82,12 +95,18 @@ if __name__ == "__main__":
     import uvicorn
     import os
     from dotenv import load_dotenv
+    from utils.paths import get_env_file_path
     
     # Carregar variáveis de ambiente do .env
-    load_dotenv()
+    env_file_path = get_env_file_path()
+    if env_file_path:
+        load_dotenv(dotenv_path=env_file_path)
+        print(f"[Backend] .env carregado de: {env_file_path}")
+    else:
+        load_dotenv()
     
     # Pegar configurações do .env ou usar padrões
-    host = os.getenv("HOST", "0.0.0.0")
+    host = os.getenv("HOST", "127.0.0.1")
     port = int(os.getenv("PORT", "8000"))
     
     print(f"[Backend] Iniciando servidor em {host}:{port}")

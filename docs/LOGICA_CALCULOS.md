@@ -135,25 +135,21 @@ kg_ajustado = kg_disponível - tara_total
   │ Kg Ajustado disponível   │
   └──────────────┬───────────┘
                  ▼
-  ┌──────────────────────────────┐
-  │ Analisar estrutura do risco  │
-  └──────────┬───────────────────┘
-             ▼
-    ┌──────────────────┐
-    │ Tem página dupla?│
-    └───┬──────────┬───┘
-        │          │
-       SIM        NÃO
-        │          │
-        ▼          ▼
-  ┌───────────┐ ┌────────────────┐
-  │ Fluxo     │ │ Fluxo          │
-  │ Pág.Dupla │ │ Gramatura Real │
-  │ (Seção 4) │ │ (Seção 3)      │
-  └─────┬─────┘ └───────┬────────┘
-        │               │
-        └───────┬───────┘
-                ▼
+  ┌────────────────────────────┐
+  │ Tem dados de página no PDF?│
+  └─────┬────────────────┬─────┘
+        │                │
+       SIM              NÃO
+        │                │
+        ▼                ▼
+  ┌───────────────┐ ┌────────────────┐
+  │ Fluxo Consumo │ │ Fluxo Média    │
+  │ por Folha     │ │ Global (legado)│
+  │ (Seção 3)     │ │                │
+  └─────┬─────────┘ └───────┬────────┘
+        │                   │
+        └────────┬──────────┘
+                 ▼
        ┌──────────────┐
        │ É viável?    │
        └──┬────────┬──┘
@@ -164,87 +160,15 @@ kg_ajustado = kg_disponível - tara_total
   ┌────────────┐ ┌───────────────────────┐
   │ Demanda    │ │ Redistribuição        │
   │ atendida   │ │ proporcional aplicada │
-  │ 100%       │ │ (Seção 5)             │
+  │ 100%       │ │ (Seção 4)             │
   └────────────┘ └───────────────────────┘
 ```
 
 ---
 
-## 3. Fluxo SEM Página Dupla (Gramatura Real)
+## 3. Fluxo de Distribuição — Consumo por Folha
 
-Quando todas as páginas do risco são simples (1 tamanho por página), o sistema calcula o consumo real por tamanho.
-
-### Etapa 2 — Gramatura real por tamanho
-
-Para cada tamanho, calcula-se quanto tecido uma peça realmente consome:
-
-```
-gramatura_peça(tamanho) = (⌈comprimento⌉ + 3) / 100 × gramatura_metro / x_riscado
-```
-
-Onde x_riscado = quantas peças daquele tamanho cabem em uma chapa.
-
-> Tamanhos maiores geralmente consomem mais tecido por peça porque são cortados com menos peças por chapa.
-
-### Etapa 3 — Consumo real por tamanho
-
-```
-folhas(tamanho) = demanda(tamanho) / x_riscado
-consumo_kg(tamanho) = folhas × (⌈comprimento⌉ + 3) / 100 × gramatura_metro / 1000
-consumo_total = Σ consumo_kg  (de todos os tamanhos)
-```
-
-### Etapa 4 — Verificação de viabilidade
-
-```
-Se consumo_total ≤ kg_ajustado:
-    → Demanda original atendida integralmente
-Senão:
-    → Aplicar redistribuição proporcional (ver Seção 5)
-```
-
-### Etapa 5 — Plano de corte (alocação de chapas)
-
-O sistema gera o plano físico de quantas chapas cortar em cada página do risco:
-
-```
-  ┌───────────────────────────┐
-  │ Gramatura real calculada  │
-  └─────────────┬─────────────┘
-                ▼
-     ┌─────────────────────┐
-     │ Demanda cabe no kg? │
-     └──┬──────────────┬───┘
-        │              │
-       SIM            NÃO
-        │              │
-        ▼              ▼
-  ┌───────────┐ ┌──────────────────────┐
-  │ Demanda   │ │ Redistribuir         │
-  │ original  │ │ proporcionalmente    │
-  └─────┬─────┘ └──────────┬───────────┘
-        │                  │
-        └────────┬─────────┘
-                 ▼
-  ┌──────────────────────────────────────────┐
-  │ Alocar chapas para cada página simples:  │
-  │ chapas = ⌈saldo / peças_por_chapa⌉      │
-  └──────────────────┬───────────────────────┘
-                     ▼
-  ┌──────────────────────────────────────────┐
-  │ Verificar limite de kg em cada página    │
-  └──────────────────┬───────────────────────┘
-                     ▼
-  ┌──────────────────────────────┐
-  │ ✔ Plano de Corte Final       │
-  └──────────────────────────────┘
-```
-
----
-
-## 4. Fluxo COM Página Dupla (Consumo por Folha)
-
-Quando o risco contém páginas duplas, não é possível calcular a gramatura real por tamanho isoladamente (pois a folha é compartilhada entre tamanhos). O sistema usa o consumo pela folha inteira.
+**Todas** as distribuições com dados de página usam o método de consumo por folha, independente de o risco ter páginas duplas ou não. O sistema calcula o kg consumido por cada folha inteira, sem decompor por tamanho individual.
 
 ### Cálculo de kg por chapa (folha inteira)
 
@@ -297,13 +221,14 @@ Enquanto mínimo ≤ máximo:
         máximo = meio - 1
 ```
 
-### Fluxo: Página Dupla
+### Fluxo: Consumo por Folha
 
 ```
-  ┌──────────────────────────┐
-  │ Risco com página dupla   │
-  └──────────────┬───────────┘
-                 ▼
+  ┌───────────────────────────────────┐
+  │ Risco com dados de página         │
+  │ (simples, dupla ou mista)         │
+  └────────────────┬──────────────────┘
+                   ▼
   ┌──────────────────────────────┐
   │ Tentar atender demanda total │
   └──────────────┬───────────────┘
@@ -316,10 +241,10 @@ Enquanto mínimo ≤ máximo:
          │               │
          ▼               ▼
   ┌──────────────┐ ┌────────────────────────────┐
-  │ Demanda      │ │ Busca por bisseção:        │
-  │ atendida ✔   │ │ encontrar máximo de peças  │
-  └──────────────┘ │ que cabem no tecido        │
-                   └──────────────┬─────────────┘
+  │ Demanda      │ │ Busca por bisseção:         │
+  │ atendida ✔   │ │ encontrar máximo de peças   │
+  └──────────────┘ │ que cabem no tecido         │
+                   └──────────────┬──────────────┘
                                   ▼
                    ┌──────────────────────────────┐
                    │ Hamilton/Hare proporcional    │
@@ -340,7 +265,7 @@ Enquanto mínimo ≤ máximo:
 
 ---
 
-## 5. Redistribuição Proporcional (Hamilton/Hare)
+## 4. Redistribuição Proporcional (Hamilton/Hare)
 
 Quando o tecido é insuficiente para toda a demanda, cada tamanho é reduzido proporcionalmente usando o Método de Maiores Restos.
 
@@ -382,7 +307,7 @@ Sobra = 44 - 42 = **2 peças** → vão para tamanhos 2 (resto 0.68) e 8 (resto 
 
 ---
 
-## 6. Redistribuição da Sobra (Base + Sobra)
+## 5. Redistribuição da Sobra (Base + Sobra)
 
 Quando a distribuição base é viável e ainda sobra tecido, o sistema pode redistribuir o restante em uma segunda rodada.
 
@@ -439,7 +364,7 @@ percentual = (kg_gasto_total / kg_disponível_original) × 100
 
 ---
 
-## 7. Dados do Resultado
+## 6. Dados do Resultado
 
 ### Por distribuição
 
@@ -468,13 +393,12 @@ percentual = (kg_gasto_total / kg_disponível_original) × 100
 
 | Método | Quando é usado |
 |--------|---------------|
-| **gramatura_real** | PDF sem páginas duplas — consumo calculado por tamanho |
-| **consumo_folha** | PDF com páginas duplas — consumo calculado pela folha inteira |
+| **consumo_folha** | PDF com dados de página — consumo calculado pela folha inteira |
 | **media_global** | Sem dados de página — usa apenas o peso médio por peça |
 
 ---
 
-## 8. Ordenação de Tamanhos (Prioridade)
+## 7. Ordenação de Tamanhos (Prioridade)
 
 O sistema processa tamanhos maiores primeiro para otimizar o uso de tecido:
 

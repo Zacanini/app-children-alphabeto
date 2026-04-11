@@ -1,6 +1,11 @@
 # Script auxiliar para compilar e copiar o backend
 # Encoding: UTF-8
 
+[CmdletBinding()]
+param(
+    [switch]$RunAfterBuild
+)
+
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host "  Backend Builder - Children Alphabeto" -ForegroundColor Cyan
 Write-Host "========================================" -ForegroundColor Cyan
@@ -48,17 +53,26 @@ if (-not (Test-Path "dist\alphabeto_backend.exe")) {
     exit 1
 }
 
+# Garantir que nenhum banco legado acompanhe o executavel
+Remove-Item "dist\database.db" -Force -ErrorAction SilentlyContinue
+
 Write-Host "OK - Backend compilado com sucesso!" -ForegroundColor Green
 Write-Host ""
 
 # Criar pasta de destino se nao existir
 Write-Host "[4/5] Criando pasta de recursos do Electron..." -ForegroundColor Yellow
 New-Item -ItemType Directory -Force -Path "FRONTEND\electron-app\resources\backend" | Out-Null
+Remove-Item "FRONTEND\electron-app\resources\backend\database.db" -Force -ErrorAction SilentlyContinue
+Remove-Item "FRONTEND\electron-app\resources\backend\.env" -Force -ErrorAction SilentlyContinue
 
 # Copiar executavel e .env
 Write-Host "[5/5] Copiando arquivos para o Electron..." -ForegroundColor Yellow
 Copy-Item "dist\alphabeto_backend.exe" "FRONTEND\electron-app\resources\backend\alphabeto_backend.exe" -Force
-Copy-Item "BACKEND\.env" "FRONTEND\electron-app\resources\backend\.env" -Force
+if (Test-Path "BACKEND\.env") {
+    Copy-Item "BACKEND\.env" "FRONTEND\electron-app\resources\backend\.env" -Force
+} else {
+    Write-Host "AVISO: BACKEND\.env nao encontrado. O backend usara os valores padrao." -ForegroundColor Yellow
+}
 
 Write-Host ""
 Write-Host "========================================" -ForegroundColor Green
@@ -70,7 +84,9 @@ Write-Host ""
 Write-Host "Arquivos criados:" -ForegroundColor Cyan
 Write-Host "   - dist\alphabeto_backend.exe" -ForegroundColor White
 Write-Host "   - FRONTEND\electron-app\resources\backend\alphabeto_backend.exe" -ForegroundColor White
-Write-Host "   - FRONTEND\electron-app\resources\backend\.env" -ForegroundColor White
+if (Test-Path "FRONTEND\electron-app\resources\backend\.env") {
+    Write-Host "   - FRONTEND\electron-app\resources\backend\.env" -ForegroundColor White
+}
 Write-Host ""
 
 Write-Host "Proximos passos:" -ForegroundColor Cyan
@@ -86,15 +102,10 @@ Write-Host "   3. Build producao:" -ForegroundColor White
 Write-Host "      npm run build:win" -ForegroundColor Gray
 Write-Host ""
 
-# Perguntar se quer testar agora
-Write-Host "Deseja testar o backend agora? (S/N): " -ForegroundColor Yellow -NoNewline
-$resposta = Read-Host
-
-if ($resposta -eq "S" -or $resposta -eq "s") {
+if ($RunAfterBuild) {
     Write-Host ""
     Write-Host "Iniciando backend..." -ForegroundColor Yellow
     Write-Host "Pressione Ctrl+C para parar" -ForegroundColor Gray
     Write-Host ""
-    Start-Sleep -Seconds 2
     & "dist\alphabeto_backend.exe"
 }

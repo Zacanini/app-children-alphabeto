@@ -29,7 +29,7 @@ interface DistribuicaoContextType {
   setRollQuantity: (qty: string) => void
 
   demandaTamanhos: Record<string, string>
-  setDemandaTamanhos: (demanda: Record<string, string>) => void
+  setDemandaTamanhos: React.Dispatch<React.SetStateAction<Record<string, string>>>
 
   tamanhos: string[]
   setTamanhos: (tamanhos: string[]) => void

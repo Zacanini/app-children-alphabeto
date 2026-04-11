@@ -11,11 +11,9 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react'
 import distribuicaoService from '../services/distribuicao.service'
 import { useDistribuicao } from '../contexts/DistribuicaoContext'
 import type {
-  RiscoCorteOption,
   DistribuicaoRequest,
   DistribuicaoResponse,
   DistribuicaoVariante,
-  DistribuicaoStep,
   RiscoDetalhadoHistorico,
   DistribuicaoHistoricoCreate
 } from '../types/distribuicao.types'
