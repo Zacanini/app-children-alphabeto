@@ -19,6 +19,16 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 import math
 
+
+def _arredondar_chapas(valor: float) -> int:
+    """Arredonda para o inteiro mais próximo (>=0.5 sobe, <0.5 desce).
+    
+    Usa int(valor + 0.5) em vez de round() para evitar o banker's rounding
+    do Python onde round(2.5) = 2 em vez de 3.
+    Garante mínimo de 1 chapa quando há demanda.
+    """
+    return max(int(valor + 0.5), 1)
+
 from models.domain.distribuicao_domain import (
     TipoPagina,
     SaldoTamanhos,
@@ -209,8 +219,8 @@ class AlocadorRiscos:
             saldos_por_tamanho[tam] = saldo
             pecas_por_chapa[tam] = pecas
             if pecas > 0:
-                # floor() = não ultrapassar saldo para este tamanho
-                chapas_por_tamanho[tam] = saldo // pecas
+                # arredondamento padrão (>=0.5 sobe, <0.5 desce)
+                chapas_por_tamanho[tam] = _arredondar_chapas(saldo / pecas)
         
         if not chapas_por_tamanho:
             return None
@@ -301,10 +311,10 @@ class AlocadorRiscos:
         alocacoes_anteriores: List[ResultadoAlocacao]
     ) -> Optional[ResultadoAlocacao]:
         """
-        Aloca chapas para uma página simples usando ceil() + absorção inteligente.
+        Aloca chapas para uma página simples usando arredondamento padrão + absorção inteligente.
         
         Lógica:
-        1. Calcula chapas necessárias: ceil(saldo / pecas_por_chapa)
+        1. Calcula chapas necessárias: arredondamento padrão (>=0.5 sobe, <0.5 desce)
         2. Produz fisicamente (chapas * pecas_por_chapa)
         3. Se produção > saldo:
            a) Primeiro tenta absorver em páginas duplas já processadas (mesmo tamanho secundário)
@@ -327,8 +337,8 @@ class AlocadorRiscos:
         
         pecas_por_chapa = pagina.pecas_por_chapa(tamanho)
         
-        # ceil() = garantir que produzimos pelo menos o saldo
-        chapas_desejadas = math.ceil(saldo / pecas_por_chapa)
+        # arredondamento padrão (>=0.5 sobe, <0.5 desce)
+        chapas_desejadas = _arredondar_chapas(saldo / pecas_por_chapa)
         
         # LIMITAR AO KG DISPONÍVEL
         if self.usar_kg_por_pagina and pagina.comprimento:

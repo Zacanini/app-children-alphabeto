@@ -201,6 +201,7 @@ class TestAlocadorRiscos:
         plano = alocador.alocar(paginas, quotas)
         
         # ceil(7/4) = 2 chapas, produz 8 peças
+        # (round: int(1.75+0.5)=2, mesmo resultado)
         assert len(plano.alocacoes) == 1
         assert plano.alocacoes[0].chapas_alocadas == 2
         assert plano.alocacoes[0].producao_por_tamanho[4] == 8
@@ -300,18 +301,18 @@ class TestAlocadorRiscos:
         
         plano = alocador.alocar(paginas, quotas)
         
-        # Página 6 (dupla): floor(22/1)=22 ou floor(47/3)=15 → min=15 chapas
-        # Produz: tam 2=15, tam 12=45
-        # Saldo após dupla: tam 2=7, tam 12=2
+        # Página 6 (dupla): round(22/1)=22 ou round(47/3)=16 → prioriza tam 12 (mais saldo e eficiente) = 16 chapas
+        # Produz: tam 2=16, tam 12=48
+        # Saldo após dupla: tam 2=6, tam 12=-1 (excesso 1)
         
-        # Página 1 (simples): ceil(7/4)=2 chapas
-        # Produz: tam 2=8 (excesso de 1)
+        # Página 1 (simples): round(6/4)=2 chapas
+        # Produz: tam 2=8
         
         assert len(plano.alocacoes) == 2
         
         # Verificar produção total
-        assert plano.producao_real[2] == 15 + 8  # 23
-        assert plano.producao_real[12] == 45
+        assert plano.producao_real[2] == 16 + 8  # 24
+        assert plano.producao_real[12] == 48
     
     def test_alocar_ordem_duplas_maior_primeiro(self):
         """Testa que páginas duplas são processadas na ordem correta."""
@@ -373,6 +374,7 @@ class TestAlocadorRiscos:
         plano = alocador.alocar(paginas, quotas)
         
         # ceil(10/4) = 3 chapas, produz 12 peças
+        # (round: int(2.5+0.5)=3, mesmo resultado)
         # 12 * 138.89 / 1000 = 1.67kg
         assert plano.kg_gasto < 2.0
         assert plano.viavel is True
@@ -397,7 +399,7 @@ class TestAlocadorRiscos:
         
         plano = alocador.alocar(paginas, quotas)
         
-        # Primeira página: ceil(100/4) = 25 chapas, produz 100 peças
+        # Primeira página: round(100/4) = 25 chapas, produz 100 peças
         # Segunda página: saldo zerado, não aloca
         # Obs: O alocador processa na ordem, então pode haver variação
         assert plano.total_pecas >= 100
@@ -548,20 +550,20 @@ class TestCenarioCompleto:
         plano = alocador.alocar(paginas, quotas)
         
         # Página 6 (dupla) deve ser processada primeiro
-        # floor(22/1) = 22, floor(47/3) = 15 → min = 15 chapas
-        # Produz: tam 2 = 15, tam 12 = 45
+        # round(22/1) = 22, round(47/3) = 16 → prioriza tam 12 = 16 chapas
+        # Produz: tam 2 = 16, tam 12 = 48
         
-        # Saldo restante: tam 2 = 7, tam 12 = 2
+        # Saldo restante: tam 2 = 6, tam 12 = -1
         
-        # Página 1 (simples): ceil(7/4) = 2 chapas → produz 8
+        # Página 1 (simples): round(6/4) = 2 chapas → produz 8
         
         # Verificar que dupla foi primeiro
         assert plano.alocacoes[0].numero_pagina == 6
         assert plano.alocacoes[0].tipo_pagina == TipoPagina.DUPLA
         
         # Verificar produção
-        assert plano.producao_real[12] == 45
-        assert plano.producao_real[2] >= 22  # 15 + 8 = 23
+        assert plano.producao_real[12] == 48
+        assert plano.producao_real[2] >= 22  # 16 + 8 = 24
 
 
 class TestEdgeCases:
@@ -603,7 +605,7 @@ class TestEdgeCases:
         
         plano = alocador.alocar(paginas, quotas)
         
-        # ceil(1/4) = 1 chapa, produz 4 peças
+        # round(1/4) = max(int(0.75), 1) = 1 chapa, produz 4 peças
         assert plano.alocacoes[0].chapas_alocadas == 1
         assert plano.producao_real[4] == 4
         assert plano.excesso_total.get(4, 0) == 3
@@ -647,8 +649,8 @@ class TestCenarioRedistribuicao:
         Página: {2: 1, 12: 3} - tam 12 tem mais demanda E mais peças/chapa
         
         Deve priorizar tam 12:
-        - Chapas = 68 // 3 = 22
-        - Produz: tam 2 = 22 (+2), tam 12 = 66 (-2)
+        - Chapas = round(68/3) = 23
+        - Produz: tam 2 = 23 (+3), tam 12 = 69 (+1)
         """
         alocador = AlocadorRiscos(134.0, 50.0)  # gramatura 134g/peça
         quotas = {2: 20, 12: 68}
@@ -664,16 +666,13 @@ class TestCenarioRedistribuicao:
         plano = alocador.alocar(paginas, quotas)
         
         # Tamanho 12 é priorizado (maior demanda E mais eficiente)
-        # Chapas = 68 // 3 = 22
-        assert plano.alocacoes[0].chapas_alocadas == 22
-        assert plano.alocacoes[0].producao_por_tamanho[2] == 22  # +2 do esperado
-        assert plano.alocacoes[0].producao_por_tamanho[12] == 66  # -2 do esperado
+        # Chapas = round(68/3) = 23
+        assert plano.alocacoes[0].chapas_alocadas == 23
+        assert plano.alocacoes[0].producao_por_tamanho[2] == 23  # +3 do esperado
+        assert plano.alocacoes[0].producao_por_tamanho[12] == 69  # +1 do esperado
         
-        # Verificar saldo não alocado: tamanho 12 ficou com 2 não alocadas
-        assert plano.saldo_nao_alocado.get(12, 0) == 2
-        
-        # Total produzido: 22 + 66 = 88 peças
-        assert plano.total_pecas == 88
+        # Total produzido: 23 + 69 = 92 peças
+        assert plano.total_pecas == 92
     
     def test_cenario_completo_redistribuicao_262_pecas(self):
         """
@@ -700,18 +699,18 @@ class TestCenarioRedistribuicao:
         plano = alocador.alocar(paginas, quotas)
         
         # Página 6: tam 12 priorizado (62 > 37 E 3 > 1)
-        # Chapas = 62 // 3 = 20 → produz 20 tam 2, 60 tam 12
+        # Chapas = round(62/3) = 21 → produz 21 tam 2, 63 tam 12
         pag6 = next(a for a in plano.alocacoes if a.numero_pagina == 6)
-        assert pag6.chapas_alocadas == 20
-        assert pag6.producao_por_tamanho[2] == 20
-        assert pag6.producao_por_tamanho[12] == 60
+        assert pag6.chapas_alocadas == 21
+        assert pag6.producao_por_tamanho[2] == 21
+        assert pag6.producao_por_tamanho[12] == 63
         
         # Página 5: usa MIN (tam 4 tem mais demanda=65, tam 10 mais eficiente=3)
-        # min(65//1, 47//3) = min(65, 15) = 15 chapas → produz 15 tam 4, 45 tam 10
+        # min(round(65/1), round(47/3)) = min(65, 16) = 16 chapas → produz 16 tam 4, 48 tam 10
         pag5 = next(a for a in plano.alocacoes if a.numero_pagina == 5)
-        assert pag5.chapas_alocadas == 15
-        assert pag5.producao_por_tamanho[4] == 15
-        assert pag5.producao_por_tamanho[10] == 45
+        assert pag5.chapas_alocadas == 16
+        assert pag5.producao_por_tamanho[4] == 16
+        assert pag5.producao_por_tamanho[10] == 48
         
         # Verificar que não extrapolou drasticamente
         assert plano.producao_real[10] <= 50  # Não pode ser 195!

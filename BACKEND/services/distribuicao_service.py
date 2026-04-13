@@ -5,6 +5,24 @@ Implementa lógica de otimização de recursos e distribuição de tamanhos
 
 import math
 from typing import Dict, List, Tuple, Optional, Literal
+
+
+def _arredondar_chapas(valor: float) -> int:
+    """Arredonda para o inteiro mais próximo (>=0.5 sobe, <0.5 desce).
+    
+    Usa int(valor + 0.5) em vez de round() para evitar o banker's rounding
+    do Python onde round(2.5) = 2 em vez de 3.
+    Garante mínimo de 1 chapa quando há demanda.
+    """
+    return max(int(valor + 0.5), 1)
+
+
+def _saldo_toleravel(saldo_nao_alocado) -> bool:
+    """Tolera saldo <= 1 por tamanho (resíduo de arredondamento)."""
+    if not saldo_nao_alocado:
+        return True
+    return all(v <= 1 for v in saldo_nao_alocado.values())
+
 from fastapi import Depends
 from models.distribuicao import (
     DistribuicaoRequest,
@@ -279,7 +297,7 @@ class DistribuicaoService:
             for tamanho, qtd_por_chapa in tamanhos_necessarios.items():
                 demanda_tamanho = demanda_restante.get(tamanho, 0)
                 if demanda_tamanho > 0:
-                    chapas_para_tamanho = math.ceil(demanda_tamanho / qtd_por_chapa)
+                    chapas_para_tamanho = _arredondar_chapas(demanda_tamanho / qtd_por_chapa)
                     chapas_por_tamanho[tamanho] = chapas_para_tamanho
             
             # Usar o MENOR número de chapas (para caber no kg disponível)
@@ -360,9 +378,9 @@ class DistribuicaoService:
             if demanda_tamanho <= 0:
                 continue  # Não precisa mais deste tamanho
             
-            # Calcular chapas necessárias
+            # Calcular chapas necessárias (arredondamento padrão: >=0.5 sobe, <0.5 desce)
             qtd_por_chapa = medida.P
-            chapas_necessarias = math.ceil(demanda_tamanho / qtd_por_chapa)
+            chapas_necessarias = _arredondar_chapas(demanda_tamanho / qtd_por_chapa)
             
             # Calcular kg gasto
             kg_risco = DistribuicaoService.calcular_kg_risco(
@@ -783,7 +801,7 @@ class DistribuicaoService:
             'kg_gasto': kg_gasto_teorico,  # ← Usar kg TEÓRICO baseado nas peças
             'kg_gasto_plano_corte': kg_gasto_teorico,  # ← Agora é igual ao teórico
             'total_chapas': total_chapas,
-            'viavel': not saldo_nao_alocado and total_distribuido >= total_desejado and kg_gasto_teorico <= kg_disponivel_ajustado,
+            'viavel': _saldo_toleravel(saldo_nao_alocado) and total_distribuido >= total_desejado and kg_gasto_teorico <= kg_disponivel_ajustado,
             'plano_corte_aproximado': plano_corte_aproximado,
             'demanda_restante': {t: demanda_original[t] - quotas[t] for t in demanda_original},
             'saldo_nao_alocado': saldo_nao_alocado,
@@ -1080,65 +1098,26 @@ class DistribuicaoService:
         gramatura_media_peca: float,
     ) -> Dict:
         """
-        Usa o plano por folha como fonte de verdade para todos os PDFs.
+        Determina cenário A ou B por cálculo simples de capacidade.
 
-        1. Tenta atender a demanda original completa.
-        2. Se não couber, busca por bisseção a maior quantidade total de peças que
-           ainda caiba no tecido disponível.
+        - Cenário A: kg disponível suporta toda a demanda → produz tudo
+        - Cenário B: kg insuficiente → redistribui o máximo possível pelo mix
         """
         demanda_total = sum(demanda_original.values())
+        pecas_possiveis = int((kg_disponivel_ajustado * 1000) / gramatura_media_peca)
+        pecas_a_produzir = min(pecas_possiveis, demanda_total)
 
-        resultado_completo = DistribuicaoService.redistribuir_proporcional(
+        return DistribuicaoService.redistribuir_proporcional(
             demanda_original,
             kg_disponivel_ajustado,
             gramatura_media_peca,
             risco_analise,
             gramatura_metro,
             risco_completo,
-            pecas_possiveis_override=demanda_total,
+            pecas_possiveis_override=pecas_a_produzir,
             gramatura_real_por_tamanho=None,
             tem_pagina_dupla=True,
         )
-
-        if resultado_completo['kg_gasto'] <= kg_disponivel_ajustado and not resultado_completo.get('saldo_nao_alocado'):
-            return resultado_completo
-
-        melhor_resultado = DistribuicaoService.redistribuir_proporcional(
-            demanda_original,
-            kg_disponivel_ajustado,
-            gramatura_media_peca,
-            risco_analise,
-            gramatura_metro,
-            risco_completo,
-            pecas_possiveis_override=0,
-            gramatura_real_por_tamanho=None,
-            tem_pagina_dupla=True,
-        )
-
-        minimo = 0
-        maximo = demanda_total - 1
-
-        while minimo <= maximo:
-            meio = (minimo + maximo) // 2
-            candidato = DistribuicaoService.redistribuir_proporcional(
-                demanda_original,
-                kg_disponivel_ajustado,
-                gramatura_media_peca,
-                risco_analise,
-                gramatura_metro,
-                risco_completo,
-                pecas_possiveis_override=meio,
-                gramatura_real_por_tamanho=None,
-                tem_pagina_dupla=True,
-            )
-
-            if candidato['kg_gasto'] <= kg_disponivel_ajustado and not candidato.get('saldo_nao_alocado'):
-                melhor_resultado = candidato
-                minimo = meio + 1
-            else:
-                maximo = meio - 1
-
-        return melhor_resultado
 
     # ========================================================================
     # GRAMATURA REAL POR PEÇA (para o AlocadorRiscos)
@@ -1326,7 +1305,7 @@ class DistribuicaoService:
                 f"{total_plano_corte} pecas no plano, {consumo_total_real:.2f} kg"
             )
 
-            if total_plano_corte < demanda_total:
+            if pecas_possiveis_media < demanda_total:
                 tipo_ajuste = "redistribuicao_proporcional"
                 houve_ajuste = True
                 mensagens.append(
@@ -1397,7 +1376,7 @@ class DistribuicaoService:
         )
         total_produzido_estimado = sum(resultado['distribuicao_final'].values())
         total_produzido_plano = sum(producao_plano_corte.values())
-        viavel_final = total_produzido_plano >= demanda_total and resultado['kg_gasto'] <= kg_ajustado
+        viavel_final = pecas_possiveis_media >= demanda_total and resultado['kg_gasto'] <= kg_ajustado
 
         if viavel_final:
             mensagens.append("[SUCESSO] Distribuicao viavel! Producao pode ser realizada.")

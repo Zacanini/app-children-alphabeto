@@ -8,6 +8,11 @@ Para testes completos, execute com o ambiente virtual ativado.
 
 import math
 from typing import Dict, List
+
+
+def _arredondar_chapas(valor: float) -> int:
+    """Arredonda para o inteiro mais próximo (>=0.5 sobe, <0.5 desce)."""
+    return max(int(valor + 0.5), 1)
 from datetime import datetime
 
 
@@ -173,7 +178,7 @@ class DistribuicaoService:
             for tamanho, qtd_por_chapa in tamanhos_necessarios.items():
                 demanda_tamanho = demanda_restante.get(tamanho, 0)
                 if demanda_tamanho > 0:
-                    chapas_para_tamanho = math.ceil(demanda_tamanho / qtd_por_chapa)
+                    chapas_para_tamanho = _arredondar_chapas(demanda_tamanho / qtd_por_chapa)
                     chapas_necessarias = max(chapas_necessarias, chapas_para_tamanho)
             
             if chapas_necessarias == 0:
@@ -213,7 +218,7 @@ class DistribuicaoService:
                 continue
             
             qtd_por_chapa = medida.P
-            chapas_necessarias = math.ceil(demanda_tamanho / qtd_por_chapa)
+            chapas_necessarias = _arredondar_chapas(demanda_tamanho / qtd_por_chapa)
             
             kg_risco = DistribuicaoService.calcular_kg_risco(chapas_necessarias, medida.LARGURA, gramatura_metro)
             
