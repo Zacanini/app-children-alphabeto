@@ -34,8 +34,7 @@ export default function TwoInOneButton({ data, filename }: TwoInOneButtonProps):
       downloadBlob(blob, format === 'docs' ? 'docx' : 'pdf')
     } catch (err) {
       console.error('Erro exportando:', err)
-      // Poderíamos expor um toast via callback — manter simples aqui
-      alert('Erro ao exportar. Veja o console para mais detalhes.')
+      // Arquivo deprecated — apenas log no console
     } finally {
       setLoading(false)
     }

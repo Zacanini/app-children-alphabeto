@@ -12,6 +12,7 @@ function HistoricoRiscos(): React.JSX.Element {
   const [historico, setHistorico] = useState<RiscoCorteListItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [successMessage, setSuccessMessage] = useState('')
   const [selectedRisco, setSelectedRisco] = useState<RiscoCorteResponse | null>(null)
   const [showModal, setShowModal] = useState(false)
   const [loadingDetalhes, setLoadingDetalhes] = useState(false)
@@ -20,6 +21,14 @@ function HistoricoRiscos(): React.JSX.Element {
   const [showPdfViewer, setShowPdfViewer] = useState(false)
   const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [isDeleting, setIsDeleting] = useState(false)
+
+  useEffect(() => {
+    if (successMessage) {
+      const timer = setTimeout(() => setSuccessMessage(''), 4000)
+      return () => clearTimeout(timer)
+    }
+    return undefined
+  }, [successMessage])
 
   // Carregar histórico ao montar componente
   useEffect(() => {
@@ -99,7 +108,7 @@ function HistoricoRiscos(): React.JSX.Element {
 
     try {
       await api.delete(`/api/riscos-corte/${id}`)
-      alert('Risco deletado com sucesso')
+      setSuccessMessage('Risco deletado com sucesso')
       
       // Atualizar lista
       setHistorico(historico.filter(r => r.id !== id))
@@ -110,9 +119,9 @@ function HistoricoRiscos(): React.JSX.Element {
       }
     } catch (err) {
       if (isAxiosError(err)) {
-        alert(err.response?.data?.detail || 'Erro ao deletar risco')
+        setError(err.response?.data?.detail || 'Erro ao deletar risco')
       } else {
-        alert('Erro desconhecido ao deletar risco')
+        setError('Erro desconhecido ao deletar risco')
       }
     }
   }
@@ -143,7 +152,7 @@ function HistoricoRiscos(): React.JSX.Element {
       for (const id of selectedIds) {
         await api.delete(`/api/riscos-corte/${id}`)
       }
-      alert(`${selectedIds.length} risco(s) deletado(s) com sucesso`)
+      setSuccessMessage(`${selectedIds.length} risco(s) deletado(s) com sucesso`)
       setHistorico(historico.filter(r => !selectedIds.includes(r.id)))
       setSelectedIds([])
       
@@ -152,9 +161,9 @@ function HistoricoRiscos(): React.JSX.Element {
       }
     } catch (err) {
       if (isAxiosError(err)) {
-        alert(err.response?.data?.detail || 'Erro ao deletar riscos')
+        setError(err.response?.data?.detail || 'Erro ao deletar riscos')
       } else {
-        alert('Erro desconhecido ao deletar riscos')
+        setError('Erro desconhecido ao deletar riscos')
       }
     } finally {
       setIsDeleting(false)
@@ -191,6 +200,12 @@ function HistoricoRiscos(): React.JSX.Element {
           </button>
         </div>
       </div>
+
+      {successMessage && (
+        <div className="success-message" style={{ background: 'var(--color-success-bg, #d4edda)', color: 'var(--color-success-text, #155724)', padding: '12px 16px', borderRadius: '8px', marginBottom: '16px', fontWeight: 500 }}>
+          {successMessage}
+        </div>
+      )}
 
       {error && (
         <div className="error-message">

@@ -91,11 +91,20 @@ function HistoricoDistribuicao(): React.JSX.Element {
   const [historico, setHistorico] = useState<DistribuicaoHistoricoListItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [successMessage, setSuccessMessage] = useState('')
   const [selectedItem, setSelectedItem] = useState<DistribuicaoHistoricoResponse | null>(null)
   const [showModal, setShowModal] = useState(false)
   const [loadingDetalhes, setLoadingDetalhes] = useState(false)
   const [downloadingId, setDownloadingId] = useState<number | null>(null)
   const [activeVariantIndex, setActiveVariantIndex] = useState(0)
+
+  useEffect(() => {
+    if (successMessage) {
+      const timer = setTimeout(() => setSuccessMessage(''), 4000)
+      return () => clearTimeout(timer)
+    }
+    return undefined
+  }, [successMessage])
 
   // Carregar histórico ao montar componente
   useEffect(() => {
@@ -145,7 +154,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
 
     try {
       await distribuicaoService.deletarHistorico(id)
-      alert('Registro deletado com sucesso')
+      setSuccessMessage('Registro deletado com sucesso')
       
       // Atualizar lista
       setHistorico(historico.filter(r => r.id !== id))
@@ -155,7 +164,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
         fecharModal()
       }
     } catch (err: any) {
-      alert(err.message || 'Erro ao deletar registro')
+      setError(err.message || 'Erro ao deletar registro')
     }
   }
 
@@ -167,7 +176,6 @@ function HistoricoDistribuicao(): React.JSX.Element {
       await distribuicaoService.downloadCortePdf(id)
     } catch (err: any) {
       setError(err.message || 'Erro ao baixar PDF do corte')
-      alert(err.message || 'Erro ao baixar PDF do corte')
     } finally {
       setDownloadingId(null)
     }
@@ -232,6 +240,12 @@ function HistoricoDistribuicao(): React.JSX.Element {
           {loading ? 'Carregando...' : 'Atualizar'}
         </button>
       </div>
+
+      {successMessage && (
+        <div className="success-message" style={{ background: 'var(--color-success-bg, #d4edda)', color: 'var(--color-success-text, #155724)', padding: '12px 16px', borderRadius: '8px', marginBottom: '16px', fontWeight: 500 }}>
+          {successMessage}
+        </div>
+      )}
 
       {error && (
         <div className="error-message">
