@@ -66,6 +66,7 @@ class DistribuicaoService {
         id: risco.id,
         nome: risco.nome_arquivo,
         gramatura_metro: risco.gramatura_metro,
+        peso_medio_gramas_peca: risco.peso_medio_gramas_peca,
         paginas_count: risco.total_paginas || 0,
         tem_distribuicao_dupla: risco.paginas_duplas?.length > 0 || false
       }))

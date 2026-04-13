@@ -32,6 +32,7 @@ export interface RiscoUtilizado {
 
 export interface DistribuicaoResumoConsolidado {
   producao_total: Record<string, number>
+  producao_plano_corte_total: Record<string, number>
   kg_gasto_total: number
   kg_sobrando_total: number
   total_chapas_total: number
@@ -51,6 +52,7 @@ export interface DistribuicaoVariante {
   kg_gasto: number
   kg_sobrando: number
   distribuicao_final: Record<string, number>
+  producao_plano_corte: Record<string, number>
   demanda_original: Record<string, number>
   riscos_utilizados: RiscoUtilizado[]
   total_chapas: number
@@ -78,6 +80,7 @@ export interface DistribuicaoResponse {
   kg_gasto: number
   kg_sobrando: number
   distribuicao_final: Record<string, number>
+  producao_plano_corte: Record<string, number>
   riscos_utilizados: RiscoUtilizado[]
   demanda_original: Record<string, number>
   total_chapas: number
@@ -115,6 +118,7 @@ export interface RiscoCorteOption {
   id: number
   nome: string
   gramatura_metro: number
+  peso_medio_gramas_peca: number
   paginas_count: number
   tem_distribuicao_dupla: boolean
 }
@@ -128,10 +132,12 @@ export interface DemandaTamanho {
 export interface ComparacaoTamanhoItem {
   tamanho: string
   demandado: number
-  produzido: number
+  possivel: number
+  planoCorte: number
   percentualMix: number  // % do total demandado
-  diferenca: number      // produzido - demandado
-  atendido: boolean      // true se produzido >= demandado
+  diferenca: number      // planoCorte - demandado
+  possivelAtende: boolean
+  planoAtende: boolean
 }
 
 // ============================================
@@ -177,6 +183,7 @@ export interface DistribuicaoHistoricoCreate {
   percentual_utilizacao: number
   demanda_tamanhos: Record<string, number>
   producao_tamanhos: Record<string, number>
+  producao_plano_corte_tamanhos?: Record<string, number>
   riscos_detalhados: RiscoDetalhadoHistorico[]
   metodo_calculo?: 'gramatura_real' | 'media_global' | 'consumo_folha'
   consumo_total_real?: number
@@ -202,6 +209,7 @@ export interface DistribuicaoHistoricoResponse {
   percentual_utilizacao: number
   demanda_tamanhos: Record<string, number>
   producao_tamanhos: Record<string, number>
+  producao_plano_corte_tamanhos?: Record<string, number>
   riscos_detalhados: RiscoDetalhadoHistorico[]
   metodo_calculo?: 'gramatura_real' | 'media_global' | 'consumo_folha'
   consumo_total_real?: number

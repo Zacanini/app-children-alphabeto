@@ -7,7 +7,7 @@
  * 3. Resultado do cálculo com visualização detalhada
  */
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react'
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import distribuicaoService from '../services/distribuicao.service'
 import { useDistribuicao } from '../contexts/DistribuicaoContext'
 import type {
@@ -40,6 +40,14 @@ const ordenarTamanhos = (tamanhos: string[]): string[] => {
   })
 }
 
+const quebrarNomeRisco = (nome: string): { arquivo: string, referencia: string | null } => {
+  const partes = nome.split(' - ').map((parte) => parte.trim()).filter(Boolean)
+  return {
+    arquivo: partes[0] || nome,
+    referencia: partes.slice(1).join(' - ') || null
+  }
+}
+
 const criarVarianteBase = (resultado: DistribuicaoResponse): DistribuicaoVariante => ({
   variant_kind: 'base',
   display_order: 1,
@@ -52,6 +60,7 @@ const criarVarianteBase = (resultado: DistribuicaoResponse): DistribuicaoVariant
   kg_gasto: resultado.kg_gasto,
   kg_sobrando: resultado.kg_sobrando,
   distribuicao_final: resultado.distribuicao_final,
+  producao_plano_corte: resultado.producao_plano_corte,
   demanda_original: resultado.demanda_original,
   riscos_utilizados: resultado.riscos_utilizados,
   total_chapas: resultado.total_chapas,
@@ -107,6 +116,9 @@ function Distribuicao(): React.JSX.Element {
 
   // Estado local (não precisa persistir)
   const [isLoading, setIsLoading] = useState(false)
+  const [isRiskPickerOpen, setIsRiskPickerOpen] = useState(false)
+  const [riskSearch, setRiskSearch] = useState('')
+  const riskPickerRef = useRef<HTMLDivElement | null>(null)
 
   // Carregar riscos ao montar componente (sempre recarrega para captar novos riscos)
   useEffect(() => {
@@ -120,6 +132,30 @@ function Distribuicao(): React.JSX.Element {
     }
     return undefined
   }, [riscoSelecionado])
+
+  useEffect(() => {
+    if (!isRiskPickerOpen) return undefined
+
+    const handlePointerDown = (event: MouseEvent): void => {
+      if (riskPickerRef.current && !riskPickerRef.current.contains(event.target as Node)) {
+        setIsRiskPickerOpen(false)
+      }
+    }
+
+    const handleEscape = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        setIsRiskPickerOpen(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handlePointerDown)
+    document.addEventListener('keydown', handleEscape)
+
+    return (): void => {
+      document.removeEventListener('mousedown', handlePointerDown)
+      document.removeEventListener('keydown', handleEscape)
+    }
+  }, [isRiskPickerOpen])
 
   // Limpar mensagem de sucesso após 5 segundos
   useEffect(() => {
@@ -391,6 +427,7 @@ function Distribuicao(): React.JSX.Element {
         percentual_utilizacao: percentualUtilizado,
         demanda_tamanhos: resultado.demanda_original,
         producao_tamanhos: resultado.distribuicao_final,
+        producao_plano_corte_tamanhos: resultado.producao_plano_corte,
         riscos_detalhados: riscosDetalhados,
         metodo_calculo: resultado.metodo_calculo,
         consumo_total_real: resultado.consumo_total_real,
@@ -404,7 +441,7 @@ function Distribuicao(): React.JSX.Element {
 
       await distribuicaoService.salvarHistorico(dadosHistorico)
 
-      const totalPecas = Object.values(resultado.distribuicao_final).reduce((s, v) => s + v, 0)
+      const totalPecas = Object.values(resultado.producao_plano_corte).reduce((s, v) => s + v, 0)
       const estrategia = resultado.has_surplus_variant ? ' (Base + Sobra)' : ''
       alert(`Distribuição salva com sucesso!\n\n${totalPecas.toLocaleString('pt-BR')} peças${estrategia} — ${resultado.kg_gasto.toFixed(2)} kg gastos`)
 
@@ -534,9 +571,11 @@ function Distribuicao(): React.JSX.Element {
   // HANDLERS DE INPUT
   // ============================================
 
-  const handleSelecionarRisco = (riscoId: number): void => {
+  const handleSelecionarRisco = (riscoId: number | null): void => {
     const risco = riscosDisponiveis.find((r) => r.id === riscoId)
     setRiscoSelecionado(risco || null)
+    setIsRiskPickerOpen(false)
+    setRiskSearch('')
     setErrorMessage('')
   }
 
@@ -611,6 +650,27 @@ function Distribuicao(): React.JSX.Element {
     )
   }, [demandaTamanhos])
 
+  const riscosFiltrados = useMemo(() => {
+    const termo = riskSearch.trim().toLowerCase()
+    if (!termo) return riscosDisponiveis
+
+    return riscosDisponiveis.filter((risco) => {
+      const campos = [
+        risco.nome,
+        `${risco.gramatura_metro}`,
+        `${risco.peso_medio_gramas_peca}`,
+        `${risco.paginas_count}`,
+        risco.tem_distribuicao_dupla ? 'dupla' : 'simples'
+      ]
+
+      return campos.some((campo) => campo.toLowerCase().includes(termo))
+    })
+  }, [riskSearch, riscosDisponiveis])
+
+  const riscoSelecionadoResumo = useMemo(() => {
+    return riscoSelecionado ? quebrarNomeRisco(riscoSelecionado.nome) : null
+  }, [riscoSelecionado])
+
   // ============================================
   // RENDERIZAÇÃO DAS ETAPAS
   // ============================================
@@ -635,28 +695,106 @@ function Distribuicao(): React.JSX.Element {
         <>
           {/* Seleção do Risco */}
           <div className="form-group">
-            <label htmlFor="risco-select" className="form-label-required">
+            <label className="form-label-required">
               Selecione o Risco de Corte:
               <span className="tooltip-icon" title="Escolha o risco que será utilizado na produção">
                 ℹ️
               </span>
             </label>
-            <select
-              id="risco-select"
-              value={riscoSelecionado?.id || ''}
-              onChange={(e) => handleSelecionarRisco(parseInt(e.target.value))}
-              className="form-control"
-            >
-              <option value="">-- Selecione um risco --</option>
-              {riscosDisponiveis.map((risco) => (
-                <option key={risco.id} value={risco.id}>
-                  {risco.nome} - {risco.gramatura_metro}g/m - {risco.paginas_count} páginas
-                  {risco.tem_distribuicao_dupla && ' ⭐'}
-                </option>
-              ))}
-            </select>
+            <div className="risk-picker" ref={riskPickerRef}>
+              <button
+                type="button"
+                className={`risk-picker-trigger ${riscoSelecionado ? 'has-selection' : ''} ${isRiskPickerOpen ? 'is-open' : ''}`}
+                onClick={() => setIsRiskPickerOpen((aberto) => !aberto)}
+                aria-expanded={isRiskPickerOpen}
+                aria-haspopup="listbox"
+              >
+                <div className="risk-picker-trigger-content">
+                  {riscoSelecionado && riscoSelecionadoResumo ? (
+                    <>
+                      <span className="risk-picker-kicker">Risco selecionado</span>
+                      <strong className="risk-picker-title">{riscoSelecionadoResumo.arquivo}</strong>
+                      <span className="risk-picker-subtitle">{riscoSelecionadoResumo.referencia || 'Sem referência complementar'}</span>
+                      <div className="risk-picker-meta">
+                        <span className="risk-chip">{riscoSelecionado.gramatura_metro} g/m</span>
+                        <span className="risk-chip">{riscoSelecionado.peso_medio_gramas_peca} g/peça</span>
+                        <span className="risk-chip">{riscoSelecionado.paginas_count} páginas</span>
+                        {riscoSelecionado.tem_distribuicao_dupla && <span className="risk-chip accent">Dupla</span>}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <span className="risk-picker-kicker">Escolha o risco que alimenta a distribuição</span>
+                      <strong className="risk-picker-title">Selecione um risco</strong>
+                      <span className="risk-picker-subtitle">{riscosDisponiveis.length} riscos disponíveis</span>
+                    </>
+                  )}
+                </div>
+                <span className="risk-picker-chevron">{isRiskPickerOpen ? '▴' : '▾'}</span>
+              </button>
+
+              {isRiskPickerOpen && (
+                <div className="risk-picker-panel">
+                  <div className="risk-picker-search-row">
+                    <input
+                      type="text"
+                      value={riskSearch}
+                      onChange={(e) => setRiskSearch(e.target.value)}
+                      placeholder="Buscar por arquivo, referência, gramatura ou média/peça"
+                      className="form-control risk-picker-search"
+                      autoFocus
+                    />
+                  </div>
+
+                  <div className="risk-picker-list" role="listbox" aria-label="Lista de riscos de corte">
+                    <button
+                      type="button"
+                      className={`risk-option ${!riscoSelecionado ? 'selected' : ''}`}
+                      onClick={() => handleSelecionarRisco(null)}
+                    >
+                      <div className="risk-option-main">
+                        <strong className="risk-option-title">Sem risco selecionado</strong>
+                        <span className="risk-option-subtitle">Volta o campo para o estado inicial</span>
+                      </div>
+                    </button>
+
+                    {riscosFiltrados.length > 0 ? riscosFiltrados.map((risco) => {
+                      const identificacao = quebrarNomeRisco(risco.nome)
+                      const isSelected = riscoSelecionado?.id === risco.id
+
+                      return (
+                        <button
+                          key={risco.id}
+                          type="button"
+                          className={`risk-option ${isSelected ? 'selected' : ''}`}
+                          onClick={() => handleSelecionarRisco(risco.id)}
+                        >
+                          <div className="risk-option-main">
+                            <div className="risk-option-header">
+                              <strong className="risk-option-title">{identificacao.arquivo}</strong>
+                              {isSelected && <span className="risk-option-badge">Selecionado</span>}
+                            </div>
+                            <span className="risk-option-subtitle">{identificacao.referencia || 'Sem referência complementar'}</span>
+                            <div className="risk-option-meta">
+                              <span className="risk-chip">{risco.gramatura_metro} g/m</span>
+                              <span className="risk-chip">{risco.peso_medio_gramas_peca} g/peça</span>
+                              <span className="risk-chip">{risco.paginas_count} páginas</span>
+                              {risco.tem_distribuicao_dupla && <span className="risk-chip accent">Distribuição dupla</span>}
+                            </div>
+                          </div>
+                        </button>
+                      )
+                    }) : (
+                      <div className="risk-picker-empty">
+                        Nenhum risco encontrado para “{riskSearch}”.
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
             <small className="form-hint">
-              ⭐ = Possui distribuição dupla (mais eficiente)
+              Os dados agora ficam separados por contexto: identificação no topo e métricas em chips logo abaixo.
             </small>
           </div>
 
@@ -672,6 +810,10 @@ function Distribuicao(): React.JSX.Element {
                 <div className="info-item">
                   <span className="info-label">Gramatura:</span>
                   <span className="info-value">{riscoSelecionado.gramatura_metro} g/m</span>
+                </div>
+                <div className="info-item">
+                  <span className="info-label">Média/Peça:</span>
+                  <span className="info-value">{riscoSelecionado.peso_medio_gramas_peca} g/peça</span>
                 </div>
                 <div className="info-item">
                   <span className="info-label">Páginas:</span>
@@ -937,22 +1079,27 @@ function Distribuicao(): React.JSX.Element {
     const comparacaoItems = ordenarTamanhos(Object.keys(varianteAtiva.demanda_original))
       .map((tamanho) => {
         const demandado = varianteAtiva.demanda_original[tamanho]
-        const produzido = varianteAtiva.distribuicao_final[tamanho] || 0
+        const possivel = varianteAtiva.distribuicao_final[tamanho] || 0
+        const planoCorte = varianteAtiva.producao_plano_corte[tamanho] || 0
         const percentualMix = totalDemandado > 0 ? (demandado / totalDemandado) * 100 : 0
-        const diferenca = produzido - demandado
-        const atendido = produzido >= demandado
+        const diferenca = planoCorte - demandado
+        const possivelAtende = possivel >= demandado
+        const planoAtende = planoCorte >= demandado
 
         return {
           tamanho,
           demandado,
-          produzido,
+          possivel,
+          planoCorte,
           percentualMix,
           diferenca,
-          atendido
+          possivelAtende,
+          planoAtende
         }
       })
 
-    const totalProduzido = Object.values(varianteAtiva.distribuicao_final).reduce((sum, q) => sum + q, 0)
+    const totalPossivel = Object.values(varianteAtiva.distribuicao_final).reduce((sum, q) => sum + q, 0)
+    const totalPlanoCorte = Object.values(varianteAtiva.producao_plano_corte).reduce((sum, q) => sum + q, 0)
     const metodoBadge = (() => {
       if (varianteAtiva.metodo_calculo === 'consumo_folha' || varianteAtiva.metodo_calculo === 'gramatura_real') {
         return {
@@ -1010,7 +1157,7 @@ function Distribuicao(): React.JSX.Element {
               <div className="resumo-item resumo-item-destaque">
                 <span className="resumo-label">Total de Peças:</span>
                 <span className="resumo-value highlight">
-                  {Object.values(resultado.consolidado_final.producao_total).reduce((s, v) => s + v, 0).toLocaleString('pt-BR')}
+                  {Object.values(resultado.consolidado_final.producao_plano_corte_total).reduce((s, v) => s + v, 0).toLocaleString('pt-BR')}
                 </span>
               </div>
               <div className="resumo-item resumo-item-destaque">
@@ -1051,11 +1198,40 @@ function Distribuicao(): React.JSX.Element {
                     <td className="col-total"><strong>{Object.values(resultado.demanda_original).reduce((s, v) => s + v, 0)}</strong></td>
                   </tr>
                   <tr>
-                    <td className="col-metrica"><strong>Produção Total</strong></td>
+                    <td className="col-metrica"><strong>Possível</strong></td>
                     {ordenarTamanhos(Object.keys(resultado.consolidado_final.producao_total)).map(t => (
                       <td key={t} className="col-valor">{resultado.consolidado_final!.producao_total[t]}</td>
                     ))}
                     <td className="col-total"><strong>{Object.values(resultado.consolidado_final.producao_total).reduce((s, v) => s + v, 0)}</strong></td>
+                  </tr>
+                  <tr>
+                    <td className="col-metrica"><strong>Plano de Corte</strong></td>
+                    {ordenarTamanhos(Object.keys(resultado.consolidado_final.producao_plano_corte_total)).map(t => (
+                      <td key={t} className="col-valor">{resultado.consolidado_final!.producao_plano_corte_total[t]}</td>
+                    ))}
+                    <td className="col-total"><strong>{Object.values(resultado.consolidado_final.producao_plano_corte_total).reduce((s, v) => s + v, 0)}</strong></td>
+                  </tr>
+                  <tr>
+                    <td className="col-metrica"><strong>Diferença</strong></td>
+                    {ordenarTamanhos(Object.keys(resultado.demanda_original)).map(t => {
+                      const diferenca = (resultado.consolidado_final?.producao_plano_corte_total[t] || 0) - (resultado.demanda_original[t] || 0)
+                      return (
+                        <td key={t} className="col-valor">
+                          {diferenca > 0 && '+'}{diferenca}
+                        </td>
+                      )
+                    })}
+                    <td className="col-total">
+                      <strong>
+                        {(() => {
+                          const diferencaTotal = Object.keys(resultado.demanda_original).reduce(
+                            (sum, tamanho) => sum + ((resultado.consolidado_final?.producao_plano_corte_total[tamanho] || 0) - (resultado.demanda_original[tamanho] || 0)),
+                            0
+                          )
+                          return <>{diferencaTotal > 0 && '+'}{diferencaTotal}</>
+                        })()}
+                      </strong>
+                    </td>
                   </tr>
                 </tbody>
               </table>
@@ -1070,7 +1246,7 @@ function Distribuicao(): React.JSX.Element {
             <div className="status-content">
               <h3>{varianteAtiva.viavel ? 'Tecido Suficiente' : 'Tecido Insuficiente — Redistribuição Aplicada'}</h3>
               <p style={{ margin: '0.25rem 0' }}>
-                <strong>{totalProduzido.toLocaleString('pt-BR')}</strong> peças
+                <strong>{totalPlanoCorte.toLocaleString('pt-BR')}</strong> peças no plano
                 {' · '}<strong>{varianteAtiva.kg_gasto.toFixed(2)}</strong> kg gastos
                 {' · '}<strong>{varianteAtiva.kg_sobrando.toFixed(2)}</strong> kg sobrando
                 {' · '}{percentualUtilizado}% utilização
@@ -1171,7 +1347,7 @@ function Distribuicao(): React.JSX.Element {
               >
                 {variante.title}
                 <span style={{ display: 'block', fontSize: '0.75rem', fontWeight: 400, color: 'var(--text-secondary, #6c757d)' }}>
-                  {Object.values(variante.distribuicao_final).reduce((s, v) => s + v, 0)} peças · {variante.kg_gasto.toFixed(2)} kg
+                  {Object.values(variante.producao_plano_corte).reduce((s, v) => s + v, 0)} peças no plano · {variante.kg_gasto.toFixed(2)} kg
                 </span>
               </button>
             ))}
@@ -1244,21 +1420,38 @@ function Distribuicao(): React.JSX.Element {
                   ))}
                   <td className="col-total"><strong>100%</strong></td>
                 </tr>
-                <tr className={comparacaoItems.some(item => !item.atendido) ? 'row-nao-atendido' : ''}>
+                <tr className={comparacaoItems.some(item => !item.possivelAtende) ? 'row-nao-atendido' : ''}>
                   <td className="col-metrica"><strong>Possível</strong></td>
                   {comparacaoItems.map((item) => (
                     <td
                       key={item.tamanho}
-                      className={`col-valor ${!item.atendido ? 'valor-reduzido' : 'valor-ok'}`}
+                      className={`col-valor ${!item.possivelAtende ? 'valor-reduzido' : 'valor-ok'}`}
                     >
-                      {item.produzido}
-                      {!item.atendido && (
+                      {item.possivel}
+                      {!item.possivelAtende && (
                         <span className="reducao-icon" title="Quantidade reduzida por falta de tecido">⚠️</span>
                       )}
                     </td>
                   ))}
-                  <td className={`col-total ${totalProduzido < totalDemandado ? 'valor-reduzido' : 'valor-ok'}`}>
-                    <strong>{totalProduzido}</strong>
+                  <td className={`col-total ${totalPossivel < totalDemandado ? 'valor-reduzido' : 'valor-ok'}`}>
+                    <strong>{totalPossivel}</strong>
+                  </td>
+                </tr>
+                <tr className={comparacaoItems.some(item => !item.planoAtende) ? 'row-nao-atendido' : ''}>
+                  <td className="col-metrica"><strong>Plano de corte</strong></td>
+                  {comparacaoItems.map((item) => (
+                    <td
+                      key={item.tamanho}
+                      className={`col-valor ${!item.planoAtende ? 'valor-reduzido' : 'valor-ok'}`}
+                    >
+                      {item.planoCorte}
+                      {!item.planoAtende && (
+                        <span className="reducao-icon" title="Produção real do plano abaixo do desejado">⚠️</span>
+                      )}
+                    </td>
+                  ))}
+                  <td className={`col-total ${totalPlanoCorte < totalDemandado ? 'valor-reduzido' : 'valor-ok'}`}>
+                    <strong>{totalPlanoCorte}</strong>
                   </td>
                 </tr>
                 <tr>
@@ -1271,10 +1464,10 @@ function Distribuicao(): React.JSX.Element {
                       {item.diferenca > 0 && '+'}{item.diferenca}
                     </td>
                   ))}
-                  <td className={`col-total ${(totalProduzido - totalDemandado) < 0 ? 'diferenca-negativa' : 'diferenca-positiva'}`}>
+                  <td className={`col-total ${(totalPlanoCorte - totalDemandado) < 0 ? 'diferenca-negativa' : 'diferenca-positiva'}`}>
                     <strong>
-                      {totalProduzido - totalDemandado > 0 && '+'}
-                      {totalProduzido - totalDemandado}
+                      {totalPlanoCorte - totalDemandado > 0 && '+'}
+                      {totalPlanoCorte - totalDemandado}
                     </strong>
                   </td>
                 </tr>
@@ -1288,8 +1481,8 @@ function Distribuicao(): React.JSX.Element {
               <div className="alerta-content">
                 <strong>Redistribuição Proporcional Aplicada</strong>
                 <p>
-                  O sistema manteve o mix (proporção) original de tamanhos,
-                  reduzindo proporcionalmente as quantidades para caber no tecido disponível.
+                  O sistema manteve o mix original na linha "Possível" e a linha "Plano de corte"
+                  mostra a produção real que cabe no tecido disponível.
                 </p>
               </div>
             </div>

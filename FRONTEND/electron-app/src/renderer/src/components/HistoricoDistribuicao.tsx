@@ -59,6 +59,7 @@ const criarVarianteHistoricoBase = (
   kg_gasto: item.kg_gasto,
   kg_sobrando: item.kg_sobrando,
   distribuicao_final: item.producao_tamanhos,
+  producao_plano_corte: item.producao_plano_corte_tamanhos ?? item.producao_tamanhos,
   demanda_original: item.demanda_tamanhos,
   riscos_utilizados: item.riscos_detalhados.map((risco) => ({
     numero_pagina: risco.numero_pagina,
@@ -202,18 +203,26 @@ function HistoricoDistribuicao(): React.JSX.Element {
     ? Math.min(activeVariantIndex, variantesDetalhe.length - 1)
     : 0
   const varianteAtiva = variantesDetalhe.length > 0 ? variantesDetalhe[indiceVarianteAtiva] : null
+  const totalDemandadoDetalhe = varianteAtiva
+    ? Object.values(varianteAtiva.demanda_original).reduce((sum, quantidade) => sum + quantidade, 0)
+    : 0
   const comparacaoDetalhe = varianteAtiva
     ? ordenarTamanhos(Object.keys(varianteAtiva.demanda_original)).map((tamanho) => {
         const demandado = varianteAtiva.demanda_original[tamanho] || 0
-        const produzido = varianteAtiva.distribuicao_final[tamanho] || 0
+        const possivel = varianteAtiva.distribuicao_final[tamanho] || 0
+        const planoCorte = varianteAtiva.producao_plano_corte[tamanho] || 0
         return {
           tamanho,
           demandado,
-          produzido,
-          diferenca: produzido - demandado
+          possivel,
+          planoCorte,
+          percentualMix: totalDemandadoDetalhe > 0 ? (demandado / totalDemandadoDetalhe) * 100 : 0,
+          diferenca: planoCorte - demandado
         }
       })
     : []
+  const totalPossivelDetalhe = comparacaoDetalhe.reduce((sum, item) => sum + item.possivel, 0)
+  const totalPlanoCorteDetalhe = comparacaoDetalhe.reduce((sum, item) => sum + item.planoCorte, 0)
 
   return (
     <div className="historico-distribuicao">
@@ -533,6 +542,12 @@ function HistoricoDistribuicao(): React.JSX.Element {
                     <section className="modal-section destaque">
                       <h4>📌 Consolidado Final da Estratégia</h4>
                       <div className="info-grid">
+                            <div className="info-item">
+                              <span className="info-label">Peças no Plano:</span>
+                              <span className="info-value">
+                                {Object.values(selectedItem.consolidado_final.producao_plano_corte_total).reduce((sum, quantidade) => sum + quantidade, 0)}
+                              </span>
+                            </div>
                         <div className="info-item">
                           <span className="info-label">Kg Gasto Total:</span>
                           <span className="info-value">{formatKg(selectedItem.consolidado_final.kg_gasto_total)}</span>
@@ -568,23 +583,43 @@ function HistoricoDistribuicao(): React.JSX.Element {
                         <td className="col-total">TOTAL</td>
                       </tr>
                       <tr>
-                        <td className="col-metrica">Demandado</td>
+                        <td className="col-metrica">Desejado</td>
                         {comparacaoDetalhe.map((item) => (
                           <td key={item.tamanho}>{item.demandado}</td>
                         ))}
                         <td className="col-total">
-                          {comparacaoDetalhe.reduce((sum, item) => sum + item.demandado, 0)}
+                          {totalDemandadoDetalhe}
                         </td>
                       </tr>
                       <tr>
-                        <td className="col-metrica">Produzido</td>
+                        <td className="col-metrica">Mix %</td>
                         {comparacaoDetalhe.map((item) => (
-                          <td key={item.tamanho} className={item.produzido < item.demandado ? 'text-warning' : ''}>
-                            {item.produzido}
+                          <td key={item.tamanho}>{item.percentualMix.toFixed(1)}%</td>
+                        ))}
+                        <td className="col-total">
+                          100%
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="col-metrica">Possível</td>
+                        {comparacaoDetalhe.map((item) => (
+                          <td key={item.tamanho} className={item.possivel < item.demandado ? 'text-warning' : 'text-success'}>
+                            {item.possivel}
                           </td>
                         ))}
                         <td className="col-total">
-                          {comparacaoDetalhe.reduce((sum, item) => sum + item.produzido, 0)}
+                          {totalPossivelDetalhe}
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="col-metrica">Plano de corte</td>
+                        {comparacaoDetalhe.map((item) => (
+                          <td key={item.tamanho} className={item.planoCorte < item.demandado ? 'text-warning' : 'text-success'}>
+                            {item.planoCorte}
+                          </td>
+                        ))}
+                        <td className="col-total">
+                          {totalPlanoCorteDetalhe}
                         </td>
                       </tr>
                       <tr className="row-diferenca">

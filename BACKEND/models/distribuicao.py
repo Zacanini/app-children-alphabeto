@@ -58,7 +58,11 @@ class DistribuicaoResumoConsolidado(BaseModel):
     """Resumo consolidado do resultado oficial quando há base + sobra."""
     producao_total: Dict[str, int] = Field(
         default_factory=dict,
-        description="Produção final consolidada por tamanho somando a variante base e a variante sobra"
+        description="Produção possível consolidada por tamanho somando a variante base e a variante sobra"
+    )
+    producao_plano_corte_total: Dict[str, int] = Field(
+        default_factory=dict,
+        description="Produção real consolidada do plano de corte somando a variante base e a variante sobra"
     )
     kg_gasto_total: float = Field(..., ge=0, description="Kg total gasto considerando todas as variantes salvas")
     kg_sobrando_total: float = Field(..., ge=0, description="Kg restante após aplicar a estratégia oficial")
@@ -87,7 +91,11 @@ class DistribuicaoVariante(BaseModel):
     kg_sobrando: float = Field(..., ge=0, description="Kg restantes ao final desta variante")
     distribuicao_final: Dict[str, int] = Field(
         default_factory=dict,
-        description="Produção final desta variante por tamanho"
+        description="Produção possível desta variante por tamanho após o ajuste proporcional"
+    )
+    producao_plano_corte: Dict[str, int] = Field(
+        default_factory=dict,
+        description="Produção real desta variante por tamanho conforme o plano de corte"
     )
     demanda_original: Dict[str, int] = Field(
         default_factory=dict,
@@ -165,7 +173,11 @@ class DistribuicaoResponse(BaseModel):
     kg_sobrando: float = Field(..., ge=0, description="Kg restante após produção")
     distribuicao_final: Dict[str, int] = Field(
         ..., 
-        description="Distribuição final por tamanho (pode ser ajustada)"
+        description="Distribuição possível por tamanho após o ajuste proporcional"
+    )
+    producao_plano_corte: Dict[str, int] = Field(
+        default_factory=dict,
+        description="Produção real por tamanho conforme o plano de corte"
     )
     demanda_original: Dict[str, int] = Field(
         ..., 

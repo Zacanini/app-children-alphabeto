@@ -2,7 +2,7 @@
 
 import sqlite3
 from datetime import datetime
-from typing import Dict, Iterable, List, Optional
+from typing import Dict, Iterable, List, Optional, Literal, cast
 
 from models.distribuicao import (
     DistribuicaoResponse,
@@ -109,7 +109,7 @@ CREATE INDEX IF NOT EXISTS idx_distribution_run_variant_alloc_page
 class DistributionRunRepository:
     """CRUD do histórico de distribuições com suporte a variantes relacionais."""
 
-    def __init__(self, db_path: str = None):
+    def __init__(self, db_path: Optional[str] = None):
         self.db_path = db_path or get_database_path()
         self._ensure_variant_schema()
 
@@ -143,7 +143,7 @@ class DistributionRunRepository:
         response: DistribuicaoResponse,
         risk_cut_id: int,
         page_id_map: Dict[int, int],
-        num_rolls: int = None,
+        num_rolls: Optional[int] = None,
         tare_per_roll_kg: float = 1.0,
     ) -> int:
         dados = DistribuicaoHistoricoCreate(
@@ -159,6 +159,7 @@ class DistributionRunRepository:
             percentual_utilizacao=self._calcular_percentual(response.kg_gasto, response.kg_ajustado),
             demanda_tamanhos=response.demanda_original,
             producao_tamanhos=response.distribuicao_final,
+            producao_plano_corte_tamanhos=response.producao_plano_corte,
             riscos_detalhados=self._converter_riscos_para_historico(response.riscos_utilizados),
             metodo_calculo=response.metodo_calculo,
             consumo_total_real=response.consumo_total_real,
@@ -211,6 +212,7 @@ class DistributionRunRepository:
                 ),
             )
             run_id = cur.lastrowid
+            assert run_id is not None
 
             source_ids: Dict[str, int] = {}
             for variante in sorted(variantes, key=lambda item: item.display_order):
@@ -282,6 +284,7 @@ class DistributionRunRepository:
             ),
         )
         variant_id = cur.lastrowid
+        assert variant_id is not None
 
         todos_tamanhos = set(variante.demanda_original.keys()) | set(variante.distribuicao_final.keys())
         for tamanho in todos_tamanhos:
@@ -490,6 +493,7 @@ class DistributionRunRepository:
                 display_order=1,
                 title='Distribuição Inicial',
                 description='Variante base sintetizada para compatibilidade',
+                source_variant_kind=None,
                 viavel=dados.viabilidade,
                 kg_disponivel_inicial=dados.kg_disponivel_inicial,
                 perda_tecido=dados.perda_tecido,
@@ -497,14 +501,22 @@ class DistributionRunRepository:
                 kg_gasto=dados.kg_gasto,
                 kg_sobrando=dados.kg_sobrando,
                 distribuicao_final=dados.producao_tamanhos,
+                producao_plano_corte=dados.producao_plano_corte_tamanhos or dados.producao_tamanhos,
                 demanda_original=dados.demanda_tamanhos,
                 riscos_utilizados=self._converter_historico_para_riscos(dados.riscos_detalhados),
                 total_chapas=dados.total_chapas,
                 houve_ajuste=not dados.viabilidade,
                 tipo_ajuste='redistribuicao_proporcional' if not dados.viabilidade else 'none',
+                gramatura_peca_inicial=None,
                 gramatura_peca_real=dados.media_real_gramatura,
+                mensagens=[],
+                plano_corte_aproximado=not dados.viabilidade,
+                kg_gasto_plano_corte=dados.kg_gasto,
+                consumo_real_por_tamanho=None,
                 consumo_total_real=dados.consumo_total_real,
                 metodo_calculo=dados.metodo_calculo,
+                pecas_possiveis_media=None,
+                gramatura_real_por_tamanho=None,
                 media_real_gramatura=dados.media_real_gramatura,
                 tem_pagina_dupla=dados.tem_pagina_dupla,
             )
@@ -527,6 +539,9 @@ class DistributionRunRepository:
                     distribuicao_produzida=producao,
                     kg_utilizado=risco.kg_utilizado,
                     gramatura_real=risco.gramatura_real or 0.01,
+                    gramatura_por_tamanho_pagina=None,
+                    largura=None,
+                    comprimento=None,
                 )
             )
         return riscos
@@ -553,6 +568,14 @@ class DistributionRunRepository:
         total: Dict[str, int] = {}
         for variante in variantes:
             for tamanho, quantidade in variante.distribuicao_final.items():
+                total[tamanho] = total.get(tamanho, 0) + quantidade
+        return total
+
+    @staticmethod
+    def _somar_producao_plano_variantes(variantes: List[DistribuicaoVariante]) -> Dict[str, int]:
+        total: Dict[str, int] = {}
+        for variante in variantes:
+            for tamanho, quantidade in variante.producao_plano_corte.items():
                 total[tamanho] = total.get(tamanho, 0) + quantidade
         return total
 
@@ -651,9 +674,11 @@ class DistributionRunRepository:
         if selected_strategy == 'base_plus_surplus' and has_surplus_variant:
             variantes_oficiais = variantes
             producao_tamanhos = self._somar_producao_variantes(variantes_oficiais)
+            producao_plano_corte_tamanhos = self._somar_producao_plano_variantes(variantes_oficiais)
             riscos_oficiais = self._agrupar_riscos_utilizados(variantes_oficiais)
             consolidado_final = DistribuicaoResumoConsolidado(
                 producao_total=producao_tamanhos,
+                producao_plano_corte_total=producao_plano_corte_tamanhos,
                 kg_gasto_total=row['used_kg'],
                 kg_sobrando_total=row['remaining_kg'],
                 total_chapas_total=row['total_sheets'],
@@ -663,11 +688,12 @@ class DistributionRunRepository:
                 sum((variant.consumo_total_real or 0.0) for variant in variantes_oficiais),
                 4,
             )
-            media_real_gramatura = self._calcular_media_real_total(row['used_kg'], producao_tamanhos)
+            media_real_gramatura = self._calcular_media_real_total(row['used_kg'], producao_plano_corte_tamanhos)
             tem_pagina_dupla = any(bool(variant.tem_pagina_dupla) for variant in variantes_oficiais)
         else:
             variante_principal = base_variant or variantes[0]
             producao_tamanhos = variante_principal.distribuicao_final
+            producao_plano_corte_tamanhos = variante_principal.producao_plano_corte
             riscos_oficiais = variante_principal.riscos_utilizados
             consolidado_final = None
             consumo_total_real = variante_principal.consumo_total_real
@@ -690,6 +716,7 @@ class DistributionRunRepository:
             percentual_utilizacao=row['utilization_percent'] or 0.0,
             demanda_tamanhos=demanda_tamanhos,
             producao_tamanhos=producao_tamanhos,
+            producao_plano_corte_tamanhos=producao_plano_corte_tamanhos,
             riscos_detalhados=self._converter_riscos_para_historico(riscos_oficiais),
             metodo_calculo=base_variant.metodo_calculo if base_variant else None,
             consumo_total_real=consumo_total_real,
@@ -737,6 +764,7 @@ class DistributionRunRepository:
         ).fetchall()
 
         riscos_utilizados: List[RiscoUtilizado] = []
+        producao_plano_corte: Dict[str, int] = {}
         tem_pagina_dupla = bool(variant_row['has_multi_size_page'])
         for alloc in alloc_rows:
             prod_size_rows = conn.execute(
@@ -754,6 +782,8 @@ class DistributionRunRepository:
             ).fetchall()
 
             prod_dict = {prod_row['size_code']: prod_row['produced_qty'] for prod_row in prod_size_rows}
+            for size_code, produced_qty in prod_dict.items():
+                producao_plano_corte[size_code] = producao_plano_corte.get(size_code, 0) + produced_qty
             tamanhos_por_chapa = {
                 page_row['size_code']: page_row['pieces_per_sheet']
                 for page_row in page_size_rows
@@ -791,12 +821,18 @@ class DistributionRunRepository:
             tem_pagina_dupla,
         )
 
+        for size_code in demanda.keys():
+            producao_plano_corte.setdefault(size_code, 0)
+
+        if not producao_plano_corte:
+            producao_plano_corte = dict(producao)
+
         return DistribuicaoVariante(
-            variant_kind=variant_row['variant_kind'],
+            variant_kind=cast(Literal['base', 'surplus'], variant_row['variant_kind']),
             display_order=variant_row['display_order'],
             title=variant_row['title'],
             description=variant_row['description'],
-            source_variant_kind=id_to_kind.get(variant_row['source_variant_id']),
+            source_variant_kind=cast(Optional[Literal['base', 'surplus']], id_to_kind.get(variant_row['source_variant_id'])),
             viavel=bool(variant_row['is_feasible']),
             kg_disponivel_inicial=variant_row['available_kg_initial'],
             perda_tecido=variant_row['loss_kg'],
@@ -804,6 +840,7 @@ class DistributionRunRepository:
             kg_gasto=variant_row['used_kg'],
             kg_sobrando=variant_row['remaining_kg'],
             distribuicao_final=producao,
+            producao_plano_corte=producao_plano_corte,
             demanda_original=demanda,
             riscos_utilizados=riscos_utilizados,
             total_chapas=variant_row['total_sheets'],
@@ -904,13 +941,23 @@ class DistributionRunRepository:
             )
 
         metodo_calculo = self._mapear_metodo_calculo(row['calculation_mode'], tem_pagina_dupla)
-        media_real_gramatura = self._calcular_media_real_total(row['used_kg'], producao) if tem_pagina_dupla else None
+        producao_plano_corte = {}
+        for risco in riscos_utilizados:
+            for tamanho, quantidade in risco.distribuicao_produzida.items():
+                producao_plano_corte[tamanho] = producao_plano_corte.get(tamanho, 0) + quantidade
+        for size_code in demanda.keys():
+            producao_plano_corte.setdefault(size_code, 0)
+        if not producao_plano_corte:
+            producao_plano_corte = dict(producao)
+
+        media_real_gramatura = self._calcular_media_real_total(row['used_kg'], producao_plano_corte) if tem_pagina_dupla else None
 
         variante_base = DistribuicaoVariante(
             variant_kind='base',
             display_order=1,
             title='Distribuição Inicial',
             description='Variante base reconstruída do histórico legado',
+            source_variant_kind=None,
             viavel=bool(row['is_feasible']),
             kg_disponivel_inicial=row['available_kg_initial'],
             perda_tecido=row['loss_kg'],
@@ -918,15 +965,21 @@ class DistributionRunRepository:
             kg_gasto=row['used_kg'],
             kg_sobrando=row['remaining_kg'],
             distribuicao_final=producao,
+            producao_plano_corte=producao_plano_corte,
             demanda_original=demanda,
             riscos_utilizados=riscos_utilizados,
             total_chapas=row['total_sheets'],
             houve_ajuste=(row['adjustment_type'] or 'none') != 'none',
             tipo_ajuste=row['adjustment_type'],
+            gramatura_peca_inicial=None,
             gramatura_peca_real=media_real_gramatura,
+            mensagens=[],
+            plano_corte_aproximado=(row['adjustment_type'] or 'none') != 'none',
             kg_gasto_plano_corte=row['used_kg'],
+            consumo_real_por_tamanho=None,
             consumo_total_real=row['used_kg'],
             metodo_calculo=metodo_calculo,
+            pecas_possiveis_media=None,
             gramatura_real_por_tamanho=gramatura_real_por_tamanho or None,
             media_real_gramatura=media_real_gramatura,
             tem_pagina_dupla=tem_pagina_dupla,
@@ -946,6 +999,7 @@ class DistributionRunRepository:
             percentual_utilizacao=row['utilization_percent'] or 0.0,
             demanda_tamanhos=demanda,
             producao_tamanhos=producao,
+            producao_plano_corte_tamanhos=producao_plano_corte,
             riscos_detalhados=self._converter_riscos_para_historico(riscos_utilizados),
             metodo_calculo=metodo_calculo,
             consumo_total_real=row['used_kg'],

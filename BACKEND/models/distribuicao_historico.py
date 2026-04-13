@@ -40,7 +40,11 @@ class DistribuicaoHistoricoCreate(BaseModel):
     
     # Dados JSON
     demanda_tamanhos: dict[str, int] = Field(..., description="Demanda por tamanho {tamanho: quantidade}")
-    producao_tamanhos: dict[str, int] = Field(..., description="Produção por tamanho {tamanho: quantidade}")
+    producao_tamanhos: dict[str, int] = Field(..., description="Produção possível por tamanho {tamanho: quantidade}")
+    producao_plano_corte_tamanhos: Optional[dict[str, int]] = Field(
+        None,
+        description="Produção real do plano de corte por tamanho {tamanho: quantidade}"
+    )
     riscos_detalhados: list[RiscoDetalhadoHistorico] = Field(..., description="Lista de riscos utilizados com detalhes")
     metodo_calculo: Optional[str] = Field(None, description="Método de cálculo usado no resultado salvo")
     consumo_total_real: Optional[float] = Field(None, description="Consumo total real em kg")
@@ -85,6 +89,7 @@ class DistribuicaoHistoricoResponse(BaseModel):
     # Dados JSON
     demanda_tamanhos: dict[str, int]
     producao_tamanhos: dict[str, int]
+    producao_plano_corte_tamanhos: Optional[dict[str, int]] = None
     riscos_detalhados: list[RiscoDetalhadoHistorico]
     metodo_calculo: Optional[str] = None
     consumo_total_real: Optional[float] = None

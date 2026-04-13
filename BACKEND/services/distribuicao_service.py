@@ -4,7 +4,7 @@ Implementa lógica de otimização de recursos e distribuição de tamanhos
 """
 
 import math
-from typing import Dict, List, Tuple, Optional
+from typing import Dict, List, Tuple, Optional, Literal
 from fastapi import Depends
 from models.distribuicao import (
     DistribuicaoRequest,
@@ -344,6 +344,7 @@ class DistribuicaoService:
                 distribuicao_produzida=tamanhos_produzidos,
                 kg_utilizado=kg_risco,
                 gramatura_real=gramatura_metro,
+                gramatura_por_tamanho_pagina=None,
                 largura=medida.LARGURA,
                 comprimento=medida.COMPRIMENTO
             ))
@@ -403,6 +404,7 @@ class DistribuicaoService:
                 distribuicao_produzida=tamanhos_produzidos,
                 kg_utilizado=kg_risco,
                 gramatura_real=gramatura_metro,
+                gramatura_por_tamanho_pagina=None,
                 largura=medida.LARGURA,
                 comprimento=medida.COMPRIMENTO
             ))
@@ -587,7 +589,9 @@ class DistribuicaoService:
                 'kg_gasto': 0.0,
                 'total_chapas': 0,
                 'viavel': False,
-                'demanda_restante': demanda_original.copy()
+                'demanda_restante': demanda_original.copy(),
+                'saldo_nao_alocado': demanda_original.copy(),
+                'producao_real': {t: 0 for t in demanda_original.keys()},
             }
         
         # Calcular demanda total
@@ -719,7 +723,7 @@ class DistribuicaoService:
                     if gram_por_tam:
                         for tam_str in alocacao.tamanhos_na_pagina.keys():
                             tam_int = int(tam_str) if isinstance(tam_str, str) else tam_str
-                            gram_val = gram_por_tam.get(tam_int, gram_por_tam.get(str(tam_str), gramatura_real_peca))
+                            gram_val = gram_por_tam.get(tam_int, gramatura_real_peca)
                             gram_tamanhos_pagina[str(tam_str)] = gram_val
 
                     # Gramatura ponderada da página (baseada na produção real)
@@ -734,10 +738,10 @@ class DistribuicaoService:
 
                 riscos_utilizados.append(RiscoUtilizado(
                     numero_pagina=alocacao.numero_pagina,
-                    tamanhos_na_pagina=alocacao.tamanhos_na_pagina,
+                    tamanhos_na_pagina={str(tamanho): quantidade for tamanho, quantidade in alocacao.tamanhos_na_pagina.items()},
                     eh_distribuicao_dupla=alocacao.tipo_pagina == TipoPagina.DUPLA,
                     quantidade_chapas=alocacao.chapas_alocadas,
-                    distribuicao_produzida=alocacao.producao_por_tamanho,
+                    distribuicao_produzida={str(tamanho): quantidade for tamanho, quantidade in alocacao.producao_por_tamanho.items()},
                     kg_utilizado=alocacao.kg_utilizado,
                     gramatura_real=gram_ponderada,
                     gramatura_por_tamanho_pagina=gram_tamanhos_pagina if gram_tamanhos_pagina else None,
@@ -779,9 +783,10 @@ class DistribuicaoService:
             'kg_gasto': kg_gasto_teorico,  # ← Usar kg TEÓRICO baseado nas peças
             'kg_gasto_plano_corte': kg_gasto_teorico,  # ← Agora é igual ao teórico
             'total_chapas': total_chapas,
-            'viavel': total_distribuido >= total_desejado and kg_gasto_teorico <= kg_disponivel_ajustado,
+            'viavel': not saldo_nao_alocado and total_distribuido >= total_desejado and kg_gasto_teorico <= kg_disponivel_ajustado,
             'plano_corte_aproximado': plano_corte_aproximado,
             'demanda_restante': {t: demanda_original[t] - quotas[t] for t in demanda_original},
+            'saldo_nao_alocado': saldo_nao_alocado,
             'producao_real': producao_real,
         }
     
@@ -899,11 +904,11 @@ class DistribuicaoService:
     @staticmethod
     def _response_para_variante(
         response: DistribuicaoResponse,
-        variant_kind: str,
+        variant_kind: Literal['base', 'surplus'],
         display_order: int,
         title: str,
         description: Optional[str] = None,
-        source_variant_kind: Optional[str] = None,
+        source_variant_kind: Optional[Literal['base', 'surplus']] = None,
     ) -> DistribuicaoVariante:
         return DistribuicaoVariante(
             variant_kind=variant_kind,
@@ -918,6 +923,7 @@ class DistribuicaoService:
             kg_gasto=response.kg_gasto,
             kg_sobrando=response.kg_sobrando,
             distribuicao_final=dict(response.distribuicao_final),
+            producao_plano_corte=dict(response.producao_plano_corte),
             demanda_original=dict(response.demanda_original),
             riscos_utilizados=list(response.riscos_utilizados),
             total_chapas=response.total_chapas,
@@ -946,10 +952,43 @@ class DistribuicaoService:
         )
 
     @staticmethod
+    def _normalizar_producao_por_tamanho(
+        referencia_tamanhos: Dict[str, int],
+        producao: Optional[Dict[str, int]],
+    ) -> Dict[str, int]:
+        normalizada: Dict[str, int] = {
+            str(tamanho): 0 for tamanho in referencia_tamanhos.keys()
+        }
+
+        if not producao:
+            return normalizada
+
+        for tamanho, quantidade in producao.items():
+            normalizada[str(tamanho)] = int(quantidade)
+
+        return normalizada
+
+    @staticmethod
+    def _somar_producao_riscos_utilizados(riscos_utilizados: List[RiscoUtilizado]) -> Dict[str, int]:
+        producao_total: Dict[str, int] = {}
+        for risco in riscos_utilizados:
+            for tamanho, quantidade in risco.distribuicao_produzida.items():
+                producao_total[tamanho] = producao_total.get(tamanho, 0) + quantidade
+        return producao_total
+
+    @staticmethod
     def _somar_producao_variantes(variantes: List[DistribuicaoVariante]) -> Dict[str, int]:
         producao_total: Dict[str, int] = {}
         for variante in variantes:
             for tamanho, quantidade in variante.distribuicao_final.items():
+                producao_total[tamanho] = producao_total.get(tamanho, 0) + quantidade
+        return producao_total
+
+    @staticmethod
+    def _somar_producao_plano_variantes(variantes: List[DistribuicaoVariante]) -> Dict[str, int]:
+        producao_total: Dict[str, int] = {}
+        for variante in variantes:
+            for tamanho, quantidade in variante.producao_plano_corte.items():
                 producao_total[tamanho] = producao_total.get(tamanho, 0) + quantidade
         return producao_total
 
@@ -1061,7 +1100,7 @@ class DistribuicaoService:
             tem_pagina_dupla=True,
         )
 
-        if resultado_completo['kg_gasto'] <= kg_disponivel_ajustado:
+        if resultado_completo['kg_gasto'] <= kg_disponivel_ajustado and not resultado_completo.get('saldo_nao_alocado'):
             return resultado_completo
 
         melhor_resultado = DistribuicaoService.redistribuir_proporcional(
@@ -1093,7 +1132,7 @@ class DistribuicaoService:
                 tem_pagina_dupla=True,
             )
 
-            if candidato['kg_gasto'] <= kg_disponivel_ajustado:
+            if candidato['kg_gasto'] <= kg_disponivel_ajustado and not candidato.get('saldo_nao_alocado'):
                 melhor_resultado = candidato
                 minimo = meio + 1
             else:
@@ -1276,21 +1315,30 @@ class DistribuicaoService:
                 resultado['riscos_utilizados']
             )
 
+            producao_plano_corte = DistribuicaoService._normalizar_producao_por_tamanho(
+                request.demanda_tamanhos,
+                resultado.get('producao_real'),
+            )
             total_redistribuido = sum(resultado['distribuicao_final'].values())
-            print(f"[DEBUG] Resultado fluxo unificado: {total_redistribuido} pecas, {consumo_total_real:.2f} kg")
+            total_plano_corte = sum(producao_plano_corte.values())
+            print(
+                f"[DEBUG] Resultado fluxo unificado: {total_redistribuido} pecas possiveis, "
+                f"{total_plano_corte} pecas no plano, {consumo_total_real:.2f} kg"
+            )
 
-            if total_redistribuido < demanda_total:
+            if total_plano_corte < demanda_total:
                 tipo_ajuste = "redistribuicao_proporcional"
                 houve_ajuste = True
                 mensagens.append(
-                    f"[ATENCAO] Escassez no plano por folha: {demanda_total} desejadas, {total_redistribuido} possíveis"
+                    f"[ATENCAO] Escassez no plano por folha: {demanda_total} desejadas, "
+                    f"{total_redistribuido} possíveis pelo mix e {total_plano_corte} no plano de corte"
                 )
                 mensagens.append(
                     f"[INFO] Consumo total real recalculado por folha: {consumo_total_real:.2f} kg de {kg_ajustado:.2f} kg"
                 )
             else:
                 mensagens.append(
-                    f"[OK] Consumo total real por folha: {consumo_total_real:.2f} kg (cabe no tecido disponível)"
+                    f"[OK] Consumo total real por folha: {consumo_total_real:.2f} kg (plano produz {total_plano_corte} peças)"
                 )
         else:
             # ==================================================================
@@ -1342,13 +1390,25 @@ class DistribuicaoService:
         # VERIFICAÇÃO FINAL E RESPONSE
         # ========================================================================
 
-        total_produzido_final = sum(resultado['distribuicao_final'].values())
-        viavel_final = total_produzido_final >= demanda_total and resultado['kg_gasto'] <= kg_ajustado
+        producao_plano_corte = DistribuicaoService._normalizar_producao_por_tamanho(
+            request.demanda_tamanhos,
+            resultado.get('producao_real')
+            or DistribuicaoService._somar_producao_riscos_utilizados(resultado['riscos_utilizados']),
+        )
+        total_produzido_estimado = sum(resultado['distribuicao_final'].values())
+        total_produzido_plano = sum(producao_plano_corte.values())
+        viavel_final = total_produzido_plano >= demanda_total and resultado['kg_gasto'] <= kg_ajustado
 
         if viavel_final:
             mensagens.append("[SUCESSO] Distribuicao viavel! Producao pode ser realizada.")
         else:
             mensagens.append("[ATENCAO] Tecido insuficiente para atender toda a demanda")
+
+        if total_produzido_plano != total_produzido_estimado:
+            mensagens.append(
+                f"[INFO] Mix ajustado indica {total_produzido_estimado} peças possíveis, "
+                f"mas o plano de corte produz {total_produzido_plano} peças."
+            )
 
         kg_sobrando = max(0, kg_ajustado - resultado['kg_gasto'])
 
@@ -1370,6 +1430,7 @@ class DistribuicaoService:
             kg_gasto=resultado['kg_gasto'],
             kg_sobrando=kg_sobrando,
             distribuicao_final=resultado['distribuicao_final'],
+            producao_plano_corte=producao_plano_corte,
             demanda_original=request.demanda_tamanhos,
             riscos_utilizados=resultado['riscos_utilizados'],
             total_chapas=resultado['total_chapas'],
@@ -1419,7 +1480,7 @@ class DistribuicaoService:
             or base_response.gramatura_peca_real
             or DistribuicaoService._calcular_media_real_da_distribuicao(
                 base_response.kg_gasto,
-                base_response.distribuicao_final,
+                base_response.producao_plano_corte,
             )
             or risco.peso_medio_gramas_peca
         )
@@ -1471,7 +1532,7 @@ class DistribuicaoService:
         )
         surplus_variant.tipo_ajuste = 'redistribuicao_sobra'
 
-        total_surplus_produzido = sum(surplus_variant.distribuicao_final.values())
+        total_surplus_produzido = sum(surplus_variant.producao_plano_corte.values())
         if total_surplus_produzido <= 0 or surplus_variant.kg_gasto <= 0:
             base_response.mensagens.append(
                 '[INFO] Redistribuição da sobra não gerou produção adicional aproveitável; mantendo somente a distribuição base.'
@@ -1480,6 +1541,7 @@ class DistribuicaoService:
 
         variantes = [base_variant, surplus_variant]
         producao_consolidada = DistribuicaoService._somar_producao_variantes(variantes)
+        producao_plano_corte_consolidada = DistribuicaoService._somar_producao_plano_variantes(variantes)
         riscos_consolidados = DistribuicaoService._agrupar_riscos_variantes(variantes)
         consumo_real_por_tamanho_total = DistribuicaoService._somar_consumo_por_tamanho(variantes)
         gramatura_real_por_tamanho_total = (
@@ -1499,10 +1561,15 @@ class DistribuicaoService:
             )
         media_real_total = DistribuicaoService._calcular_media_real_da_distribuicao(
             kg_gasto_total,
-            producao_consolidada,
+            producao_plano_corte_consolidada,
+        )
+        viavel_consolidado = (
+            sum(producao_plano_corte_consolidada.values()) >= sum(request.demanda_tamanhos.values())
+            and kg_gasto_total <= base_response.kg_ajustado
         )
         consolidado_final = DistribuicaoResumoConsolidado(
             producao_total=producao_consolidada,
+            producao_plano_corte_total=producao_plano_corte_consolidada,
             kg_gasto_total=kg_gasto_total,
             kg_sobrando_total=surplus_variant.kg_sobrando,
             total_chapas_total=total_chapas_total,
@@ -1518,13 +1585,14 @@ class DistribuicaoService:
         )
 
         return DistribuicaoResponse(
-            viavel=base_response.viavel,
+            viavel=viavel_consolidado,
             kg_disponivel_inicial=base_response.kg_disponivel_inicial,
             perda_tecido=base_response.perda_tecido,
             kg_ajustado=base_response.kg_ajustado,
             kg_gasto=kg_gasto_total,
             kg_sobrando=surplus_variant.kg_sobrando,
             distribuicao_final=producao_consolidada,
+            producao_plano_corte=producao_plano_corte_consolidada,
             demanda_original=request.demanda_tamanhos,
             riscos_utilizados=riscos_consolidados,
             total_chapas=total_chapas_total,
