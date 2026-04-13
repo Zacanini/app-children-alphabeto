@@ -2268,36 +2268,99 @@
 /* ===== CARDS SIMPLIFICADOS DO PLANO DE CORTE ===== */
 
 .risco-card-simplificado {
+  display: flex;
+  flex-direction: column;
   border: 1px solid var(--border-color, #e0e0e0);
-  border-radius: 10px;
+  border-radius: 12px;
   overflow: hidden;
   background: var(--card-bg, #fff);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-  transition: box-shadow 0.2s ease;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+  transition: box-shadow 0.25s ease, transform 0.25s ease;
+}
+
+.risco-card-simplificado .risco-tabela-simples {
+  flex: 1;
+}
+
+.risco-card-simplificado .risco-stats-footer {
+  margin-top: auto;
 }
 
 .risco-card-simplificado:hover {
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1);
+  transform: translateY(-1px);
 }
 
 [data-theme="dark"] .risco-card-simplificado {
-  border-color: rgba(255, 255, 255, 0.1);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 }
 
 [data-theme="dark"] .risco-card-simplificado:hover {
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
 }
 
 .risco-card-header-simples {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.75rem 1rem;
+  padding: 0.65rem 1rem;
   background: var(--primary, #667eea);
   color: white;
-  font-size: 1.05rem;
+  font-size: 1rem;
   font-weight: 600;
+}
+
+/* Footer com stats em pills retangulares largos */
+.risco-stats-footer {
+  display: flex;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--border-color, #e0e0e0);
+  background: rgba(128, 128, 128, 0.03);
+}
+
+[data-theme="dark"] .risco-stats-footer {
+  border-top-color: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.stat-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 1.25rem;
+  border-radius: 20px;
+  background: rgba(102, 126, 234, 0.08);
+  min-width: 120px;
+  justify-content: center;
+}
+
+[data-theme="dark"] .stat-pill {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.stat-pill .stat-label {
+  font-size: 0.78rem;
+  color: var(--text-secondary, #6c757d);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+[data-theme="dark"] .stat-pill .stat-label {
+  color: #90A4AE;
+}
+
+.stat-pill .stat-valor {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-color, #333);
+}
+
+[data-theme="dark"] .stat-pill .stat-valor {
+  color: #FFFFFF;
 }
 
 .risco-numero {
@@ -2322,22 +2385,24 @@
 .risco-tabela-simples {
   width: 100%;
   border-collapse: collapse;
-  font-size: 1rem;
+  font-size: 0.95rem;
 }
 
 .risco-tabela-simples th {
-  background: rgba(128, 128, 128, 0.08);
-  padding: 0.6rem 1rem;
+  background: rgba(128, 128, 128, 0.06);
+  padding: 0.55rem 1rem;
   text-align: left;
-  font-size: 0.9rem;
+  font-size: 0.8rem;
   font-weight: 600;
   color: var(--text-secondary, #6c757d);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
   border-bottom: 1px solid var(--border-color, #e0e0e0);
 }
 
 [data-theme="dark"] .risco-tabela-simples th {
-  background: rgba(255, 255, 255, 0.05);
-  color: #B0BEC5;
+  background: rgba(255, 255, 255, 0.04);
+  color: #90A4AE;
 }
 
 [data-theme="dark"] .risco-tabela-simples td {
@@ -2349,21 +2414,25 @@
 }
 
 .risco-tabela-simples td {
-  padding: 0.6rem 1rem;
-  border-bottom: 1px solid rgba(128, 128, 128, 0.1);
-  font-size: 1rem;
+  padding: 0.55rem 1rem;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.07);
+  font-size: 0.95rem;
   color: var(--text-color, #333);
+}
+
+.risco-tabela-simples tbody tr:last-child td {
+  border-bottom: none;
 }
 
 .risco-tabela-simples .tam-destaque {
   font-weight: 700;
-  font-size: 1.1rem;
+  font-size: 1.05rem;
 }
 
 .risco-tabela-simples .pecas-destaque {
   font-weight: 700;
   color: var(--success, #28a745);
-  font-size: 1.1rem;
+  font-size: 1.05rem;
 }
 
 .risco-tabela-simples .gram-destaque {
@@ -2380,7 +2449,7 @@
   color: #64B5F6;
 }
 
-/* Footer do card com estatísticas */
+/* Legacy footer — kept for backward compat */
 .risco-resumo-simples {
   display: flex;
   justify-content: space-around;
@@ -2523,13 +2592,23 @@
 /* Grid responsivo para cards simplificados */
 .riscos-detalhes-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
   gap: 1rem;
 }
 
 @media (max-width: 480px) {
   .riscos-detalhes-grid {
     grid-template-columns: 1fr;
+  }
+
+  .risco-stats-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.4rem;
+  }
+
+  .stat-pill {
+    min-width: unset;
   }
 
   .risco-resumo-simples {

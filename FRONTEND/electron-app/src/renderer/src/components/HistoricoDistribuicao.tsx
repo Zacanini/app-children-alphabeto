@@ -283,7 +283,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
               <col className="col-kg" />
               <col className="col-kg" />
               <col className="col-kg" />
-              <col className="col-chapas" />
+              <col className="col-folhas" />
               <col className="col-estrategia" />
               <col className="col-viabilidade" />
               <col className="col-utilizacao" />
@@ -297,7 +297,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
                 <th>Kg Disp.</th>
                 <th>Kg Gasto</th>
                 <th>Kg Sobra</th>
-                <th>Chapas</th>
+                <th>Folhas</th>
                 <th>Estratégia</th>
                 <th>Viabil.</th>
                 <th>Util.</th>
@@ -394,7 +394,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
                     <span className="info-value">{formatarData(selectedItem.data_criacao)}</span>
                   </div>
                   <div className="info-item">
-                    <span className="info-label">Total Chapas:</span>
+                    <span className="info-label">Total Folhas:</span>
                     <span className="info-value">{selectedItem.total_chapas}</span>
                   </div>
                   <div className="info-item">
@@ -445,7 +445,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
                           onClick={() => setActiveVariantIndex(index)}
                         >
                           <span className="variant-pill-title">{variante.title}</span>
-                          <span className="variant-pill-meta">{variante.kg_gasto.toFixed(2)} kg • {variante.total_chapas} chapas</span>
+                          <span className="variant-pill-meta">{variante.kg_gasto.toFixed(2)} kg • {variante.total_chapas} folhas</span>
                         </button>
                       ))}
                     </div>
@@ -582,7 +582,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
                           <span className="info-value">{formatKg(selectedItem.consolidado_final.kg_sobrando_total)}</span>
                         </div>
                         <div className="info-item">
-                          <span className="info-label">Chapas Totais:</span>
+                          <span className="info-label">Folhas Totais:</span>
                           <span className="info-value">{selectedItem.consolidado_final.total_chapas_total}</span>
                         </div>
                         <div className="info-item">
@@ -716,7 +716,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
                             <line x1="14.47" y1="14.48" x2="20" y2="20"/>
                             <line x1="8.12" y1="8.12" x2="12" y2="12"/>
                           </svg>
-                          <span>PEÇAS POR CHAPA:</span>
+                          <span>PEÇAS POR FOLHA:</span>
                         </div>
                         <div className="corte-tamanhos">
                           {ordenarTamanhos(Object.keys(risco.tamanhos_na_pagina)).map((tamanho) => (
@@ -733,7 +733,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
                             <line x1="12" y1="17" x2="12" y2="21"/>
                           </svg>
                           <div className="info-content">
-                            <span className="risco-label">Chapas</span>
+                            <span className="risco-label">Folhas</span>
                             <span className="risco-value">{risco.quantidade_chapas}</span>
                           </div>
                         </div>

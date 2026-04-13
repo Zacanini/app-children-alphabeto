@@ -129,7 +129,7 @@ export function Etapa3Resultado(): React.JSX.Element {
               <span className="resumo-value">{resultado.consolidado_final.kg_sobrando_total.toFixed(2)} kg</span>
             </div>
             <div className="resumo-item">
-              <span className="resumo-label">Chapas Totais:</span>
+              <span className="resumo-label">Folhas Totais:</span>
               <span className="resumo-value">{resultado.consolidado_final.total_chapas_total}</span>
             </div>
             <div className="resumo-item">
@@ -467,7 +467,7 @@ export function Etapa3Resultado(): React.JSX.Element {
             <span className="resumo-value">{varianteAtiva.kg_sobrando.toFixed(2)} kg</span>
           </div>
           <div className="resumo-item">
-            <span className="resumo-label">Chapas:</span>
+            <span className="resumo-label">Folhas:</span>
             <span className="resumo-value">
               {varianteAtiva.total_chapas}
               {varianteAtiva.plano_corte_aproximado && <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}> (aprox.)</span>}
@@ -574,7 +574,7 @@ export function Etapa3Resultado(): React.JSX.Element {
                     <thead>
                       <tr>
                         <th>Tamanho</th>
-                        <th>Peças/Chapa</th>
+                        <th>Peças/Folha</th>
                         <th>Produzidas</th>
                       </tr>
                     </thead>
@@ -591,12 +591,12 @@ export function Etapa3Resultado(): React.JSX.Element {
                     </tbody>
                   </table>
 
-                  <div className="risco-resumo-simples">
-                    <div className="resumo-stat">
-                      <span className="stat-label">Chapas</span>
+                  <div className="risco-stats-footer">
+                    <div className="stat-pill">
+                      <span className="stat-label">Folhas</span>
                       <span className="stat-valor">{risco.quantidade_chapas}</span>
                     </div>
-                    <div className="resumo-stat">
+                    <div className="stat-pill">
                       <span className="stat-label">Kg Utilizado</span>
                       <span className="stat-valor">{risco.kg_utilizado.toFixed(2)}</span>
                     </div>
