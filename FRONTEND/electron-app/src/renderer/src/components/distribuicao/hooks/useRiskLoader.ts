@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import distribuicaoService from '../../../services/distribuicao.service'
 import { useDistribuicao } from '../../../contexts/DistribuicaoContext'
+import { ordenarTamanhos } from '../utils'
 
 export function useRiskLoader() {
   const {
@@ -90,15 +91,7 @@ export function useRiskLoader() {
         }
       })
 
-      // Ordenar tamanhos: numéricos primeiro, depois alfabéticos
-      const tamanhosArray = Array.from(tamanhosSet).sort((a, b) => {
-        const aNum = parseInt(a)
-        const bNum = parseInt(b)
-        if (!isNaN(aNum) && !isNaN(bNum)) {
-          return aNum - bNum
-        }
-        return a.localeCompare(b)
-      })
+      const tamanhosArray = ordenarTamanhos(Array.from(tamanhosSet))
       setTamanhos(tamanhosArray)
 
       // Inicializar demanda com zeros
