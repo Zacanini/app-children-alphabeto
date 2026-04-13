@@ -91,6 +91,7 @@ function CalculoMedioPeca(): React.JSX.Element {
   const [isUploading, setIsUploading] = useState(false)
   const [isCalculating, setIsCalculating] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
+  const [successMessage, setSuccessMessage] = useState('')
   const [gramaturaInput, setGramaturaInput] = useState('')
   const [pdfBase64, setPdfBase64] = useState<string | null>(null)
   const [isDragging, setIsDragging] = useState(false)
@@ -132,6 +133,15 @@ function CalculoMedioPeca(): React.JSX.Element {
       quantidade_total_pecas: r.quantidade_total_pecas
     }
   })) ?? []
+
+  // Limpar mensagem de sucesso após 4 segundos
+  useEffect(() => {
+    if (successMessage) {
+      const timer = setTimeout(() => setSuccessMessage(''), 4000)
+      return () => clearTimeout(timer)
+    }
+    return undefined
+  }, [successMessage])
 
   // Reset ao desmontar
   useEffect(() => {
@@ -505,7 +515,7 @@ function CalculoMedioPeca(): React.JSX.Element {
     // Resultado já foi salvo no backend durante o cálculo
     // Apenas resetar wizard e voltar ao início
     const qtdModelos = resultadoMultiplos ? resultadoMultiplos.quantidade_modelos : 1
-    alert(`${qtdModelos} registro(s) salvo(s) com sucesso!`)
+    setSuccessMessage(`✅ ${qtdModelos} registro(s) salvo(s) com sucesso!`)
     resetWizard()
     setSelectedFile(null)
     setGramaturaInput('')
@@ -521,11 +531,11 @@ function CalculoMedioPeca(): React.JSX.Element {
         for (const item of resultadoMultiplos.resultados) {
           await api.delete(`/api/riscos-corte/${item.id}`)
         }
-        alert(`${resultadoMultiplos.quantidade_modelos} registro(s) descartado(s)`)
+        setSuccessMessage(`✅ ${resultadoMultiplos.quantidade_modelos} registro(s) descartado(s)`)
       } else if (resultado?.id) {
         // Resultado único
         await api.delete(`/api/riscos-corte/${resultado.id}`)
-        alert('Resultado descartado')
+        setSuccessMessage('✅ Resultado descartado')
       }
 
       resetWizard()
@@ -536,7 +546,7 @@ function CalculoMedioPeca(): React.JSX.Element {
       setGramaturasPorModelo({})
     } catch (error) {
       console.error('Erro ao descartar resultado:', error)
-      alert('Erro ao descartar resultado')
+      setErrorMessage('Erro ao descartar resultado')
     }
   }
 
@@ -653,6 +663,11 @@ function CalculoMedioPeca(): React.JSX.Element {
       </div>
 
       <div className="wizard-content">
+        {successMessage && (
+          <div className="success-message" style={{ background: 'var(--color-success-bg, #d4edda)', color: 'var(--color-success-text, #155724)', padding: '12px 16px', borderRadius: '8px', marginBottom: '16px', fontWeight: 500 }}>
+            {successMessage}
+          </div>
+        )}
         {errorMessage && (
           <div className="error-message">
             {errorMessage}

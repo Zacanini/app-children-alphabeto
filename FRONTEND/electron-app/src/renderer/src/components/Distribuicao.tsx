@@ -118,7 +118,10 @@ function Distribuicao(): React.JSX.Element {
   const [isLoading, setIsLoading] = useState(false)
   const [isRiskPickerOpen, setIsRiskPickerOpen] = useState(false)
   const [riskSearch, setRiskSearch] = useState('')
+  const [isLoadingRiskDetails, setIsLoadingRiskDetails] = useState(false)
   const riskPickerRef = useRef<HTMLDivElement | null>(null)
+  const kgInputRef = useRef<HTMLInputElement | null>(null)
+  const riskDetailsRequestRef = useRef(0)
 
   // Carregar riscos ao montar componente (sempre recarrega para captar novos riscos)
   useEffect(() => {
@@ -127,11 +130,25 @@ function Distribuicao(): React.JSX.Element {
 
   // Carregar tamanhos quando selecionar risco
   useEffect(() => {
-    if (riscoSelecionado) {
-      carregarTamanhosDoRisco()
+    if (!riscoSelecionado) {
+      return undefined
     }
+
+    void carregarTamanhosDoRisco(riscoSelecionado.id)
     return undefined
   }, [riscoSelecionado])
+
+  // Foco no KG após risco selecionado e tamanhos carregados
+  // setTimeout(50) garante que o Chromium/Electron já fez o paint e reanexou o IME
+  useEffect(() => {
+    if (riscoSelecionado && tamanhos.length > 0 && !kgDisponivel) {
+      const timer = setTimeout(() => {
+        kgInputRef.current?.focus()
+      }, 50)
+      return () => clearTimeout(timer)
+    }
+    return undefined
+  }, [riscoSelecionado, tamanhos.length])
 
   useEffect(() => {
     if (!isRiskPickerOpen) return undefined
@@ -186,11 +203,17 @@ function Distribuicao(): React.JSX.Element {
     }
   }
 
-  const carregarTamanhosDoRisco = async (): Promise<void> => {
-    if (!riscoSelecionado) return
-    
+  const carregarTamanhosDoRisco = async (riscoId: number): Promise<void> => {
+    const requestId = riskDetailsRequestRef.current + 1
+    riskDetailsRequestRef.current = requestId
+    setIsLoadingRiskDetails(true)
+
     try {
-      const detalhes = await distribuicaoService.buscarRiscoCorteDetalhes(riscoSelecionado.id)
+      const detalhes = await distribuicaoService.buscarRiscoCorteDetalhes(riscoId)
+
+      if (requestId !== riskDetailsRequestRef.current) {
+        return
+      }
       
       // Extrair tamanhos únicos das páginas (suporta multi-grade)
       const tamanhosSet = new Set<string>()
@@ -232,9 +255,15 @@ function Distribuicao(): React.JSX.Element {
         demandaInicial[tamanho] = '0'
       })
       setDemandaTamanhos(demandaInicial)
-      
+
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Erro ao carregar tamanhos do risco')
+      if (requestId === riskDetailsRequestRef.current) {
+        setErrorMessage(error instanceof Error ? error.message : 'Erro ao carregar tamanhos do risco')
+      }
+    } finally {
+      if (requestId === riskDetailsRequestRef.current) {
+        setIsLoadingRiskDetails(false)
+      }
     }
   }
 
@@ -443,7 +472,7 @@ function Distribuicao(): React.JSX.Element {
 
       const totalPecas = Object.values(resultado.producao_plano_corte).reduce((s, v) => s + v, 0)
       const estrategia = resultado.has_surplus_variant ? ' (Base + Sobra)' : ''
-      alert(`Distribuição salva com sucesso!\n\n${totalPecas.toLocaleString('pt-BR')} peças${estrategia} — ${resultado.kg_gasto.toFixed(2)} kg gastos`)
+      setSuccessMessage(`✅ Distribuição salva! ${totalPecas.toLocaleString('pt-BR')} peças${estrategia} — ${resultado.kg_gasto.toFixed(2)} kg gastos`)
 
       handleNovoCalculo()
     } catch (error: any) {
@@ -798,37 +827,6 @@ function Distribuicao(): React.JSX.Element {
             </small>
           </div>
 
-          {/* Info do risco selecionado */}
-          {riscoSelecionado && (
-            <div className="risco-info slide-down">
-              <div className="info-badge success">✓ Risco Selecionado</div>
-              <div className="info-grid">
-                <div className="info-item">
-                  <span className="info-label">Nome:</span>
-                  <span className="info-value">{riscoSelecionado.nome}</span>
-                </div>
-                <div className="info-item">
-                  <span className="info-label">Gramatura:</span>
-                  <span className="info-value">{riscoSelecionado.gramatura_metro} g/m</span>
-                </div>
-                <div className="info-item">
-                  <span className="info-label">Média/Peça:</span>
-                  <span className="info-value">{riscoSelecionado.peso_medio_gramas_peca} g/peça</span>
-                </div>
-                <div className="info-item">
-                  <span className="info-label">Páginas:</span>
-                  <span className="info-value">{riscoSelecionado.paginas_count}</span>
-                </div>
-                <div className="info-item">
-                  <span className="info-label">Distribuição Dupla:</span>
-                  <span className="info-value">
-                    {riscoSelecionado.tem_distribuicao_dupla ? '✓ Sim' : '✗ Não'}
-                  </span>
-                </div>
-              </div>
-            </div>
-          )}
-
           {/* Entrada de Kg */}
           <div className="form-group">
             <label htmlFor="kg-input" className="form-label-required">
@@ -839,8 +837,11 @@ function Distribuicao(): React.JSX.Element {
             </label>
             <div className="input-with-validation">
               <input
+                key={riscoSelecionado?.id ?? 'sem-risco'}
                 id="kg-input"
+                ref={kgInputRef}
                 type="text"
+                inputMode="decimal"
                 value={kgDisponivel}
                 onChange={(e) => handleAlterarKg(e.target.value)}
                 onBlur={() => setKgTouched(true)}
@@ -881,6 +882,7 @@ function Distribuicao(): React.JSX.Element {
                 onChange={(e) => handleAlterarRollQuantity(e.target.value)}
                 onBlur={() => setRollTouched(true)}
                 placeholder="Ex: 10"
+                disabled={!riscoSelecionado}
                 className={`form-control ${
                   rollTouched
                     ? rollValidation.isValid
@@ -903,8 +905,39 @@ function Distribuicao(): React.JSX.Element {
             </small>
           </div>
 
+          {/* Info do risco selecionado */}
+          {riscoSelecionado && (
+            <div className="risco-info">
+              <div className="info-badge success">✓ Risco Selecionado</div>
+              <div className="info-grid">
+                <div className="info-item">
+                  <span className="info-label">Nome:</span>
+                  <span className="info-value">{riscoSelecionado.nome}</span>
+                </div>
+                <div className="info-item">
+                  <span className="info-label">Gramatura:</span>
+                  <span className="info-value">{riscoSelecionado.gramatura_metro} g/m</span>
+                </div>
+                <div className="info-item">
+                  <span className="info-label">Média/Peça:</span>
+                  <span className="info-value">{riscoSelecionado.peso_medio_gramas_peca} g/peça</span>
+                </div>
+                <div className="info-item">
+                  <span className="info-label">Páginas:</span>
+                  <span className="info-value">{riscoSelecionado.paginas_count}</span>
+                </div>
+                <div className="info-item">
+                  <span className="info-label">Distribuição Dupla:</span>
+                  <span className="info-value">
+                    {riscoSelecionado.tem_distribuicao_dupla ? '✓ Sim' : '✗ Não'}
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Preview considerando apenas tara por rolo (sem perda fixa) */}
-          {riscoSelecionado && kgValidation.isValid && rollValidation.isValid && parseFloat(kgDisponivel) > 0 && (
+          {riscoSelecionado && !isLoadingRiskDetails && kgValidation.isValid && rollValidation.isValid && parseFloat(kgDisponivel) > 0 && (
             <div className="preview-card slide-down">
               <h4>📊 Preview do Cálculo</h4>
               {(() => {
