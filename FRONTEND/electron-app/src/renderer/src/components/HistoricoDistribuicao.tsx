@@ -246,7 +246,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
   return (
     <div className="historico-distribuicao">
       <div className="historico-header">
-        <h2>📦 Histórico de Distribuições</h2>
+        <h2>Histórico de Distribuições</h2>
         <button onClick={carregarHistorico} className="btn-refresh" disabled={loading}>
           {loading ? 'Carregando...' : 'Atualizar'}
         </button>
@@ -376,7 +376,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
         <div className="modal-overlay" onClick={fecharModal}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h3>📦 Detalhes da Distribuição #{selectedItem.id}</h3>
+              <h3>Detalhes da Distribuição #{selectedItem.id}</h3>
               <button onClick={fecharModal} className="btn-close">✕</button>
             </div>
 
@@ -400,7 +400,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
                   <div className="info-item">
                     <span className="info-label">Viabilidade:</span>
                     <span className={`info-value ${selectedItem.viabilidade ? 'text-success' : 'text-danger'}`}>
-                      {selectedItem.viabilidade ? '✅ Produção Viável' : '❌ Tecido Insuficiente para produção desejada'}
+                      {selectedItem.viabilidade ? 'Produção Viável' : 'Tecido Insuficiente'}
                     </span>
                   </div>
                   <div className="info-item">
@@ -473,7 +473,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
 
               {/* Resumo de Tecido - Design Melhorado */}
               <section className="modal-section destaque">
-                <h4>📊 Resumo de Consumo da Variante</h4>
+                <h4>Resumo de Consumo da Variante</h4>
                 <div className="consumo-visual">
                   {/* Barra de Progresso Visual */}
                   <div className="consumo-barra-container">
@@ -565,7 +565,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
 
                   {selectedItem.consolidado_final && varianteAtiva.variant_kind === 'surplus' && (
                     <section className="modal-section destaque">
-                      <h4>📌 Consolidado Final da Estratégia</h4>
+                      <h4>Consolidado Final da Estratégia</h4>
                       <div className="info-grid">
                             <div className="info-item">
                               <span className="info-label">Peças no Plano:</span>
@@ -596,7 +596,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
               </section>
 
               <section className="modal-section">
-                <h4>📈 Demanda vs Produção da Variante</h4>
+                <h4>Demanda vs Produção da Variante</h4>
                 <div className="tabela-transposta-container">
                   <table className="tabela-transposta">
                     <tbody>
@@ -667,7 +667,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
               </section>
 
               <section className="modal-section">
-                <h4>📋 Riscos Utilizados na Variante</h4>
+                <h4>Riscos Utilizados na Variante</h4>
                 <p className="riscos-ordem-info">
                   Os riscos são exibidos conforme a variante ativa selecionada no carrossel.
                 </p>
@@ -678,7 +678,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
                         <span className="risco-ordem-badge">{index + 1}</span>
                         <strong>Página {risco.numero_pagina}</strong>
                         {risco.eh_distribuicao_dupla && (
-                          <span className="badge badge-info">🔄 Dist. Dupla</span>
+                          <span className="badge badge-info">Dist. Dupla</span>
                         )}
                       </div>
 
@@ -769,8 +769,8 @@ function HistoricoDistribuicao(): React.JSX.Element {
             </div>
 
             <div className="modal-footer">
-              <button onClick={fecharModal} className="btn-action btn-secondary-pro">
-                <svg className="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <button onClick={fecharModal} className="btn-footer btn-footer-secondary">
+                <svg className="btn-footer-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <line x1="18" y1="6" x2="6" y2="18"/>
                   <line x1="6" y1="6" x2="18" y2="18"/>
                 </svg>
@@ -778,10 +778,10 @@ function HistoricoDistribuicao(): React.JSX.Element {
               </button>
               <button
                 onClick={() => baixarCorte(selectedItem.id)}
-                className="btn-action btn-primary-pro"
+                className="btn-footer btn-footer-primary"
                 disabled={downloadingId === selectedItem.id}
               >
-                <svg className="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <svg className="btn-footer-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
                   <polyline points="7 10 12 15 17 10"/>
                   <line x1="12" y1="15" x2="12" y2="3"/>
@@ -790,9 +790,9 @@ function HistoricoDistribuicao(): React.JSX.Element {
               </button>
               <button
                 onClick={() => deletarRegistro(selectedItem.id)}
-                className="btn-action btn-danger-pro"
+                className="btn-footer btn-footer-danger"
               >
-                <svg className="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <svg className="btn-footer-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <polyline points="3 6 5 6 21 6"/>
                   <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
                 </svg>

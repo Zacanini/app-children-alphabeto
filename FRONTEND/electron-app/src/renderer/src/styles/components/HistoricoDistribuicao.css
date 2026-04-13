@@ -308,34 +308,37 @@
 }
 
 .modal-section {
-  margin-bottom: 2rem;
+  margin-bottom: 1.75rem;
 }
 
 .modal-section h4 {
   margin: 0 0 1rem 0;
   color: #FF8A65;
-  border-bottom: 2px solid #FF8A65;
-  padding-bottom: 0.5rem;
+  font-size: 1rem;
+  font-weight: 700;
+  border-bottom: 2px solid rgba(255, 138, 101, 0.3);
+  padding-bottom: 0.6rem;
+  letter-spacing: 0.2px;
 }
 
 .modal-section.destaque {
   background: transparent;
   color: var(--text-color);
-  padding: 1.5rem;
-  border-radius: 10px;
+  padding: 1.25rem;
+  border-radius: 12px;
   border: 1px solid var(--border-color);
 }
 
 .modal-section.destaque h4 {
   color: #FF8A65;
-  border-bottom-color: #FF8A65;
+  border-bottom-color: rgba(255, 138, 101, 0.3);
 }
 
 /* Info Grid */
 .info-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem;
 }
 
 .info-grid-consumo-real {
@@ -345,15 +348,16 @@
 .info-item {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  padding: 0.875rem;
+  gap: 0.35rem;
+  padding: 1rem 1.1rem;
   background-color: var(--card-bg);
-  border-radius: 8px;
+  border-radius: 10px;
   border: 1px solid var(--border-color);
+  border-left: 3px solid #FF8A65;
 }
 
 .info-label {
-  font-size: 0.85rem;
+  font-size: 0.75rem;
   color: var(--text-secondary);
   font-weight: 600;
   text-transform: uppercase;
@@ -361,9 +365,9 @@
 }
 
 .info-value {
-  font-size: 1.1rem;
+  font-size: 1.05rem;
   color: var(--text-color);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .info-value.text-success {
@@ -519,39 +523,66 @@
 .modal-footer {
   display: flex;
   justify-content: flex-end;
-  gap: 1rem;
-  padding: 1.5rem 2rem;
-  border-top: 2px solid #e0e0e0;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1.25rem 2rem;
+  border-top: 1px solid var(--border-color, #e0e0e0);
+  background: var(--card-bg);
 }
 
-.btn-secondary {
-  background-color: #6c757d;
-  color: white;
+/* Footer buttons — properly sized with icon + text */
+.btn-footer {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 1.25rem;
   border: none;
-  padding: 0.75rem 1.5rem;
   border-radius: 8px;
   cursor: pointer;
+  font-size: 0.85rem;
   font-weight: 600;
-  transition: all 0.2s;
+  transition: all 0.2s ease;
+  white-space: nowrap;
 }
 
-.btn-secondary:hover {
-  background-color: #5a6268;
+.btn-footer-icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
 }
 
-.btn-danger {
-  background-color: #dc3545;
+.btn-footer-secondary {
+  background: #6c757d;
   color: white;
-  border: none;
-  padding: 0.75rem 1.5rem;
-  border-radius: 8px;
-  cursor: pointer;
-  font-weight: 600;
-  transition: all 0.2s;
 }
 
-.btn-danger:hover {
-  background-color: #c82333;
+.btn-footer-secondary:hover {
+  background: #5a6268;
+}
+
+.btn-footer-primary {
+  background: linear-gradient(135deg, #4CAF50 0%, #43A047 100%);
+  color: white;
+}
+
+.btn-footer-primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, #43A047 0%, #388E3C 100%);
+  box-shadow: 0 3px 10px rgba(76, 175, 80, 0.25);
+}
+
+.btn-footer-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-footer-danger {
+  background: linear-gradient(135deg, #ef5350 0%, #e53935 100%);
+  color: white;
+}
+
+.btn-footer-danger:hover {
+  background: linear-gradient(135deg, #e53935 0%, #c62828 100%);
+  box-shadow: 0 3px 10px rgba(239, 83, 80, 0.25);
 }
 
 /* Dark mode adjustments */
@@ -585,67 +616,131 @@
 
 [data-theme="dark"] .historico-distribuicao .modal-header,
 [data-theme="dark"] .historico-distribuicao .modal-footer {
-  border-color: #3a3a3a;
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+[data-theme="dark"] .modal-footer {
+  background: rgba(255, 255, 255, 0.02);
 }
 
 [data-theme="dark"] .historico-distribuicao .risco-card {
-  border-color: #3a3a3a;
+  border-color: rgba(255, 255, 255, 0.08);
 }
 
 [data-theme="dark"] .historico-distribuicao .resultado-table th,
 [data-theme="dark"] .historico-distribuicao .resultado-table td {
-  border-color: #3a3a3a;
+  border-color: rgba(255, 255, 255, 0.08);
 }
 
 [data-theme="dark"] .historico-distribuicao .info-item {
-  background-color: rgba(255, 255, 255, 0.05);
-  border-color: rgba(255, 255, 255, 0.1);
+  background-color: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.08);
+  border-left-color: #FFAB91;
 }
 
-[data-theme="dark"] .historico-distribuicao .risco-item {
-  background-color: rgba(255, 255, 255, 0.05);
-  border-color: rgba(255, 255, 255, 0.1);
+[data-theme="dark"] .info-label {
+  color: #B0BEC5;
 }
 
-[data-theme="dark"] .historico-distribuicao .risco-body {
-  background-color: rgba(0, 0, 0, 0.2);
+[data-theme="dark"] .info-value {
+  color: #F5F5F5;
 }
 
-[data-theme="dark"] .historico-distribuicao .resultado-table {
-  border-color: #3a3a3a;
-}
-
-[data-theme="dark"] .historico-distribuicao .resultado-table td {
-  color: #e0e0e0;
-}
-
-[data-theme="dark"] .historico-distribuicao .resultado-table .text-warning {
-  color: #FFB74D;
-}
-
-[data-theme="dark"] .historico-distribuicao .resultado-table .text-success {
+[data-theme="dark"] .info-value.text-success {
   color: #81C784;
 }
 
-[data-theme="dark"] .historico-distribuicao .resultado-table .text-danger {
+[data-theme="dark"] .info-value.text-danger {
   color: #FF8A80;
 }
 
-[data-theme="dark"] .historico-distribuicao .risco-value {
-  color: #ffffff;
+[data-theme="dark"] .modal-section h4 {
+  color: #FFAB91;
+  border-bottom-color: rgba(255, 171, 145, 0.25);
 }
 
-[data-theme="dark"] .historico-distribuicao .risco-label {
-  color: #b0b0b0;
+[data-theme="dark"] .modal-section.destaque {
+  border-color: rgba(255, 255, 255, 0.08);
 }
 
-[data-theme="dark"] .historico-distribuicao .risco-header {
-  border-color: #3a3a3a;
+[data-theme="dark"] .tabela-transposta {
+  border-color: rgba(255, 255, 255, 0.08);
 }
 
-[data-theme="dark"] .historico-distribuicao .risco-header strong {
+[data-theme="dark"] .tabela-transposta td {
+  color: #E8E8E8;
+  border-bottom-color: rgba(255, 255, 255, 0.06);
+}
+
+[data-theme="dark"] .tabela-transposta .col-tamanho {
+  background: rgba(255, 171, 145, 0.1);
+  color: #FFFFFF;
+}
+
+[data-theme="dark"] .tabela-transposta .col-total {
+  background: rgba(255, 255, 255, 0.06);
+  color: #FFFFFF;
+}
+
+[data-theme="dark"] .tabela-transposta tr:nth-child(even) td:not(.col-metrica):not(.col-total) {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+[data-theme="dark"] .tabela-transposta .text-success { color: #81C784; }
+[data-theme="dark"] .tabela-transposta .text-danger { color: #FF8A80; }
+[data-theme="dark"] .tabela-transposta .text-warning { color: #FFB74D; }
+
+[data-theme="dark"] .consumo-barra {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+[data-theme="dark"] .metrica-card {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+[data-theme="dark"] .metrica-valor {
+  color: #F5F5F5;
+}
+
+[data-theme="dark"] .metrica-label {
+  color: #90A4AE;
+}
+
+[data-theme="dark"] .metrica-perda .metrica-valor { color: #FFB74D; }
+[data-theme="dark"] .metrica-sobra .metrica-valor { color: #81C784; }
+
+[data-theme="dark"] .riscos-ordem-info {
+  background: rgba(255, 255, 255, 0.04);
+  border-left-color: #90A4AE;
+  color: #B0BEC5;
+}
+
+[data-theme="dark"] .risco-card-modal {
+  border-color: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+[data-theme="dark"] .risco-info-grid-modal .info-content .risco-label {
+  color: #90A4AE;
+}
+
+[data-theme="dark"] .risco-info-grid-modal .info-content .risco-value {
+  color: #F5F5F5;
+}
+
+[data-theme="dark"] .producao-item-modal {
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+[data-theme="dark"] .tam-value {
   color: #FFAB91;
 }
+
+[data-theme="dark"] .qtd-value {
+  color: #81C784;
+}
+
 /* ============================================
    BOTÕES PROFISSIONAIS COM ÍCONES SVG
    ============================================ */
@@ -801,15 +896,15 @@
 
 .consumo-metricas {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.75rem;
 }
 
 .metrica-card {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 1rem;
+  padding: 0.85rem 1rem;
   background: var(--card-bg);
   border: 1px solid var(--border-color);
   border-radius: 10px;
@@ -817,13 +912,13 @@
 }
 
 .metrica-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
 }
 
 .metrica-icon {
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   flex-shrink: 0;
 }
 
@@ -868,16 +963,16 @@
   width: 100%;
   border-collapse: collapse;
   background: var(--card-bg);
-  border-radius: 10px;
+  border-radius: 12px;
   overflow: hidden;
   border: 1px solid var(--border-color);
 }
 
 .tabela-transposta td {
-  padding: 0.75rem 1rem;
+  padding: 0.65rem 0.9rem;
   text-align: center;
   border-bottom: 1px solid var(--border-color);
-  font-weight: 500;
+  font-weight: 600;
   font-size: 0.95rem;
   color: var(--text-color);
 }
@@ -886,30 +981,38 @@
   border-bottom: none;
 }
 
+.tabela-transposta tr:nth-child(even) td:not(.col-metrica):not(.col-total) {
+  background: rgba(128, 128, 128, 0.03);
+}
+
 .tabela-transposta .col-metrica {
   background: linear-gradient(135deg, #FF8A65 0%, #FF7043 100%);
   color: white;
   font-weight: 700;
   text-align: left;
   text-transform: uppercase;
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   letter-spacing: 0.5px;
   min-width: 100px;
+  padding: 0.7rem 1rem;
 }
 
 .tabela-transposta .col-tamanho {
   font-weight: 700;
-  background: rgba(255, 138, 101, 0.1);
+  font-size: 1rem;
+  background: rgba(255, 138, 101, 0.08);
 }
 
 .tabela-transposta .col-total {
-  background: rgba(117, 117, 117, 0.1);
+  background: rgba(117, 117, 117, 0.08);
   font-weight: 700;
+  font-size: 1rem;
   border-left: 2px solid var(--border-color);
 }
 
 .tabela-transposta .row-diferenca td {
   font-weight: 700;
+  font-size: 1rem;
 }
 
 .tabela-transposta .text-success { color: #4CAF50; }
