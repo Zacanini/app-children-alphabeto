@@ -182,70 +182,51 @@ class AlocadorRiscos:
         saldos: SaldoTamanhos
     ) -> Optional[ResultadoAlocacao]:
         """
-        Aloca chapas para uma página dupla com lógica inteligente.
-        
-        Lógica:
-        - Identifica o tamanho com maior saldo (maior demanda) e o mais eficiente (mais peças/chapa)
-        - Se o tamanho prioritário É o mais eficiente → prioriza ele (floor do saldo dele)
-        - Se o tamanho prioritário NÃO é o mais eficiente → usa MIN para não causar excesso absurdo
-        
+        Aloca chapas para uma página dupla sempre pelo maior tamanho numericamente.
+        O menor tamanho vem de quebra como consequência física do corte.
+
+        Regra de negócio invariável: na dupla, o maior tamanho é o principal.
+        As chapas são calculadas exclusivamente com base no saldo do maior tamanho.
+        O menor tamanho é produzido na mesma quantidade (chapas × pecas/chapa)
+        independentemente do seu próprio saldo.
+
         Exemplo:
-        - Página {2: 1, 12: 3} com quotas {2: 20, 12: 68}
-          - Tam 12 tem maior demanda E mais peças/chapa → prioriza: 68//3=22 chapas
-          - Produz: 22 tam2, 66 tam12 ✓
-        
+        - Página {2: 1, 12: 1} com quotas {2: 46, 12: 17}
+          - Tam 12 é o maior → 17/1 = 17 chapas
+          - Produz: 17 tam2 (de quebra), 17 tam12 ✓
+
         - Página {4: 1, 10: 3} com quotas {4: 65, 10: 47}
-          - Tam 4 tem maior demanda, mas tam 10 tem mais peças/chapa
-          - Usa MIN: min(65//1, 47//3) = min(65, 15) = 15 chapas
-          - Produz: 15 tam4, 45 tam10 ✓ (não explode tam10)
-        
+          - Tam 10 é o maior → 47/3 = 16 chapas
+          - Produz: 16 tam4 (de quebra), 48 tam10 ✓
+
         Returns:
             ResultadoAlocacao ou None se não há o que alocar
         """
-        tamanhos_com_saldo = [t for t in pagina.tamanhos if saldos.tem_saldo(t)]
-        
-        if not tamanhos_com_saldo:
-            self._log(f"Página {pagina.numero} (dupla): pulando, todos tamanhos atendidos")
+        # Identificar o maior tamanho numericamente — sempre é o tamanho principal
+        mapeamento_ordem = {'2': 1, '4': 2, '6': 3, '8': 4, '10': 5, '12': 6, '14': 7}
+        tamanho_principal = max(
+            pagina.tamanhos,
+            key=lambda t: mapeamento_ordem.get(str(t), 0)
+        )
+
+        saldo_principal = saldos.get_saldo(tamanho_principal)
+
+        if saldo_principal <= 0:
+            self._log(f"Página {pagina.numero} (dupla): maior tamanho {tamanho_principal} "
+                      f"já atendido (saldo={saldo_principal}), pulando")
             return None
-        
-        # Calcular chapas para cada tamanho que tem saldo
-        chapas_por_tamanho = {}
-        saldos_por_tamanho = {}
-        pecas_por_chapa = {}
-        
-        for tam in tamanhos_com_saldo:
-            saldo = saldos.get_saldo(tam)
-            pecas = pagina.pecas_por_chapa(tam)
-            saldos_por_tamanho[tam] = saldo
-            pecas_por_chapa[tam] = pecas
-            if pecas > 0:
-                # arredondamento padrão (>=0.5 sobe, <0.5 desce)
-                chapas_por_tamanho[tam] = _arredondar_chapas(saldo / pecas)
-        
-        if not chapas_por_tamanho:
+
+        pecas_principal = pagina.pecas_por_chapa(tamanho_principal)
+        if pecas_principal <= 0:
             return None
-        
-        # Identificar tamanho com maior saldo (maior demanda)
-        tamanho_maior_saldo = max(saldos_por_tamanho.keys(), key=lambda t: saldos_por_tamanho[t])
-        
-        # Identificar tamanho mais eficiente (mais peças por chapa)
-        tamanho_mais_eficiente = max(tamanhos_com_saldo, key=lambda t: pecas_por_chapa.get(t, 0))
-        
-        if tamanho_maior_saldo == tamanho_mais_eficiente:
-            # O tamanho prioritário também é o mais eficiente
-            # Priorizar ele para maximizar sua produção
-            chapas_desejadas = chapas_por_tamanho.get(tamanho_maior_saldo, 0)
-            self._log(f"Página {pagina.numero} (dupla): prioriza tam {tamanho_maior_saldo} "
-                      f"(saldo={saldos_por_tamanho[tamanho_maior_saldo]}, "
-                      f"pecas/chapa={pecas_por_chapa[tamanho_maior_saldo]}), "
-                      f"chapas_desejadas={chapas_desejadas}")
-        else:
-            # O tamanho com maior demanda NÃO é o mais eficiente
-            # Usar MIN para evitar excesso absurdo no tamanho mais eficiente
-            chapas_desejadas = min(chapas_por_tamanho.values())
-            self._log(f"Página {pagina.numero} (dupla): usa MIN (tam {tamanho_maior_saldo} tem mais demanda "
-                      f"mas tam {tamanho_mais_eficiente} é mais eficiente), chapas_desejadas={chapas_desejadas}")
-        
+
+        # Chapas baseadas exclusivamente no maior tamanho
+        chapas_desejadas = _arredondar_chapas(saldo_principal / pecas_principal)
+
+        self._log(f"Página {pagina.numero} (dupla): tamanho principal={tamanho_principal}, "
+                  f"saldo={saldo_principal}, pecas/chapa={pecas_principal}, "
+                  f"chapas_desejadas={chapas_desejadas}")
+
         # LIMITAR AO KG DISPONÍVEL
         if self.usar_kg_por_pagina and pagina.comprimento:
             chapas_que_cabem = self._chapas_que_cabem_no_kg_pagina(pagina.comprimento)
@@ -257,41 +238,36 @@ class AlocadorRiscos:
                   f"chapas_a_cortar={chapas_a_cortar}")
 
         if chapas_a_cortar <= 0:
-            # Se floor deu 0, mas ainda há saldo, podemos fazer 1 chapa
-            # e verificar se o excesso pode ser absorvido depois
-            # Por ora, pulamos (a página simples vai completar)
-            self._log(f"Página {pagina.numero} (dupla): 0 chapas por floor(), pulando")
+            self._log(f"Página {pagina.numero} (dupla): 0 chapas, pulando")
             return None
 
-        # Produção física: chapas * pecas_por_chapa (para TODOS os tamanhos da página)
+        # Produção física: chapas * pecas_por_chapa para TODOS os tamanhos da página.
+        # O menor tamanho produz de quebra — seu saldo não influencia as chapas,
+        # mas é consumido normalmente (podendo gerar excesso registrado).
         producao = {}
         excesso = {}
 
         for tam in pagina.tamanhos:
             pecas = pagina.pecas_por_chapa(tam)
             produzido_fisico = chapas_a_cortar * pecas
-
-            # Consumir do saldo (registra excesso internamente)
             saldos.consumir(tam, produzido_fisico)
-
             producao[tam] = produzido_fisico
 
-            # Verificar se houve excesso
-            saldo_antes = saldos.get_saldo(tam)
-            if saldo_antes < 0:
-                excesso[tam] = abs(saldo_antes)
+            saldo_apos = saldos.get_saldo(tam)
+            if saldo_apos < 0:
+                excesso[tam] = abs(saldo_apos)
 
         if self.usar_kg_por_pagina and pagina.comprimento:
             kg = self._calcular_kg_pagina(chapas_a_cortar, pagina.comprimento)
         else:
             kg = self._calcular_kg_composicao(producao)
-        
+
         # Atualizar kg gasto acumulado
         self._kg_gasto_acumulado += kg
-        
+
         self._log(f"Página {pagina.numero} (dupla): {chapas_a_cortar} chapas, "
                   f"produz {producao}, kg={kg:.2f}, kg_acumulado={self._kg_gasto_acumulado:.2f}")
-        
+
         return ResultadoAlocacao(
             numero_pagina=pagina.numero,
             tipo_pagina=TipoPagina.DUPLA,

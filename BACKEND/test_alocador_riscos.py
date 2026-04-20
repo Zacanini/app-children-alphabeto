@@ -253,18 +253,19 @@ class TestAlocadorRiscos:
     
     def test_alocar_pagina_dupla_tamanho_limitante(self):
         """
-        Testa quando tamanho com maior demanda NÃO é o mais eficiente.
-        
-        Quotas: {2: 45, 12: 10} - tam 2 tem mais demanda mas menos peças/chapa
-        Página: {2: 1, 12: 3} - tam 12 é mais eficiente
-        
-        Deve usar MIN para não explodir tam 12:
-        - min(45//1, 10//3) = min(45, 3) = 3 chapas
-        - Produz: tam 2 = 3, tam 12 = 9
+        Testa que a dupla sempre usa o MAIOR tamanho numericamente como principal.
+
+        Quotas: {2: 45, 12: 10} — tam 2 tem mais demanda, mas tam 12 é o maior
+        Página: {2: 1, 12: 3}
+
+        Nova lógica: tam 12 é o principal (maior numericamente)
+        - saldo_principal = 10, pecas/chapa = 3
+        - chapas = round(10/3) = 3
+        - Produz: tam 2 = 3 (de quebra), tam 12 = 9
         """
         alocador = AlocadorRiscos(self.gramatura_peca, self.kg_disponivel)
-        quotas = {2: 45, 12: 10}  # Tam 2 tem mais demanda mas menos peças/chapa
-        
+        quotas = {2: 45, 12: 10}  # Tam 2 tem mais demanda, mas tam 12 é o maior numericamente
+
         paginas = [
             PaginaRisco(
                 numero=6,
@@ -272,11 +273,11 @@ class TestAlocadorRiscos:
                 tipo=TipoPagina.DUPLA
             )
         ]
-        
+
         plano = alocador.alocar(paginas, quotas)
-        
-        # Usa MIN porque tam 2 (maior demanda) != tam 12 (mais eficiente)
-        # min(45, 3) = 3 chapas
+
+        # Tam 12 é principal → round(10/3) = 3 chapas
+        # Tam 2 vem de quebra: 3 * 1 = 3
         assert plano.alocacoes[0].chapas_alocadas == 3
         assert plano.alocacoes[0].producao_por_tamanho[2] == 3
         assert plano.alocacoes[0].producao_por_tamanho[12] == 9
@@ -301,10 +302,10 @@ class TestAlocadorRiscos:
         
         plano = alocador.alocar(paginas, quotas)
         
-        # Página 6 (dupla): round(22/1)=22 ou round(47/3)=16 → prioriza tam 12 (mais saldo e eficiente) = 16 chapas
-        # Produz: tam 2=16, tam 12=48
+        # Página 6 (dupla): tam 12 é o maior → round(47/3)=16 chapas
+        # Produz: tam 2=16 (de quebra), tam 12=48
         # Saldo após dupla: tam 2=6, tam 12=-1 (excesso 1)
-        
+
         # Página 1 (simples): round(6/4)=2 chapas
         # Produz: tam 2=8
         
@@ -550,11 +551,11 @@ class TestCenarioCompleto:
         plano = alocador.alocar(paginas, quotas)
         
         # Página 6 (dupla) deve ser processada primeiro
-        # round(22/1) = 22, round(47/3) = 16 → prioriza tam 12 = 16 chapas
-        # Produz: tam 2 = 16, tam 12 = 48
-        
+        # Tam 12 é principal (maior numericamente) → round(47/3) = 16 chapas
+        # Produz: tam 2 = 16 (de quebra), tam 12 = 48
+
         # Saldo restante: tam 2 = 6, tam 12 = -1
-        
+
         # Página 1 (simples): round(6/4) = 2 chapas → produz 8
         
         # Verificar que dupla foi primeiro
@@ -564,6 +565,56 @@ class TestCenarioCompleto:
         # Verificar produção
         assert plano.producao_real[12] == 48
         assert plano.producao_real[2] >= 22  # 16 + 8 = 24
+
+    def test_tres_duplas_sem_excesso_absurdo(self):
+        """
+        Verifica que 3 páginas duplas com demanda maior nos tamanhos pequenos não
+        geram excesso absurdo nos tamanhos grandes.
+
+        Cenário (reproduz log real com ~32% de excesso na lógica antiga):
+          Página {2:1, 12:1}, Página {4:1, 10:1}, Página {6:1, 8:1}
+          Quotas: {2:46, 4:53, 6:43, 8:35, 10:22, 12:17}
+
+        Com a nova lógica (maior tamanho como principal):
+          - {2:1, 12:1}: tam12 principal → round(17/1)=17 chapas → 17 tam2, 17 tam12
+          - {4:1, 10:1}: tam10 principal → round(22/1)=22 chapas → 22 tam4, 22 tam10
+          - {6:1,  8:1}: tam8 principal  → round(35/1)=35 chapas → 35 tam6, 35 tam8
+
+        Produção total esperada: {2:17, 4:22, 6:35, 8:35, 10:22, 12:17}
+        O excesso em tam8 (35-35=0), tam6 (35-43=-8 déficit ok), etc. — não há explosão.
+        """
+        gramatura_peca = 138.89
+        kg_disponivel = 9999.0  # sem limite de kg para isolar a lógica de chapas
+
+        alocador = AlocadorRiscos(gramatura_peca, kg_disponivel)
+
+        quotas = {2: 46, 4: 53, 6: 43, 8: 35, 10: 22, 12: 17}
+
+        paginas = [
+            PaginaRisco(numero=1, tamanhos_pecas_por_chapa={2: 1, 12: 1}, tipo=TipoPagina.DUPLA),
+            PaginaRisco(numero=2, tamanhos_pecas_por_chapa={4: 1, 10: 1}, tipo=TipoPagina.DUPLA),
+            PaginaRisco(numero=3, tamanhos_pecas_por_chapa={6: 1,  8: 1}, tipo=TipoPagina.DUPLA),
+        ]
+
+        plano = alocador.alocar(paginas, quotas)
+
+        producao = plano.producao_real
+
+        # Cada dupla usa o maior tamanho como principal → sem explosão
+        assert producao.get(12, 0) == 17, f"tam12: {producao.get(12)}"
+        assert producao.get(10, 0) == 22, f"tam10: {producao.get(10)}"
+        assert producao.get(8, 0) == 35, f"tam8: {producao.get(8)}"
+
+        # Os menores vêm de quebra (mesma quantidade que o principal da dupla)
+        assert producao.get(2, 0) == 17,  f"tam2: {producao.get(2)}"
+        assert producao.get(4, 0) == 22,  f"tam4: {producao.get(4)}"
+        assert producao.get(6, 0) == 35,  f"tam6: {producao.get(6)}"
+
+        # Excessos por tamanho devem ser razoáveis (< 5 peças)
+        for tam, quota in quotas.items():
+            prod = producao.get(tam, 0)
+            excesso = max(0, prod - quota)
+            assert excesso < 5, f"Excesso absurdo em tam{tam}: produziu {prod}, quota {quota}"
 
 
 class TestEdgeCases:
