@@ -84,6 +84,7 @@ coverage/
 # Arquivos de Sistema Operacional (OS)
 # ===================================================================
 
+./pdf
 # macOS
 .DS_Store
 ._*

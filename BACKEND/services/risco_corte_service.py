@@ -368,17 +368,21 @@ class RiscoCorteService:
 
         # Split de PDF: extrair apenas as páginas de cada modelo
         pdf_por_modelo: Dict[str, str] = {}
+        # Rastreia quais modelos tiveram split bem-sucedido (para saber se deve remapear páginas)
+        split_bem_sucedido: Dict[str, bool] = {}
         if pdf_base64:
             for modelo_grupo in modelos:
                 try:
                     pdf_por_modelo[modelo_grupo.modelo_base] = PDFProcessor.extract_pages_as_pdf(
                         pdf_base64, modelo_grupo.paginas
                     )
+                    split_bem_sucedido[modelo_grupo.modelo_base] = True
                     print(f"[PDF Split] {modelo_grupo.modelo_base}: extraídas páginas {modelo_grupo.paginas}")
                 except Exception as e:
                     print(f"[PDF Split] Erro ao dividir PDF para {modelo_grupo.modelo_base}: {e}")
-                    # Fallback: usar o PDF inteiro
+                    # Fallback: usar o PDF inteiro (não remapear páginas neste caso)
                     pdf_por_modelo[modelo_grupo.modelo_base] = pdf_base64
+                    split_bem_sucedido[modelo_grupo.modelo_base] = False
 
         resultados: List[RiscoCorteMultiplosItem] = []
         modelos_processados: List[str] = []
@@ -399,12 +403,33 @@ class RiscoCorteService:
             # PDF parcial (só as páginas deste modelo) ou None
             pdf_modelo = pdf_por_modelo.get(modelo_grupo.modelo_base) if pdf_base64 else None
 
+            # Remapear número de página das medidas para coincidir com o PDF partido.
+            # O PDF extraído sempre começa da página 1, mas as medidas originais carregam
+            # os números do PDF pai (ex: 5, 6, 7, 8). Sem o remapeamento o anotador
+            # tenta escrever nas páginas 5-8 de um PDF de 4 páginas e não encontra nada.
+            # Só remapeia se o split foi bem-sucedido; se caiu no fallback (PDF inteiro),
+            # os números originais já estão corretos.
+            if split_bem_sucedido.get(modelo_grupo.modelo_base, False) and modelo_grupo.paginas:
+                pagina_minima = min(modelo_grupo.paginas)
+                if pagina_minima > 1:
+                    medidas_para_salvar = [
+                        m.copy(update={'pagina': m.pagina - pagina_minima + 1})
+                        for m in modelo_grupo.medidas
+                    ]
+                    print(f"[PDF Split] {modelo_grupo.modelo_base}: páginas remapeadas "
+                          f"{[m.pagina for m in modelo_grupo.medidas]} → "
+                          f"{[m.pagina for m in medidas_para_salvar]}")
+                else:
+                    medidas_para_salvar = modelo_grupo.medidas
+            else:
+                medidas_para_salvar = modelo_grupo.medidas
+
             # Calcular peso médio para este modelo usando método existente
             try:
                 risco_response = self.calcular_peso_medio(
                     nome_arquivo=nome_arquivo_modelo,
                     gramatura_metro=gramatura_modelo,
-                    medidas_por_pagina=modelo_grupo.medidas,
+                    medidas_por_pagina=medidas_para_salvar,
                     pdf_base64=pdf_modelo
                 )
 
