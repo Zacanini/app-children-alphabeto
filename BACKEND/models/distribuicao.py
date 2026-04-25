@@ -22,6 +22,30 @@ class DistribuicaoRequest(BaseModel):
     )
 
 
+class DistribuicaoItemRequest(BaseModel):
+    """Item individual de uma operação multi-cor de distribuição."""
+    nome: str = Field(..., min_length=1, description="Nome final composto da distribuição")
+    kg_disponivel: float = Field(..., gt=0, description="Kg de tecido disponível para esta distribuição")
+    demanda_tamanhos: Dict[str, int] = Field(
+        ...,
+        description="Demanda desta distribuição por tamanho. Ex: {'2': 15, '4': 20, '6': 10}"
+    )
+
+
+class DistribuicaoMultiplaRequest(BaseModel):
+    """Request para calcular múltiplas distribuições sobre o mesmo risco."""
+    risco_corte_id: int = Field(..., description="ID do risco de corte compartilhado entre as distribuições")
+    distribuicoes: List[DistribuicaoItemRequest] = Field(
+        ...,
+        min_length=1,
+        description="Lista de distribuições independentes a calcular"
+    )
+    incluir_redistribuicao_sobra: bool = Field(
+        default=False,
+        description="Se True, calcula também redistribuição de sobra para cada distribuição"
+    )
+
+
 class RiscoUtilizado(BaseModel):
     """Detalhes de um risco utilizado na distribuição"""
     numero_pagina: int = Field(..., description="Número da página do PDF")
@@ -276,6 +300,22 @@ class DistribuicaoResponse(BaseModel):
         None,
         description="Resumo consolidado final quando há variante de sobra"
     )
+
+
+class DistribuicaoMultiplaItemResponse(BaseModel):
+    """Resultado individual de uma operação multi-cor de distribuição."""
+    nome: str = Field(..., description="Nome final composto da distribuição")
+    resultado: DistribuicaoResponse = Field(..., description="Resultado completo desta distribuição")
+
+
+class DistribuicaoMultiplaResponse(BaseModel):
+    """Response agregada de múltiplas distribuições calculadas sobre o mesmo risco."""
+    risco_corte_id: int = Field(..., description="ID do risco de corte compartilhado")
+    resultados: List[DistribuicaoMultiplaItemResponse] = Field(
+        default_factory=list,
+        description="Resultados individuais por distribuição"
+    )
+    quantidade: int = Field(..., ge=0, description="Quantidade total de distribuições processadas")
 
 
 class SimulacaoCenarioRequest(BaseModel):

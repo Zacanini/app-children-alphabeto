@@ -7,10 +7,9 @@ export function useRiskLoader() {
   const {
     setRiscosDisponiveis,
     riscoSelecionado,
-    kgDisponivel,
+    blocosDistribuicao,
     tamanhos,
     setTamanhos,
-    setDemandaTamanhos,
     setErrorMessage,
   } = useDistribuicao()
 
@@ -36,14 +35,14 @@ export function useRiskLoader() {
 
   // Foco no KG após risco selecionado e tamanhos carregados
   useEffect(() => {
-    if (riscoSelecionado && tamanhos.length > 0 && !kgDisponivel) {
+    if (riscoSelecionado && tamanhos.length > 0 && !blocosDistribuicao[0]?.kgDisponivel) {
       const timer = setTimeout(() => {
         kgInputRef.current?.focus()
       }, 50)
       return () => clearTimeout(timer)
     }
     return undefined
-  }, [riscoSelecionado, tamanhos.length])
+  }, [blocosDistribuicao, riscoSelecionado, tamanhos.length])
 
   const carregarRiscos = async (): Promise<void> => {
     setIsLoading(true)
@@ -93,13 +92,6 @@ export function useRiskLoader() {
 
       const tamanhosArray = ordenarTamanhos(Array.from(tamanhosSet))
       setTamanhos(tamanhosArray)
-
-      // Inicializar demanda com zeros
-      const demandaInicial: Record<string, string> = {}
-      tamanhosArray.forEach((tamanho) => {
-        demandaInicial[tamanho] = '0'
-      })
-      setDemandaTamanhos(demandaInicial)
     } catch (error) {
       if (requestId === riskDetailsRequestRef.current) {
         setErrorMessage(error instanceof Error ? error.message : 'Erro ao carregar tamanhos do risco')

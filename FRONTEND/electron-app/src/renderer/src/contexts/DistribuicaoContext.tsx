@@ -1,42 +1,47 @@
 /**
  * Contexto para gerenciar estado do wizard de Distribuição de Tecido.
- * Segue o mesmo padrão do RiscoCorteContext para persistir estado ao trocar de view.
+ * A Etapa 1 agora trabalha com múltiplos blocos independentes por cor.
  */
 
-import React, { createContext, useContext, useState, useCallback, ReactNode } from 'react'
+import React, { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import type {
+  BlocoDistribuicao,
+  DistribuicaoStep,
+  ResultadosDistribuicaoPorBloco,
   RiscoCorteOption,
-  DistribuicaoResponse,
-  DistribuicaoStep
+} from '../types/distribuicao.types'
+import {
+  criarBlocoDistribuicaoVazio,
+  normalizarDemandaTamanhos,
 } from '../types/distribuicao.types'
 
 interface DistribuicaoContextType {
-  // Estado do wizard
   currentStep: DistribuicaoStep
   setCurrentStep: (step: DistribuicaoStep) => void
 
-  // Dados do formulário
   riscosDisponiveis: RiscoCorteOption[]
   setRiscosDisponiveis: (riscos: RiscoCorteOption[]) => void
 
   riscoSelecionado: RiscoCorteOption | null
   setRiscoSelecionado: (risco: RiscoCorteOption | null) => void
 
-  kgDisponivel: string
-  setKgDisponivel: (kg: string) => void
-
-  rollQuantity: string
-  setRollQuantity: (qty: string) => void
-
-  demandaTamanhos: Record<string, string>
-  setDemandaTamanhos: React.Dispatch<React.SetStateAction<Record<string, string>>>
-
   tamanhos: string[]
   setTamanhos: (tamanhos: string[]) => void
 
-  // Resultado e estados de UI
-  resultado: DistribuicaoResponse | null
-  setResultado: (resultado: DistribuicaoResponse | null) => void
+  blocosDistribuicao: BlocoDistribuicao[]
+  setBlocosDistribuicao: React.Dispatch<React.SetStateAction<BlocoDistribuicao[]>>
+  adicionarBlocoDistribuicao: () => void
+  removerBlocoDistribuicao: (id: string) => void
+  atualizarBlocoDistribuicao: (id: string, patch: Partial<BlocoDistribuicao>) => void
+
+  resultadosDistribuicaoPorBloco: ResultadosDistribuicaoPorBloco
+  setResultadosDistribuicaoPorBloco: React.Dispatch<React.SetStateAction<ResultadosDistribuicaoPorBloco>>
+
+  activeBlocoId: string
+  setActiveBlocoId: (id: string) => void
+
+  taraCalculadaPorBloco: Record<string, number>
+  setTaraCalculadaPorBloco: React.Dispatch<React.SetStateAction<Record<string, number>>>
 
   isCalculating: boolean
   setIsCalculating: (v: boolean) => void
@@ -53,106 +58,135 @@ interface DistribuicaoContextType {
   showHelp: boolean
   setShowHelp: (v: boolean) => void
 
-  kgTouched: boolean
-  setKgTouched: (v: boolean) => void
-
-  rollTouched: boolean
-  setRollTouched: (v: boolean) => void
-
   isRedistributingSurplus: boolean
   setIsRedistributingSurplus: (v: boolean) => void
 
-  activeVariantIndex: number
-  setActiveVariantIndex: (idx: number) => void
-
-  taraCalculada: number
-  setTaraCalculada: (v: number) => void
-
-  collapsedSections: Record<string, boolean>
-  setCollapsedSections: React.Dispatch<React.SetStateAction<Record<string, boolean>>>
-
-  toggleSection: (key: string) => void
-
-  // Reset completo
   resetWizard: () => void
 }
 
 const DistribuicaoContext = createContext<DistribuicaoContextType | undefined>(undefined)
 
 export function DistribuicaoProvider({ children }: { children: ReactNode }): React.JSX.Element {
-  // Estado do wizard
   const [currentStep, setCurrentStep] = useState<DistribuicaoStep>('selecao-risco')
-
-  // Dados do formulário
   const [riscosDisponiveis, setRiscosDisponiveis] = useState<RiscoCorteOption[]>([])
   const [riscoSelecionado, setRiscoSelecionado] = useState<RiscoCorteOption | null>(null)
-  const [kgDisponivel, setKgDisponivel] = useState<string>('')
-  const [rollQuantity, setRollQuantity] = useState<string>('1')
-  const [demandaTamanhos, setDemandaTamanhos] = useState<Record<string, string>>({})
   const [tamanhos, setTamanhos] = useState<string[]>([])
-
-  // Resultado e estados de UI
-  const [resultado, setResultado] = useState<DistribuicaoResponse | null>(null)
+  const [blocosDistribuicao, setBlocosDistribuicao] = useState<BlocoDistribuicao[]>([
+    criarBlocoDistribuicaoVazio([])
+  ])
+  const [resultadosDistribuicaoPorBloco, setResultadosDistribuicaoPorBloco] = useState<ResultadosDistribuicaoPorBloco>({})
+  const [activeBlocoId, setActiveBlocoId] = useState('')
+  const [taraCalculadaPorBloco, setTaraCalculadaPorBloco] = useState<Record<string, number>>({})
   const [isCalculating, setIsCalculating] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
   const [showHelp, setShowHelp] = useState(false)
-  const [kgTouched, setKgTouched] = useState(false)
-  const [rollTouched, setRollTouched] = useState(false)
   const [isRedistributingSurplus, setIsRedistributingSurplus] = useState(false)
-  const [activeVariantIndex, setActiveVariantIndex] = useState(0)
-  const [taraCalculada, setTaraCalculada] = useState(0)
-  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({
-    consumoDetalhe: true,
-    planoCorte: true,
-  })
 
-  const toggleSection = useCallback((key: string) => {
-    setCollapsedSections(prev => ({ ...prev, [key]: !prev[key] }))
+  useEffect(() => {
+    if (tamanhos.length === 0) {
+      return
+    }
+
+    setBlocosDistribuicao((prev) => prev.map((bloco) => ({
+      ...bloco,
+      demandaTamanhos: normalizarDemandaTamanhos(tamanhos, bloco.demandaTamanhos)
+    })))
+  }, [tamanhos])
+
+  useEffect(() => {
+    if (blocosDistribuicao.length === 0) {
+      return
+    }
+
+    if (!activeBlocoId || !blocosDistribuicao.some((bloco) => bloco.id === activeBlocoId)) {
+      setActiveBlocoId(blocosDistribuicao[0].id)
+    }
+  }, [activeBlocoId, blocosDistribuicao])
+
+  const adicionarBlocoDistribuicao = useCallback(() => {
+    const novoBloco = criarBlocoDistribuicaoVazio(tamanhos)
+    setBlocosDistribuicao((prev) => [...prev, novoBloco])
+  }, [tamanhos])
+
+  const removerBlocoDistribuicao = useCallback((id: string) => {
+    setBlocosDistribuicao((prev) => {
+      if (prev.length <= 1) {
+        return prev
+      }
+
+      return prev.filter((bloco) => bloco.id !== id)
+    })
+
+    setResultadosDistribuicaoPorBloco((prev) => {
+      const next = { ...prev }
+      delete next[id]
+      return next
+    })
+
+    setTaraCalculadaPorBloco((prev) => {
+      const next = { ...prev }
+      delete next[id]
+      return next
+    })
+  }, [])
+
+  const atualizarBlocoDistribuicao = useCallback((id: string, patch: Partial<BlocoDistribuicao>) => {
+    setBlocosDistribuicao((prev) => prev.map((bloco) => (
+      bloco.id === id
+        ? { ...bloco, ...patch }
+        : bloco
+    )))
   }, [])
 
   const resetWizard = (): void => {
     setCurrentStep('selecao-risco')
     setRiscoSelecionado(null)
-    setKgDisponivel('')
-    setRollQuantity('1')
-    setDemandaTamanhos({})
     setTamanhos([])
-    setResultado(null)
+    setBlocosDistribuicao([criarBlocoDistribuicaoVazio([])])
+    setResultadosDistribuicaoPorBloco({})
+    setActiveBlocoId('')
+    setTaraCalculadaPorBloco({})
     setErrorMessage('')
     setSuccessMessage('')
-    setKgTouched(false)
-    setRollTouched(false)
     setIsRedistributingSurplus(false)
-    setActiveVariantIndex(0)
-    setTaraCalculada(0)
-    setCollapsedSections({ consumoDetalhe: true, planoCorte: true })
   }
 
   return (
     <DistribuicaoContext.Provider
       value={{
-        currentStep, setCurrentStep,
-        riscosDisponiveis, setRiscosDisponiveis,
-        riscoSelecionado, setRiscoSelecionado,
-        kgDisponivel, setKgDisponivel,
-        rollQuantity, setRollQuantity,
-        demandaTamanhos, setDemandaTamanhos,
-        tamanhos, setTamanhos,
-        resultado, setResultado,
-        isCalculating, setIsCalculating,
-        isSaving, setIsSaving,
-        errorMessage, setErrorMessage,
-        successMessage, setSuccessMessage,
-        showHelp, setShowHelp,
-        kgTouched, setKgTouched,
-        rollTouched, setRollTouched,
-        isRedistributingSurplus, setIsRedistributingSurplus,
-        activeVariantIndex, setActiveVariantIndex,
-        taraCalculada, setTaraCalculada,
-        collapsedSections, setCollapsedSections,
-        toggleSection,
+        currentStep,
+        setCurrentStep,
+        riscosDisponiveis,
+        setRiscosDisponiveis,
+        riscoSelecionado,
+        setRiscoSelecionado,
+        tamanhos,
+        setTamanhos,
+        blocosDistribuicao,
+        setBlocosDistribuicao,
+        adicionarBlocoDistribuicao,
+        removerBlocoDistribuicao,
+        atualizarBlocoDistribuicao,
+        resultadosDistribuicaoPorBloco,
+        setResultadosDistribuicaoPorBloco,
+        activeBlocoId,
+        setActiveBlocoId,
+        taraCalculadaPorBloco,
+        setTaraCalculadaPorBloco,
+        isCalculating,
+        setIsCalculating,
+        isSaving,
+        setIsSaving,
+        errorMessage,
+        setErrorMessage,
+        successMessage,
+        setSuccessMessage,
+        showHelp,
+        setShowHelp,
+        isRedistributingSurplus,
+        setIsRedistributingSurplus,
         resetWizard,
       }}
     >

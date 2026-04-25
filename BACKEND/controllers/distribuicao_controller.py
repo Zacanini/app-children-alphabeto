@@ -7,7 +7,12 @@ from fastapi import APIRouter, HTTPException, status, Depends, Body
 from fastapi.responses import JSONResponse
 from typing import Dict, List
 
-from models.distribuicao import DistribuicaoRequest, DistribuicaoResponse
+from models.distribuicao import (
+    DistribuicaoMultiplaRequest,
+    DistribuicaoMultiplaResponse,
+    DistribuicaoRequest,
+    DistribuicaoResponse,
+)
 from models.distribuicao_historico import (
     DistribuicaoHistoricoCreate,
     DistribuicaoHistoricoResponse,
@@ -30,6 +35,14 @@ from models.user import TokenData
 router = APIRouter(prefix="/distribuicao", tags=["Distribuição de Tecido"])
 
 # Instâncias dos serviços removidas a favor da Injeção de Dependência
+
+
+def _validar_demanda_positiva(demanda_tamanhos: Dict[str, int]) -> None:
+    if not demanda_tamanhos or all(qtd <= 0 for qtd in demanda_tamanhos.values()):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="A demanda deve conter pelo menos um tamanho com quantidade maior que zero"
+        )
 
 
 # ============================================
@@ -103,13 +116,8 @@ async def calcular_distribuicao(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="A quantidade de kg disponível deve ser maior que zero"
             )
-        
-        # Validar demanda
-        if not request.demanda_tamanhos or all(qtd <= 0 for qtd in request.demanda_tamanhos.values()):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="A demanda deve conter pelo menos um tamanho com quantidade maior que zero"
-            )
+
+        _validar_demanda_positiva(request.demanda_tamanhos)
         
         # Executar cálculo de distribuição (serviço valida se risco existe)
         resultado = await distribuicao_service.calcular_distribuicao(request)
@@ -132,6 +140,64 @@ async def calcular_distribuicao(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Erro ao calcular distribuição: {str(e)}"
+        )
+
+
+@router.post("/calcular-multiplas", response_model=DistribuicaoMultiplaResponse, status_code=status.HTTP_200_OK)
+async def calcular_distribuicao_multiplas(
+    request: DistribuicaoMultiplaRequest = Body(
+        ...,
+        example={
+            "risco_corte_id": 1,
+            "distribuicoes": [
+                {
+                    "nome": "amarelo_63737_2ref",
+                    "kg_disponivel": 30.0,
+                    "demanda_tamanhos": {"2": 20, "4": 30}
+                },
+                {
+                    "nome": "azul_63737_2ref",
+                    "kg_disponivel": 20.0,
+                    "demanda_tamanhos": {"2": 10, "6": 15}
+                }
+            ]
+        }
+    ),
+    current_user: TokenData = Depends(get_current_user),
+    distribuicao_service: DistribuicaoService = Depends(get_distribuicao_service)
+):
+    """Calcula múltiplas distribuições independentes sobre o mesmo risco de corte."""
+    try:
+        if not request.distribuicoes:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Informe ao menos uma distribuição para cálculo"
+            )
+
+        for distribuicao in request.distribuicoes:
+            if distribuicao.kg_disponivel <= 0:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"A quantidade de kg disponível deve ser maior que zero para '{distribuicao.nome}'"
+                )
+
+            _validar_demanda_positiva(distribuicao.demanda_tamanhos)
+
+        return await distribuicao_service.calcular_multiplas(request)
+
+    except HTTPException:
+        raise
+
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Erro ao calcular distribuições: {str(e)}"
         )
 
 

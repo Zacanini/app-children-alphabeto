@@ -2,14 +2,13 @@ import React from 'react'
 import { useDistribuicao } from '../../../contexts/DistribuicaoContext'
 import { useDistribuicaoWizard } from '../hooks'
 import { useDistribuicaoCalculo } from '../hooks'
+import { DemandaBlocoCard } from './DemandaBlocoCard'
 
 export function Etapa2Demanda(): React.JSX.Element {
   const {
+    blocosDistribuicao,
     riscoSelecionado,
-    kgDisponivel,
-    rollQuantity,
     tamanhos,
-    demandaTamanhos,
   } = useDistribuicao()
 
   const {
@@ -21,6 +20,9 @@ export function Etapa2Demanda(): React.JSX.Element {
   const { isCalculating, handleProximoEtapa2 } = useDistribuicaoCalculo()
 
   const totalPecas = calcularTotalDemanda()
+  const todosBlocosTemDemanda = blocosDistribuicao.every((bloco) => (
+    Object.values(bloco.demandaTamanhos).some((valor) => (parseInt(valor) || 0) > 0)
+  ))
 
   return (
     <div className="distribuicao-etapa fade-in">
@@ -37,12 +39,12 @@ export function Etapa2Demanda(): React.JSX.Element {
           <span className="summary-value">{riscoSelecionado?.nome}</span>
         </div>
         <div className="summary-item">
-          <span className="summary-label">Tecido Disponível:</span>
-          <span className="summary-value highlight">{kgDisponivel} kg</span>
+          <span className="summary-label">Distribuições:</span>
+          <span className="summary-value highlight">{blocosDistribuicao.length}</span>
         </div>
         <div className="summary-item">
-          <span className="summary-label">Qtd. Rolos:</span>
-          <span className="summary-value">{rollQuantity}</span>
+          <span className="summary-label">Tamanhos:</span>
+          <span className="summary-value">{tamanhos.join(', ')}</span>
         </div>
         <div className="summary-item">
           <span className="summary-label">Gramatura:</span>
@@ -52,44 +54,33 @@ export function Etapa2Demanda(): React.JSX.Element {
 
       <div className="form-group">
         <label className="form-label-required">
-          Demanda por Tamanho:
+          Demanda por Tamanho e Cor:
           <span className="tooltip-icon" title="Quantidade de peças que você deseja produzir em cada tamanho">
             ℹ️
           </span>
         </label>
 
-        <div className="tamanhos-grid">
-          {tamanhos.map((tamanho) => {
-            const qtd = parseInt(demandaTamanhos[tamanho] || '0')
-            return (
-              <div key={tamanho} className="tamanho-input-card">
-                <label htmlFor={`tamanho-${tamanho}`} className="tamanho-label">
-                  Tamanho {tamanho}
-                </label>
-                <input
-                  id={`tamanho-${tamanho}`}
-                  type="text"
-                  value={demandaTamanhos[tamanho] || '0'}
-                  onChange={(e) => handleAlterarDemanda(tamanho, e.target.value)}
-                  onFocus={(e) => e.target.select()}
-                  className={`form-control ${qtd > 0 ? 'has-value' : ''}`}
-                  placeholder="0"
-                />
-                {qtd > 0 && (
-                  <span className="tamanho-badge">{qtd} pç{qtd !== 1 ? 's' : ''}</span>
-                )}
-              </div>
-            )
-          })}
+        <div className="blocos-distribuicao-lista">
+          {blocosDistribuicao.map((bloco, index) => (
+            <DemandaBlocoCard
+              key={bloco.id}
+              bloco={bloco}
+              index={index + 1}
+              nomeRisco={riscoSelecionado?.nome || ''}
+              gramaturaMetro={riscoSelecionado?.gramatura_metro}
+              tamanhos={tamanhos}
+              onChangeDemanda={(tamanho, value) => handleAlterarDemanda(bloco.id, tamanho, value)}
+            />
+          ))}
         </div>
 
-        {totalPecas === 0 && (
+        {!todosBlocosTemDemanda && (
           <div className="alert-warning">
-            ⚠️ Informe a quantidade para pelo menos um tamanho
+            ⚠️ Informe a quantidade para pelo menos um tamanho em cada distribuição
           </div>
         )}
 
-        {totalPecas > 0 && (
+        {todosBlocosTemDemanda && totalPecas > 0 && (
           <div className="alert-info">
             ℹ️ Atalho: Use Tab para navegar entre os campos rapidamente
           </div>
@@ -111,7 +102,7 @@ export function Etapa2Demanda(): React.JSX.Element {
         </button>
         <button
           onClick={handleProximoEtapa2}
-          disabled={isCalculating || totalPecas === 0}
+          disabled={isCalculating || totalPecas === 0 || !todosBlocosTemDemanda}
           className="btn btn-primary btn-large"
         >
           {isCalculating ? (

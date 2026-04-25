@@ -13,6 +13,18 @@ export interface DistribuicaoRequest {
   incluir_redistribuicao_sobra?: boolean
 }
 
+export interface DistribuicaoMultiplaItemRequest {
+  nome: string
+  kg_disponivel: number
+  demanda_tamanhos: Record<string, number>
+}
+
+export interface DistribuicaoMultiplaRequest {
+  risco_corte_id: number
+  distribuicoes: DistribuicaoMultiplaItemRequest[]
+  incluir_redistribuicao_sobra?: boolean
+}
+
 // ============================================
 // RESPONSE TYPES
 // ============================================
@@ -110,6 +122,17 @@ export interface DistribuicaoResponse {
   consolidado_final?: DistribuicaoResumoConsolidado | null
 }
 
+export interface DistribuicaoMultiplaItemResponse {
+  nome: string
+  resultado: DistribuicaoResponse
+}
+
+export interface DistribuicaoMultiplaResponse {
+  risco_corte_id: number
+  resultados: DistribuicaoMultiplaItemResponse[]
+  quantidade: number
+}
+
 // ============================================
 // UI STATE TYPES
 // ============================================
@@ -122,6 +145,16 @@ export interface RiscoCorteOption {
   paginas_count: number
   tem_distribuicao_dupla: boolean
 }
+
+export interface BlocoDistribuicao {
+  id: string
+  nome: string
+  kgDisponivel: string
+  rollQuantity: string
+  demandaTamanhos: Record<string, string>
+}
+
+export type ResultadosDistribuicaoPorBloco = Record<string, DistribuicaoResponse>
 
 export interface DemandaTamanho {
   tamanho: string
@@ -235,4 +268,29 @@ export interface DistribuicaoHistoricoListItem {
   selected_strategy?: 'base_only' | 'base_plus_surplus'
   has_surplus_variant?: boolean
   data_criacao: string
+}
+
+export function gerarIdDistribuicaoLocal(): string {
+  return `d_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
+}
+
+export function criarDemandaTamanhosVazia(tamanhos: string[]): Record<string, string> {
+  return Object.fromEntries(tamanhos.map((tamanho) => [tamanho, '0']))
+}
+
+export function normalizarDemandaTamanhos(
+  tamanhos: string[],
+  atual: Record<string, string> = {}
+): Record<string, string> {
+  return Object.fromEntries(tamanhos.map((tamanho) => [tamanho, atual[tamanho] ?? '0']))
+}
+
+export function criarBlocoDistribuicaoVazio(tamanhos: string[] = []): BlocoDistribuicao {
+  return {
+    id: gerarIdDistribuicaoLocal(),
+    nome: '',
+    kgDisponivel: '',
+    rollQuantity: '1',
+    demandaTamanhos: criarDemandaTamanhosVazia(tamanhos)
+  }
 }

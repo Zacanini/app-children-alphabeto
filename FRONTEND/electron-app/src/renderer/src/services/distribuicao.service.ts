@@ -6,6 +6,8 @@
 import api from './api.service'
 import type { AxiosError } from 'axios'
 import type {
+  DistribuicaoMultiplaRequest,
+  DistribuicaoMultiplaResponse,
   DistribuicaoRequest,
   DistribuicaoResponse,
   RiscoCorteOption,
@@ -33,6 +35,20 @@ class DistribuicaoService {
         throw new Error(errorMessage)
       }
       throw new Error('Erro desconhecido ao calcular distribuição')
+    }
+  }
+
+  async calcularMultiplas(request: DistribuicaoMultiplaRequest): Promise<DistribuicaoMultiplaResponse> {
+    try {
+      const response = await api.post<DistribuicaoMultiplaResponse>('/distribuicao/calcular-multiplas', request)
+      return response.data
+    } catch (error) {
+      if (this.isAxiosError(error)) {
+        const errorMessage =
+          error.response?.data?.detail || 'Erro ao calcular múltiplas distribuições de tecido'
+        throw new Error(errorMessage)
+      }
+      throw new Error('Erro desconhecido ao calcular múltiplas distribuições')
     }
   }
 

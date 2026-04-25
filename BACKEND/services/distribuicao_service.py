@@ -25,6 +25,9 @@ def _saldo_toleravel(saldo_nao_alocado) -> bool:
 
 from fastapi import Depends
 from models.distribuicao import (
+    DistribuicaoMultiplaItemResponse,
+    DistribuicaoMultiplaRequest,
+    DistribuicaoMultiplaResponse,
     DistribuicaoRequest,
     DistribuicaoResponse,
     DistribuicaoResumoConsolidado,
@@ -1190,6 +1193,35 @@ class DistribuicaoService:
     # ========================================================================
     # MÉTODO PRINCIPAL
     # ========================================================================
+
+    async def calcular_multiplas(
+        self,
+        request: DistribuicaoMultiplaRequest
+    ) -> DistribuicaoMultiplaResponse:
+        """Calcula múltiplas distribuições independentes usando o mesmo risco."""
+        resultados: List[DistribuicaoMultiplaItemResponse] = []
+
+        for distribuicao in request.distribuicoes:
+            resultado = await self.calcular_distribuicao(
+                DistribuicaoRequest(
+                    risco_corte_id=request.risco_corte_id,
+                    kg_disponivel=distribuicao.kg_disponivel,
+                    demanda_tamanhos=distribuicao.demanda_tamanhos,
+                    incluir_redistribuicao_sobra=request.incluir_redistribuicao_sobra,
+                )
+            )
+            resultados.append(
+                DistribuicaoMultiplaItemResponse(
+                    nome=distribuicao.nome,
+                    resultado=resultado,
+                )
+            )
+
+        return DistribuicaoMultiplaResponse(
+            risco_corte_id=request.risco_corte_id,
+            resultados=resultados,
+            quantidade=len(resultados),
+        )
 
     async def calcular_distribuicao(
         self,

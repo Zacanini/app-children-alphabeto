@@ -1,18 +1,20 @@
-import { useMemo, useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { useDistribuicao } from '../../../contexts/DistribuicaoContext'
 import { calcularTaraPorRolo } from '../utils'
 
 export function useDistribuicaoWizard() {
   const {
-    currentStep, setCurrentStep,
+    blocosDistribuicao,
+    adicionarBlocoDistribuicao,
+    removerBlocoDistribuicao,
+    atualizarBlocoDistribuicao,
+    currentStep,
+    setCurrentStep,
     riscoSelecionado,
-    kgDisponivel, setKgDisponivel,
-    rollQuantity, setRollQuantity,
-    demandaTamanhos, setDemandaTamanhos,
-    kgTouched, setKgTouched,
-    rollTouched, setRollTouched,
+    tamanhos,
     setErrorMessage,
-    successMessage, setSuccessMessage,
+    successMessage,
+    setSuccessMessage,
   } = useDistribuicao()
 
   // Limpar mensagem de sucesso após 5 segundos
@@ -34,24 +36,19 @@ export function useDistribuicaoWizard() {
       return
     }
 
-    const kg = parseFloat(kgDisponivel)
-    if (isNaN(kg) || kg <= 0) {
-      setErrorMessage('Informe uma quantidade válida de kg disponível')
+    if (tamanhos.length === 0) {
+      setErrorMessage('Aguarde o carregamento dos tamanhos do risco selecionado')
       return
     }
 
-    const rollQty = parseInt(rollQuantity)
-    if (isNaN(rollQty) || rollQty <= 0) {
-      setErrorMessage('Informe a quantidade de rolos')
+    if (blocosDistribuicao.length === 0) {
+      setErrorMessage('Adicione ao menos uma distribuição')
       return
     }
 
-    const taraPorRolo = riscoSelecionado?.gramatura_metro
-      ? calcularTaraPorRolo(riscoSelecionado.gramatura_metro)
-      : 1
-    const kgAposTara = kg - rollQty * taraPorRolo
-    if (kgAposTara <= 0) {
-      setErrorMessage('Kg disponível após descontar a tara dos rolos deve ser maior que zero')
+    const indiceInvalido = blocosDistribuicao.findIndex((bloco) => !validarBlocoEtapa1(bloco))
+    if (indiceInvalido >= 0) {
+      setErrorMessage(`Revise kg e rolos da distribuição ${indiceInvalido + 1}`)
       return
     }
 
@@ -67,79 +64,60 @@ export function useDistribuicaoWizard() {
     setErrorMessage('')
   }
 
-  const handleAlterarKg = useCallback((value: string): void => {
-    if (value === '' || /^\d*\.?\d*$/.test(value)) {
-      setKgDisponivel(value)
-      setKgTouched(true)
-      setErrorMessage('')
-    }
-  }, [])
-
-  const handleAlterarRollQuantity = useCallback((value: string): void => {
+  const handleAlterarDemanda = useCallback((blocoId: string, tamanho: string, value: string): void => {
     if (value === '' || /^\d+$/.test(value)) {
-      setRollQuantity(value)
-      setRollTouched(true)
+      const blocoAtual = blocosDistribuicao.find((bloco) => bloco.id === blocoId)
+      if (!blocoAtual) return
+
+      atualizarBlocoDistribuicao(blocoId, {
+        demandaTamanhos: {
+          ...blocoAtual.demandaTamanhos,
+          [tamanho]: value
+        }
+      })
       setErrorMessage('')
     }
-  }, [])
+  }, [atualizarBlocoDistribuicao, blocosDistribuicao])
 
-  const handleAlterarDemanda = useCallback((tamanho: string, value: string): void => {
-    if (value === '' || /^\d+$/.test(value)) {
-      setDemandaTamanhos(prev => ({
-        ...prev,
-        [tamanho]: value
-      }))
-      setErrorMessage('')
+  const validarBlocoEtapa1 = useCallback((bloco: (typeof blocosDistribuicao)[number]): boolean => {
+    const kg = parseFloat(bloco.kgDisponivel)
+    const rollQty = parseInt(bloco.rollQuantity || '0')
+    if (Number.isNaN(kg) || kg <= 0 || kg > 10000) {
+      return false
     }
-  }, [])
+    if (Number.isNaN(rollQty) || rollQty <= 0 || rollQty > 1000) {
+      return false
+    }
 
-  const kgValidation = useMemo(() => {
-    if (!kgTouched) return { isValid: true, message: '' }
+    const taraPorRolo = riscoSelecionado?.gramatura_metro
+      ? calcularTaraPorRolo(riscoSelecionado.gramatura_metro)
+      : 1
+    const kgAposTara = kg - rollQty * taraPorRolo
+    return kgAposTara > 0
+  }, [blocosDistribuicao, riscoSelecionado])
 
-    const kg = parseFloat(kgDisponivel)
-    if (!kgDisponivel) {
-      return { isValid: false, message: 'Campo obrigatório' }
-    }
-    if (isNaN(kg) || kg <= 0) {
-      return { isValid: false, message: 'Valor deve ser maior que zero' }
-    }
-    if (kg > 10000) {
-      return { isValid: false, message: 'Valor muito alto (máx: 10000 kg)' }
-    }
-    return { isValid: true, message: 'Quantidade válida' }
-  }, [kgDisponivel, kgTouched])
-
-  const rollValidation = useMemo(() => {
-    if (!rollTouched) return { isValid: true, message: '' }
-
-    const qty = parseInt(rollQuantity || '0')
-    if (!rollQuantity) {
-      return { isValid: false, message: 'Campo obrigatório' }
-    }
-    if (isNaN(qty) || qty <= 0) {
-      return { isValid: false, message: 'Valor deve ser maior que zero' }
-    }
-    if (qty > 1000) {
-      return { isValid: false, message: 'Valor muito alto (máx: 1000 rolos)' }
-    }
-    return { isValid: true, message: 'Quantidade válida' }
-  }, [rollQuantity, rollTouched])
+  const todosBlocosValidos = useMemo(() => (
+    blocosDistribuicao.length > 0 && blocosDistribuicao.every((bloco) => validarBlocoEtapa1(bloco))
+  ), [blocosDistribuicao, validarBlocoEtapa1])
 
   const calcularTotalDemanda = useCallback((): number => {
-    return Object.values(demandaTamanhos).reduce(
-      (sum, qtd) => sum + (parseInt(qtd) || 0),
-      0
-    )
-  }, [demandaTamanhos])
+    return blocosDistribuicao.reduce((somaBlocos, bloco) => (
+      somaBlocos + Object.values(bloco.demandaTamanhos).reduce(
+        (somaTamanhos, qtd) => somaTamanhos + (parseInt(qtd) || 0),
+        0
+      )
+    ), 0)
+  }, [blocosDistribuicao])
 
   return {
     handleProximoEtapa1,
     handleVoltar,
-    handleAlterarKg,
-    handleAlterarRollQuantity,
     handleAlterarDemanda,
-    kgValidation,
-    rollValidation,
     calcularTotalDemanda,
+    adicionarBloco: adicionarBlocoDistribuicao,
+    removerBloco: removerBlocoDistribuicao,
+    atualizarBloco: atualizarBlocoDistribuicao,
+    todosBlocosValidos,
+    validarBlocoEtapa1,
   }
 }

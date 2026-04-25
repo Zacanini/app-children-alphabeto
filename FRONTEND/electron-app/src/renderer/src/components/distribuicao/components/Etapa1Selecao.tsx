@@ -3,16 +3,13 @@ import { useDistribuicao } from '../../../contexts/DistribuicaoContext'
 import { useRiskPicker } from '../hooks'
 import { useRiskLoader } from '../hooks'
 import { useDistribuicaoWizard } from '../hooks'
-import { calcularTaraPorRolo } from '../utils'
 import { RiskPicker } from './RiskPicker'
+import { BlocoDistribuicaoCard } from './BlocoDistribuicaoCard'
 
 export function Etapa1Selecao(): React.JSX.Element {
   const {
+    blocosDistribuicao,
     riscoSelecionado,
-    kgDisponivel,
-    rollQuantity,
-    kgTouched, setKgTouched,
-    rollTouched, setRollTouched,
   } = useDistribuicao()
 
   const { isLoading, isLoadingRiskDetails, kgInputRef } = useRiskLoader()
@@ -26,10 +23,10 @@ export function Etapa1Selecao(): React.JSX.Element {
   } = useRiskPicker()
   const {
     handleProximoEtapa1,
-    handleAlterarKg,
-    handleAlterarRollQuantity,
-    kgValidation,
-    rollValidation,
+    adicionarBloco,
+    removerBloco,
+    atualizarBloco,
+    todosBlocosValidos,
   } = useDistribuicaoWizard()
 
   return (
@@ -63,82 +60,37 @@ export function Etapa1Selecao(): React.JSX.Element {
             onSelecionarRisco={handleSelecionarRisco}
           />
 
-          {/* Entrada de Kg */}
           <div className="form-group">
-            <label htmlFor="kg-input" className="form-label-required">
-              Kg de Tecido Disponível:
-              <span className="tooltip-icon" title="Quantidade total de tecido em estoque para esta produção">
-                ℹ️
-              </span>
-            </label>
-            <div className="input-with-validation">
-              <input
-                key={riscoSelecionado?.id ?? 'sem-risco'}
-                id="kg-input"
-                ref={kgInputRef}
-                type="text"
-                inputMode="decimal"
-                value={kgDisponivel}
-                onChange={(e) => handleAlterarKg(e.target.value)}
-                onBlur={() => setKgTouched(true)}
-                placeholder="Ex: 50.5"
-                className={`form-control ${
-                  kgTouched
-                    ? kgValidation.isValid
-                      ? 'is-valid'
-                      : 'is-invalid'
-                    : ''
-                }`}
-              />
-              {kgTouched && !kgValidation.isValid && (
-                <span className="validation-error">{kgValidation.message}</span>
-              )}
-              {kgTouched && kgValidation.isValid && kgDisponivel && (
-                <span className="validation-success">✓ {kgValidation.message}</span>
-              )}
+            <div className="etapa-inline-header">
+              <div>
+                <label className="form-label-required">Distribuições por cor</label>
+                <small className="form-hint">Cada bloco abaixo vira uma distribuição independente com nome, kg e rolos próprios.</small>
+              </div>
             </div>
-            <small className="form-hint">
-              💡 Informe a quantidade total disponível. A perda será calculada automaticamente.
-            </small>
-          </div>
 
-          {/* Quantidade de Rolos */}
-          <div className="form-group">
-            <label htmlFor="roll-qty-input" className="form-label-required">
-              Quantidade de Rolos:
-              <span className="tooltip-icon" title={`Informe quantos rolos serão usados. Tara por rolo: ${riscoSelecionado?.gramatura_metro ? (riscoSelecionado.gramatura_metro / 1000).toFixed(2) : '1'} kg (gramatura/1000)`}>
-                ℹ️
-              </span>
-            </label>
-            <div className="input-with-validation">
-              <input
-                id="roll-qty-input"
-                type="text"
-                value={rollQuantity}
-                onChange={(e) => handleAlterarRollQuantity(e.target.value)}
-                onBlur={() => setRollTouched(true)}
-                placeholder="Ex: 10"
-                disabled={!riscoSelecionado}
-                className={`form-control ${
-                  rollTouched
-                    ? rollValidation.isValid
-                      ? 'is-valid'
-                      : 'is-invalid'
-                    : ''
-                }`}
-              />
-              {rollTouched && !rollValidation.isValid && (
-                <span className="validation-error">{rollValidation.message}</span>
-              )}
-              {rollTouched && rollValidation.isValid && rollQuantity && (
-                <span className="validation-success">✓ {rollValidation.message}</span>
-              )}
+            {isLoadingRiskDetails && riscoSelecionado && (
+              <div className="alert-info">ℹ️ Carregando tamanhos e detalhes do risco selecionado...</div>
+            )}
+
+            <div className="blocos-distribuicao-lista">
+              {blocosDistribuicao.map((bloco, index) => (
+                <BlocoDistribuicaoCard
+                  key={bloco.id}
+                  bloco={bloco}
+                  index={index + 1}
+                  totalBlocos={blocosDistribuicao.length}
+                  nomeRisco={riscoSelecionado?.nome || ''}
+                  gramaturaMetro={riscoSelecionado?.gramatura_metro}
+                  onUpdate={(patch) => atualizarBloco(bloco.id, patch)}
+                  onRemover={() => removerBloco(bloco.id)}
+                  kgInputRef={index === 0 ? kgInputRef : undefined}
+                />
+              ))}
             </div>
-            <small className="form-hint">
-              Tara total aplicada: {rollQuantity && riscoSelecionado?.gramatura_metro
-                ? (parseInt(rollQuantity || '0') * calcularTaraPorRolo(riscoSelecionado.gramatura_metro)).toFixed(2)
-                : rollQuantity ? parseInt(rollQuantity || '0') : 0} kg
-            </small>
+
+            <button type="button" className="btn-adicionar-distribuicao" onClick={adicionarBloco}>
+              + Adicionar Distribuição
+            </button>
           </div>
 
           {/* Info do risco selecionado */}
@@ -172,42 +124,11 @@ export function Etapa1Selecao(): React.JSX.Element {
             </div>
           )}
 
-          {/* Preview considerando apenas tara por rolo */}
-          {riscoSelecionado && !isLoadingRiskDetails && kgValidation.isValid && rollValidation.isValid && parseFloat(kgDisponivel) > 0 && (
-            <div className="preview-card slide-down">
-              <h4>📊 Preview do Cálculo</h4>
-              {(() => {
-                const kgBase = parseFloat(kgDisponivel)
-                const qty = parseInt(rollQuantity || '0') || 0
-                const taraPorRolo = riscoSelecionado?.gramatura_metro
-                  ? calcularTaraPorRolo(riscoSelecionado.gramatura_metro)
-                  : 1
-                const taraTotal = qty * taraPorRolo
-                const kgAposTara = kgBase - taraTotal
-                return (
-                  <>
-                    <div className="preview-item">
-                      <span>Tara total ({qty} rolo{qty === 1 ? '' : 's'}):</span>
-                      <span className="preview-value">{taraTotal.toFixed(2)} kg</span>
-                    </div>
-                    <div className="preview-item">
-                      <span>Tecido após tara:</span>
-                      <span className="preview-value">{kgAposTara.toFixed(2)} kg</span>
-                    </div>
-                    <small className="preview-note">
-                      * Apenas tara de rolos considerada aqui; perdas adicionais dependem do cálculo completo
-                    </small>
-                  </>
-                )
-              })()}
-            </div>
-          )}
-
           {/* Botões */}
           <div className="button-group">
             <button
               onClick={handleProximoEtapa1}
-              disabled={!riscoSelecionado || !kgValidation.isValid || !rollValidation.isValid}
+              disabled={!riscoSelecionado || !todosBlocosValidos || isLoadingRiskDetails}
               className="btn btn-primary btn-large"
             >
               Próximo: Definir Demanda →
