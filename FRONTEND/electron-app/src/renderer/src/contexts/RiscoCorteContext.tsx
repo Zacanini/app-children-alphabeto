@@ -3,6 +3,11 @@
  */
 
 import React, { createContext, useContext, useState, ReactNode } from 'react'
+import type {
+  BlocoGramatura,
+  ResultadosPorBloco
+} from '../components/calculo-medio-peca/types'
+import { criarBlocoGramaturaVazio } from '../components/calculo-medio-peca/types'
 
 // Tipos baseados nos models do backend
 
@@ -150,6 +155,17 @@ interface RiscoCorteContextType {
   modeloAtivo: string | null
   setModeloAtivo: (modelo: string | null) => void
 
+  // NOVOS: Suporte a múltiplas cores (Etapa 2 com botão "+ Adicionar Média")
+  // Cada bloco vira 1 registro independente em risk_cut.
+  blocosGramatura: BlocoGramatura[]
+  setBlocosGramatura: React.Dispatch<React.SetStateAction<BlocoGramatura[]>>
+  adicionarBlocoGramatura: () => void
+  removerBlocoGramatura: (blocoId: string) => void
+  atualizarBlocoGramatura: (blocoId: string, patch: Partial<BlocoGramatura>) => void
+
+  resultadosPorBloco: ResultadosPorBloco
+  setResultadosPorBloco: React.Dispatch<React.SetStateAction<ResultadosPorBloco>>
+
   // Reset completo
   resetWizard: () => void
 
@@ -182,6 +198,39 @@ export function RiscoCorteProvider({ children }: { children: ReactNode }): React
   const [resultadoMultiplos, setResultadoMultiplos] = useState<RiscoCorteMultiplosResponse | null>(null)
   const [modeloAtivo, setModeloAtivo] = useState<string | null>(null)
 
+  // NOVOS: Estados para múltiplas cores (blocos de gramatura)
+  const [blocosGramatura, setBlocosGramatura] = useState<BlocoGramatura[]>(
+    () => [criarBlocoGramaturaVazio()]
+  )
+  const [resultadosPorBloco, setResultadosPorBloco] = useState<ResultadosPorBloco>({})
+
+  const adicionarBlocoGramatura = (): void => {
+    setBlocosGramatura(prev => [...prev, criarBlocoGramaturaVazio()])
+  }
+
+  const removerBlocoGramatura = (blocoId: string): void => {
+    setBlocosGramatura(prev => {
+      // Garante que sempre existe ao menos 1 bloco — UI esconde lixeira se length===1.
+      if (prev.length <= 1) return prev
+      return prev.filter(b => b.id !== blocoId)
+    })
+    setResultadosPorBloco(prev => {
+      if (!(blocoId in prev)) return prev
+      const next = { ...prev }
+      delete next[blocoId]
+      return next
+    })
+  }
+
+  const atualizarBlocoGramatura = (
+    blocoId: string,
+    patch: Partial<BlocoGramatura>
+  ): void => {
+    setBlocosGramatura(prev =>
+      prev.map(b => (b.id === blocoId ? { ...b, ...patch } : b))
+    )
+  }
+
   // Reset completo do wizard
   const resetWizard = (): void => {
     setCurrentStep('upload')
@@ -195,6 +244,9 @@ export function RiscoCorteProvider({ children }: { children: ReactNode }): React
     setModelosAgrupados([])
     setResultadoMultiplos(null)
     setModeloAtivo(null)
+    // Reset de múltiplas cores
+    setBlocosGramatura([criarBlocoGramaturaVazio()])
+    setResultadosPorBloco({})
   }
 
   // Navegação
@@ -258,6 +310,14 @@ export function RiscoCorteProvider({ children }: { children: ReactNode }): React
         setResultadoMultiplos,
         modeloAtivo,
         setModeloAtivo,
+        // Múltiplas cores
+        blocosGramatura,
+        setBlocosGramatura,
+        adicionarBlocoGramatura,
+        removerBlocoGramatura,
+        atualizarBlocoGramatura,
+        resultadosPorBloco,
+        setResultadosPorBloco,
         resetWizard,
         goToNextStep,
         goToPreviousStep,

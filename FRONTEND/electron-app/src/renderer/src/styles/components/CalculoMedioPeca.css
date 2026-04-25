@@ -1098,3 +1098,245 @@
   color: var(--text-secondary);
 }
 
+/* =====================================================================
+ * Multi-cor — Etapa 2 (BlocoGramaturaCard)
+ * ===================================================================== */
+
+.blocos-gramatura-lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-lg);
+  margin: var(--spacing-md) 0 var(--spacing-md);
+}
+
+.bloco-gramatura-card {
+  position: relative;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  border-left: 4px solid var(--color-primary);
+  border-radius: var(--radius-lg);
+  padding: var(--spacing-lg);
+  box-shadow: var(--shadow-sm);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s ease;
+  animation: blocoFadeIn 0.25s ease;
+}
+
+@keyframes blocoFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.bloco-gramatura-card:hover {
+  box-shadow: var(--shadow-md);
+}
+
+.bloco-gramatura-card.is-valid {
+  border-left-color: var(--color-success);
+}
+
+.bloco-gramatura-card.is-pending {
+  border-left-color: var(--color-warning);
+}
+
+.bloco-gramatura-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--spacing-md);
+  padding-bottom: var(--spacing-sm);
+  border-bottom: 1px solid var(--border-color-light);
+}
+
+.bloco-gramatura-titulo {
+  display: flex;
+  align-items: baseline;
+  gap: var(--spacing-xs);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.bloco-gramatura-indice {
+  font-size: 1rem;
+  color: var(--color-primary);
+}
+
+.bloco-gramatura-total {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+.btn-remover-bloco {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--text-tertiary);
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.btn-remover-bloco:hover,
+.btn-remover-bloco:focus-visible {
+  background-color: rgba(239, 83, 80, 0.08);
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+  outline: none;
+}
+
+.bloco-gramatura-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-md);
+}
+
+.bloco-gramatura-nome-input {
+  width: 100%;
+  max-width: 360px;
+}
+
+.form-label-optional {
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--text-tertiary);
+  margin-left: var(--spacing-xs);
+}
+
+.form-hint {
+  display: block;
+  margin-top: var(--spacing-xs);
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.form-hint code {
+  padding: 1px 6px;
+  background-color: var(--bg-tertiary);
+  border-radius: var(--radius-sm);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+  color: var(--text-primary);
+}
+
+.form-hint-suffix {
+  color: var(--text-tertiary);
+  font-style: italic;
+}
+
+/* Botão "+ Adicionar Média" */
+.btn-adicionar-media {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  padding: var(--spacing-sm) var(--spacing-md);
+  margin: var(--spacing-xs) 0 var(--spacing-lg);
+  background: transparent;
+  color: var(--color-primary);
+  border: 1.5px dashed var(--color-primary);
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    border-style 0.15s ease;
+}
+
+.btn-adicionar-media:hover,
+.btn-adicionar-media:focus-visible {
+  background-color: rgba(255, 138, 101, 0.08);
+  border-style: solid;
+  outline: none;
+}
+
+.btn-adicionar-media:active {
+  transform: translateY(1px);
+}
+
+/* =====================================================================
+ * Multi-cor — Etapa 4 (resultados por bloco)
+ * ===================================================================== */
+
+.resultados-blocos-lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xl);
+  margin-top: var(--spacing-md);
+}
+
+.resultado-bloco-secao {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: var(--spacing-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.resultado-bloco-header {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-md);
+  padding-bottom: var(--spacing-md);
+  margin-bottom: var(--spacing-md);
+  border-bottom: 1px solid var(--border-color-light);
+}
+
+.resultado-bloco-icon {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.resultado-bloco-titulo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.resultado-bloco-titulo strong {
+  font-size: 1.05rem;
+  color: var(--text-primary);
+  text-transform: capitalize;
+}
+
+.resultado-bloco-nome-final {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.resultado-bloco-nome-final code {
+  padding: 1px 6px;
+  background-color: var(--bg-tertiary);
+  border-radius: var(--radius-sm);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+  color: var(--text-primary);
+}
+
+/* Responsividade — empilha header e botão remover em telas pequenas */
+@media (max-width: 480px) {
+  .bloco-gramatura-card {
+    padding: var(--spacing-md);
+  }
+  .bloco-gramatura-header {
+    flex-wrap: wrap;
+  }
+}
+

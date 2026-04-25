@@ -1,7 +1,17 @@
 import { useState, useCallback } from 'react'
 import { isAxiosError } from 'axios'
 import api from '../../../services/api.service'
-import { useRiscoCorte, RiscoCorteMultiplosResponse } from '../../../contexts/RiscoCorteContext'
+import {
+  useRiscoCorte,
+  RiscoCorteResponse,
+  RiscoCorteMultiplosResponse
+} from '../../../contexts/RiscoCorteContext'
+import { montarNomeFinal } from '../../../utils/nome-arquivo'
+import {
+  BlocoGramatura,
+  ResultadoBloco,
+  ResultadosPorBloco
+} from '../types'
 
 interface UseCalculoReturn {
   isCalculating: boolean
@@ -10,10 +20,29 @@ interface UseCalculoReturn {
   handleDescartarResultado: () => Promise<void>
 }
 
+/**
+ * Hook responsável por orquestrar o cálculo dos blocos (uma "média" por cor).
+ *
+ * Fluxo:
+ *  - Para cada bloco em `blocosGramatura`, monta UM payload independente.
+ *  - Se o risco tem múltiplos modelos, escolhe `/calcular-multiplos` e envia
+ *    `gramaturas_por_modelo` quando o bloco está em modo `different`. Caso
+ *    contrário envia `gramatura_metro` único.
+ *  - Se o risco tem um modelo só, sempre usa `/calcular` (modo `same` é o
+ *    único disponível para esse bloco).
+ *  - Os resultados são acumulados em `resultadosPorBloco` (Context) com chave
+ *    `bloco.id`. A Etapa 4 itera sobre esse mapa.
+ *
+ * Cada bloco vira N registros independentes em `risk_cut` (1 por modelo no
+ * caso multi-modelo; 1 por bloco no caso single-modelo).
+ */
 export function useCalculo(
   pdfBase64: string | null,
-  gramaturaMode: 'same' | 'different',
-  gramaturasPorModelo: Record<string, string>,
+  // Os parâmetros antigos são mantidos por compat — não são mais usados na
+  // montagem do payload, que agora vem de cada bloco. Os hooks `usePdfUpload`
+  // e a composição em `index.tsx` continuam passando os mesmos valores.
+  _gramaturaMode: 'same' | 'different',
+  _gramaturasPorModelo: Record<string, string>,
   setErrorMessage: (msg: string) => void,
   setSuccessMessage: (msg: string) => void,
   resetUploadState: () => void,
@@ -21,34 +50,55 @@ export function useCalculo(
 ): UseCalculoReturn {
   const {
     nomeArquivo,
-    gramatura,
     medidasPorPagina,
-    resultado,
     setResultado,
     setResultadoMultiplos,
     setCurrentStep,
     resetWizard,
     modelosInfo,
     modelosAgrupados,
-    resultadoMultiplos
+    blocosGramatura,
+    resultadosPorBloco,
+    setResultadosPorBloco
   } = useRiscoCorte()
 
   const [isCalculating, setIsCalculating] = useState(false)
 
-  const handleConfirmarRevisao = useCallback(async (): Promise<void> => {
-    if (!gramatura || medidasPorPagina.length === 0) {
-      setErrorMessage('Dados incompletos para cálculo')
-      return
-    }
+  // ---------------------------------------------------------------
+  // Helpers de montagem de payload (1 por bloco)
+  // ---------------------------------------------------------------
+  const temMultiplosModelos =
+    !!modelosInfo?.tem_multiplos_modelos && modelosAgrupados.length > 1
 
-    setIsCalculating(true)
-    setErrorMessage('')
+  const calcularBloco = useCallback(
+    async (bloco: BlocoGramatura): Promise<ResultadoBloco> => {
+      const nomeFinal = montarNomeFinal(bloco.nome, nomeArquivo)
 
-    try {
-      const temMultiplosModelos = modelosInfo?.tem_multiplos_modelos && modelosAgrupados.length > 1
-
+      // Caso 1: risco com múltiplos modelos
       if (temMultiplosModelos) {
-        console.log('📊 [Cálculo] Processando MÚLTIPLOS modelos:', modelosAgrupados.length)
+        // Gramatura "principal" do payload — para o backend ainda exigir um
+        // valor numérico no campo `gramatura_metro`, usamos a primeira
+        // gramatura disponível do bloco (modo same -> input direto;
+        // modo different -> primeiro valor preenchido).
+        let gramaturaPrincipal: number | null = null
+        const gramaturasPorModeloNum: Record<string, number> = {}
+
+        if (bloco.gramaturaMode === 'different') {
+          for (const [modelo, val] of Object.entries(bloco.gramaturasPorModelo)) {
+            const num = parseFloat(val)
+            if (!isNaN(num) && num > 0) {
+              gramaturasPorModeloNum[modelo] = num
+              if (gramaturaPrincipal == null) gramaturaPrincipal = num
+            }
+          }
+        } else {
+          const num = parseFloat(bloco.gramaturaInput)
+          if (!isNaN(num) && num > 0) gramaturaPrincipal = num
+        }
+
+        if (gramaturaPrincipal == null) {
+          throw new Error(`Bloco "${nomeFinal}" sem gramatura válida.`)
+        }
 
         const gruposComLargura = modelosAgrupados.map(grupo => ({
           modelo_base: grupo.modelo_base,
@@ -60,97 +110,182 @@ export function useCalculo(
           }))
         }))
 
-        const payloadMultiplos: Record<string, unknown> = {
-          nome_arquivo: nomeArquivo,
-          gramatura_metro: gramatura,
+        const payload: Record<string, unknown> = {
+          nome_arquivo: nomeFinal,
+          gramatura_metro: gramaturaPrincipal,
           modelos: gruposComLargura,
           pdf_base64: pdfBase64
         }
 
-        if (gramaturaMode === 'different' && Object.keys(gramaturasPorModelo).length > 0) {
-          payloadMultiplos.gramaturas_por_modelo = Object.fromEntries(
-            Object.entries(gramaturasPorModelo)
-              .map(([k, v]) => [k, parseFloat(v)])
-              .filter(([, v]) => typeof v === 'number' && v > 0)
-          )
+        if (
+          bloco.gramaturaMode === 'different' &&
+          Object.keys(gramaturasPorModeloNum).length > 0
+        ) {
+          payload.gramaturas_por_modelo = gramaturasPorModeloNum
         }
-
-        console.log('📊 [Cálculo] Enviando para calcular-multiplos:', payloadMultiplos)
 
         const response = await api.post<RiscoCorteMultiplosResponse>(
           '/api/riscos-corte/calcular-multiplos',
-          payloadMultiplos
+          payload
         )
-
-        console.log('✅ [Cálculo] Resultados múltiplos recebidos:', response.data)
-        setResultadoMultiplos(response.data)
-        setResultado(null)
-        setCurrentStep('resultado')
-
-      } else {
-        console.log('📊 [Cálculo] Processando modelo ÚNICO')
-
-        const medidasComComprimentoArredondado = medidasPorPagina.map(medida => ({
-          ...medida,
-          comprimento_arredondado: Math.ceil(medida.COMPRIMENTO) + 3
-        }))
-
-        const payload = {
-          nome_arquivo: nomeArquivo,
-          gramatura_metro: gramatura,
-          medidas_por_pagina: medidasComComprimentoArredondado,
-          pdf_base64: pdfBase64
-        }
-
-        const response = await api.post('/api/riscos-corte/calcular', payload)
-
-        console.log('✅ [Cálculo] Resultado recebido:', response.data)
-        setResultado(response.data)
-        setResultadoMultiplos(null)
-        setCurrentStep('resultado')
+        return { kind: 'multiplos', data: response.data }
       }
 
+      // Caso 2: risco com modelo único
+      const num = parseFloat(bloco.gramaturaInput)
+      if (isNaN(num) || num <= 0) {
+        throw new Error(`Bloco "${nomeFinal}" sem gramatura válida.`)
+      }
+
+      const medidasComComprimentoArredondado = medidasPorPagina.map(medida => ({
+        ...medida,
+        comprimento_arredondado: Math.ceil(medida.COMPRIMENTO) + 3
+      }))
+
+      const payload = {
+        nome_arquivo: nomeFinal,
+        gramatura_metro: num,
+        medidas_por_pagina: medidasComComprimentoArredondado,
+        pdf_base64: pdfBase64
+      }
+
+      const response = await api.post<RiscoCorteResponse>(
+        '/api/riscos-corte/calcular',
+        payload
+      )
+      return { kind: 'single', data: response.data }
+    },
+    [
+      temMultiplosModelos,
+      nomeArquivo,
+      modelosAgrupados,
+      medidasPorPagina,
+      pdfBase64
+    ]
+  )
+
+  // ---------------------------------------------------------------
+  // Calcular todos os blocos (1 round-trip por bloco, em paralelo)
+  // ---------------------------------------------------------------
+  const handleConfirmarRevisao = useCallback(async (): Promise<void> => {
+    if (medidasPorPagina.length === 0) {
+      setErrorMessage('Dados incompletos para cálculo')
+      return
+    }
+    if (blocosGramatura.length === 0) {
+      setErrorMessage('Adicione ao menos uma média.')
+      return
+    }
+
+    setIsCalculating(true)
+    setErrorMessage('')
+
+    try {
+      console.log(
+        `📊 [Cálculo] Processando ${blocosGramatura.length} bloco(s) em paralelo`
+      )
+
+      const resultados = await Promise.all(
+        blocosGramatura.map(async bloco => {
+          const r = await calcularBloco(bloco)
+          return [bloco.id, r] as const
+        })
+      )
+
+      const novoMapa: ResultadosPorBloco = {}
+      for (const [id, r] of resultados) {
+        novoMapa[id] = r
+      }
+      setResultadosPorBloco(novoMapa)
+
+      // Compat: também atualiza os campos antigos a partir do PRIMEIRO bloco
+      // para que telas legacy que ainda olham para `resultado` /
+      // `resultadoMultiplos` continuem funcionando.
+      const primeiro = resultados[0]?.[1]
+      if (primeiro) {
+        if (primeiro.kind === 'multiplos') {
+          setResultadoMultiplos(primeiro.data)
+          setResultado(null)
+        } else {
+          setResultado(primeiro.data)
+          setResultadoMultiplos(null)
+        }
+      }
+
+      setCurrentStep('resultado')
     } catch (error) {
       console.error('❌ [Cálculo] Erro ao calcular:', error)
       if (isAxiosError(error)) {
         const errorDetail = error.response?.data?.detail
         if (Array.isArray(errorDetail)) {
-          const errorMessages = errorDetail.map((err: any) =>
-            `${err.loc?.join('.')} - ${err.msg}`
-          ).join(', ')
+          const errorMessages = errorDetail
+            .map((err: any) => `${err.loc?.join('.')} - ${err.msg}`)
+            .join(', ')
           setErrorMessage(`Erro de validação: ${errorMessages}`)
         } else {
           setErrorMessage(errorDetail || 'Erro ao calcular peso médio')
         }
-        console.error('❌ [Cálculo] Detalhes do erro:', error.response?.data)
+      } else if (error instanceof Error) {
+        setErrorMessage(error.message)
       } else {
         setErrorMessage('Erro desconhecido ao realizar cálculo')
       }
     } finally {
       setIsCalculating(false)
     }
-  }, [gramatura, medidasPorPagina, modelosInfo, modelosAgrupados, nomeArquivo, pdfBase64, gramaturaMode, gramaturasPorModelo, setErrorMessage, setResultadoMultiplos, setResultado, setCurrentStep])
+  }, [
+    blocosGramatura,
+    medidasPorPagina,
+    calcularBloco,
+    setErrorMessage,
+    setResultado,
+    setResultadoMultiplos,
+    setResultadosPorBloco,
+    setCurrentStep
+  ])
 
+  // ---------------------------------------------------------------
+  // Salvar resultado (já persistido pelo backend; só reseta UI)
+  // ---------------------------------------------------------------
   const handleSalvarResultado = useCallback((): void => {
-    const qtdModelos = resultadoMultiplos ? resultadoMultiplos.quantidade_modelos : 1
-    setSuccessMessage(`✅ ${qtdModelos} registro(s) salvo(s) com sucesso!`)
+    const total = Object.values(resultadosPorBloco).reduce((acc, r) => {
+      if (r.kind === 'multiplos') return acc + r.data.quantidade_modelos
+      return acc + 1
+    }, 0)
+
+    setSuccessMessage(`✅ ${total} registro(s) salvo(s) com sucesso!`)
     resetWizard()
     resetUploadState()
     resetGramaturaState()
-  }, [resultadoMultiplos, setSuccessMessage, resetWizard, resetUploadState, resetGramaturaState])
+  }, [
+    resultadosPorBloco,
+    setSuccessMessage,
+    resetWizard,
+    resetUploadState,
+    resetGramaturaState
+  ])
 
+  // ---------------------------------------------------------------
+  // Descartar — apaga TODOS os registros criados nesta operação
+  // ---------------------------------------------------------------
   const handleDescartarResultado = useCallback(async (): Promise<void> => {
     try {
-      if (resultadoMultiplos) {
-        for (const item of resultadoMultiplos.resultados) {
-          await api.delete(`/api/riscos-corte/${item.id}`)
+      const idsParaApagar: number[] = []
+      for (const r of Object.values(resultadosPorBloco)) {
+        if (r.kind === 'multiplos') {
+          for (const item of r.data.resultados) idsParaApagar.push(item.id)
+        } else {
+          if (r.data.id) idsParaApagar.push(r.data.id)
         }
-        setSuccessMessage(`✅ ${resultadoMultiplos.quantidade_modelos} registro(s) descartado(s)`)
-      } else if (resultado?.id) {
-        await api.delete(`/api/riscos-corte/${resultado.id}`)
-        setSuccessMessage('✅ Resultado descartado')
       }
 
+      await Promise.all(
+        idsParaApagar.map(id => api.delete(`/api/riscos-corte/${id}`))
+      )
+
+      setSuccessMessage(
+        `✅ ${idsParaApagar.length} registro(s) descartado(s)`
+      )
       resetWizard()
       resetUploadState()
       resetGramaturaState()
@@ -158,7 +293,14 @@ export function useCalculo(
       console.error('Erro ao descartar resultado:', error)
       setErrorMessage('Erro ao descartar resultado')
     }
-  }, [resultadoMultiplos, resultado, setSuccessMessage, setErrorMessage, resetWizard, resetUploadState, resetGramaturaState])
+  }, [
+    resultadosPorBloco,
+    setSuccessMessage,
+    setErrorMessage,
+    resetWizard,
+    resetUploadState,
+    resetGramaturaState
+  ])
 
   return {
     isCalculating,

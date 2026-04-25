@@ -1,10 +1,29 @@
-import { useState, useCallback } from 'react'
+import { useCallback } from 'react'
 import { useRiscoCorte, MedidaPagina } from '../../../contexts/RiscoCorteContext'
+import {
+  BlocoGramatura,
+  GramaturaMode,
+  criarBlocoGramaturaVazio
+} from '../types'
 
 interface UseGramaturaReturn {
+  // ====== API multi-cor (nova) ======
+  /** Lista de blocos (cores) gerenciados pelo wizard. Sempre tem ≥ 1 item. */
+  blocos: BlocoGramatura[]
+  adicionarBloco: () => void
+  removerBloco: (blocoId: string) => void
+  atualizarBloco: (blocoId: string, patch: Partial<BlocoGramatura>) => void
+  setNomeDoBloco: (blocoId: string, nome: string) => void
+  setGramaturaInputDoBloco: (blocoId: string, valor: string) => void
+  setGramaturaModeDoBloco: (blocoId: string, mode: GramaturaMode) => void
+  setGramaturaDeModeloDoBloco: (blocoId: string, modeloBase: string, valor: string) => void
+  validarBloco: (bloco: BlocoGramatura) => boolean
+  todosBlocosValidos: boolean
+
+  // ====== API compat (consumida por Etapa3Revisao e usePdfUpload) ======
   gramaturaInput: string
-  gramaturaMode: 'same' | 'different'
-  setGramaturaMode: (mode: 'same' | 'different') => void
+  gramaturaMode: GramaturaMode
+  setGramaturaMode: (mode: GramaturaMode) => void
   gramaturasPorModelo: Record<string, string>
   setGramaturasPorModelo: React.Dispatch<React.SetStateAction<Record<string, string>>>
   handleGramaturaChange: (event: React.ChangeEvent<HTMLInputElement>) => void
@@ -28,7 +47,11 @@ interface UseGramaturaReturn {
 
 export function useGramatura(): UseGramaturaReturn {
   const {
-    gramatura,
+    blocosGramatura,
+    setBlocosGramatura,
+    adicionarBlocoGramatura,
+    removerBlocoGramatura,
+    atualizarBlocoGramatura,
     setGramatura,
     goToNextStep,
     modelosInfo,
@@ -37,10 +60,6 @@ export function useGramatura(): UseGramaturaReturn {
     modeloAtivo,
     setModeloAtivo
   } = useRiscoCorte()
-
-  const [gramaturaInput, setGramaturaInput] = useState('')
-  const [gramaturaMode, setGramaturaMode] = useState<'same' | 'different'>('same')
-  const [gramaturasPorModelo, setGramaturasPorModelo] = useState<Record<string, string>>({})
 
   const temMultiplosModelos = modelosInfo?.tem_multiplos_modelos ?? false
 
@@ -57,52 +76,189 @@ export function useGramatura(): UseGramaturaReturn {
     medidasPorModelo[grupo.modelo_base] = grupo.medidas
   }
 
-  const resultadosMultiplos = resultadoMultiplos?.resultados?.map(r => ({
-    modelo_base: r.modelo_base,
-    resultado: {
-      peso_medio_gramas_peca: r.peso_medio_gramas_peca,
-      largura_total_cm: r.calculos_intermediarios?.largura_total_cm ?? 0,
-      peso_total_kg: r.calculos_intermediarios?.peso_total_kg ?? 0,
-      quantidade_total_pecas: r.quantidade_total_pecas
-    }
-  })) ?? []
+  // -----------------------------------------------------------------
+  // Validação por bloco
+  // -----------------------------------------------------------------
+  const validarBloco = useCallback(
+    (bloco: BlocoGramatura): boolean => {
+      if (temMultiplosModelos && bloco.gramaturaMode === 'different') {
+        return modelosDetectados.every(m => {
+          const val = parseFloat(bloco.gramaturasPorModelo[m.modelo_base] ?? '')
+          return !isNaN(val) && val > 0
+        })
+      }
+      const val = parseFloat(bloco.gramaturaInput)
+      return !isNaN(val) && val > 0
+    },
+    [temMultiplosModelos, modelosDetectados]
+  )
 
-  const handleGramaturaChange = useCallback((event: React.ChangeEvent<HTMLInputElement>): void => {
-    const value = event.target.value
-    setGramaturaInput(value)
+  const todosBlocosValidos =
+    blocosGramatura.length > 0 && blocosGramatura.every(validarBloco)
 
-    const numero = parseFloat(value)
-    if (!isNaN(numero) && numero > 0) {
-      setGramatura(numero)
-    } else {
-      setGramatura(null)
-    }
-  }, [setGramatura])
+  // -----------------------------------------------------------------
+  // Helpers ergonômicos para o BlocoGramaturaCard
+  // -----------------------------------------------------------------
+  const setNomeDoBloco = useCallback(
+    (blocoId: string, nome: string) => atualizarBlocoGramatura(blocoId, { nome }),
+    [atualizarBlocoGramatura]
+  )
 
-  const handleAvancarRevisao = useCallback((): void => {
-    if (temMultiplosModelos && gramaturaMode === 'different') {
-      const todosValidos = modelosDetectados.every(m => {
-        const val = parseFloat(gramaturasPorModelo[m.modelo_base] ?? '')
-        return !isNaN(val) && val > 0
+  const setGramaturaInputDoBloco = useCallback(
+    (blocoId: string, valor: string) =>
+      atualizarBlocoGramatura(blocoId, { gramaturaInput: valor }),
+    [atualizarBlocoGramatura]
+  )
+
+  const setGramaturaModeDoBloco = useCallback(
+    (blocoId: string, mode: GramaturaMode) =>
+      atualizarBlocoGramatura(blocoId, { gramaturaMode: mode }),
+    [atualizarBlocoGramatura]
+  )
+
+  const setGramaturaDeModeloDoBloco = useCallback(
+    (blocoId: string, modeloBase: string, valor: string) => {
+      setBlocosGramatura(prev =>
+        prev.map(b => {
+          if (b.id !== blocoId) return b
+          return {
+            ...b,
+            gramaturasPorModelo: { ...b.gramaturasPorModelo, [modeloBase]: valor }
+          }
+        })
+      )
+    },
+    [setBlocosGramatura]
+  )
+
+  // -----------------------------------------------------------------
+  // API compat — derivada do primeiro bloco
+  // -----------------------------------------------------------------
+  const primeiroBloco = blocosGramatura[0]
+  const gramaturaInput = primeiroBloco?.gramaturaInput ?? ''
+  const gramaturaMode: GramaturaMode = primeiroBloco?.gramaturaMode ?? 'same'
+  const gramaturasPorModelo = primeiroBloco?.gramaturasPorModelo ?? {}
+
+  /**
+   * Setter compat usado pelo `usePdfUpload` quando o PDF é trocado/removido.
+   * Reseta totalmente para 1 bloco vazio com o modo desejado.
+   */
+  const setGramaturaMode = useCallback(
+    (mode: GramaturaMode) => {
+      setBlocosGramatura([{ ...criarBlocoGramaturaVazio(), gramaturaMode: mode }])
+    },
+    [setBlocosGramatura]
+  )
+
+  /**
+   * Setter compat com a assinatura `React.Dispatch<SetStateAction<...>>`,
+   * que aceita tanto um valor quanto uma função updater. Aplica sempre
+   * sobre o primeiro bloco (Etapa3Revisao só lê do primeiro).
+   */
+  const setGramaturasPorModelo: React.Dispatch<
+    React.SetStateAction<Record<string, string>>
+  > = useCallback(
+    (updater) => {
+      setBlocosGramatura(prev => {
+        if (prev.length === 0) {
+          const novo =
+            typeof updater === 'function'
+              ? (updater as (p: Record<string, string>) => Record<string, string>)({})
+              : updater
+          return [{ ...criarBlocoGramaturaVazio(), gramaturasPorModelo: novo }]
+        }
+        const [primeiro, ...resto] = prev
+        const atualMap = primeiro.gramaturasPorModelo ?? {}
+        const novo =
+          typeof updater === 'function'
+            ? (updater as (p: Record<string, string>) => Record<string, string>)(atualMap)
+            : updater
+        return [{ ...primeiro, gramaturasPorModelo: novo }, ...resto]
       })
-      if (!todosValidos) return
+    },
+    [setBlocosGramatura]
+  )
 
-      const primeiraGramatura = parseFloat(Object.values(gramaturasPorModelo)[0])
-      setGramatura(primeiraGramatura)
-      setGramaturaInput(Object.values(gramaturasPorModelo)[0])
-      goToNextStep()
-    } else if (gramatura && gramatura > 0) {
-      goToNextStep()
+  /**
+   * Compat: opera sobre o primeiro bloco. Mantém também o setter `gramatura`
+   * do Context atualizado (consumido por componentes legados).
+   */
+  const handleGramaturaChange = useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>): void => {
+      const valor = event.target.value
+      setBlocosGramatura(prev => {
+        if (prev.length === 0) {
+          return [{ ...criarBlocoGramaturaVazio(), gramaturaInput: valor }]
+        }
+        const [primeiro, ...resto] = prev
+        return [{ ...primeiro, gramaturaInput: valor }, ...resto]
+      })
+
+      const numero = parseFloat(valor)
+      setGramatura(!isNaN(numero) && numero > 0 ? numero : null)
+    },
+    [setBlocosGramatura, setGramatura]
+  )
+
+  // -----------------------------------------------------------------
+  // Avançar para revisão
+  // -----------------------------------------------------------------
+  const handleAvancarRevisao = useCallback((): void => {
+    if (!todosBlocosValidos) return
+
+    // Compat: define `gramatura` global usando o valor do primeiro bloco,
+    // para que a Etapa3Revisao continue exibindo o resumo legacy quando
+    // o usuário trabalha com 1 bloco apenas.
+    const b = blocosGramatura[0]
+    let primeiraGramatura: number | null = null
+    if (b) {
+      if (b.gramaturaMode === 'different') {
+        const valores = Object.values(b.gramaturasPorModelo)
+          .map(v => parseFloat(v))
+          .filter(v => !isNaN(v) && v > 0)
+        primeiraGramatura = valores[0] ?? null
+      } else {
+        const val = parseFloat(b.gramaturaInput)
+        primeiraGramatura = !isNaN(val) && val > 0 ? val : null
+      }
     }
-  }, [temMultiplosModelos, gramaturaMode, modelosDetectados, gramaturasPorModelo, gramatura, setGramatura, goToNextStep])
+
+    setGramatura(primeiraGramatura)
+    goToNextStep()
+  }, [todosBlocosValidos, blocosGramatura, setGramatura, goToNextStep])
 
   const resetGramaturaState = useCallback((): void => {
-    setGramaturaInput('')
-    setGramaturaMode('same')
-    setGramaturasPorModelo({})
-  }, [])
+    setBlocosGramatura([criarBlocoGramaturaVazio()])
+  }, [setBlocosGramatura])
+
+  // -----------------------------------------------------------------
+  // resultadosMultiplos legacy (Etapa4Resultado old path)
+  // -----------------------------------------------------------------
+  const resultadosMultiplos =
+    resultadoMultiplos?.resultados?.map(r => ({
+      modelo_base: r.modelo_base,
+      resultado: {
+        peso_medio_gramas_peca: r.peso_medio_gramas_peca,
+        largura_total_cm: r.calculos_intermediarios?.largura_total_cm ?? 0,
+        peso_total_kg: r.calculos_intermediarios?.peso_total_kg ?? 0,
+        quantidade_total_pecas: r.quantidade_total_pecas
+      }
+    })) ?? []
 
   return {
+    // multi-cor
+    blocos: blocosGramatura,
+    adicionarBloco: adicionarBlocoGramatura,
+    removerBloco: removerBlocoGramatura,
+    atualizarBloco: atualizarBlocoGramatura,
+    setNomeDoBloco,
+    setGramaturaInputDoBloco,
+    setGramaturaModeDoBloco,
+    setGramaturaDeModeloDoBloco,
+    validarBloco,
+    todosBlocosValidos,
+
+    // compat
     gramaturaInput,
     gramaturaMode,
     setGramaturaMode,
