@@ -226,6 +226,8 @@ export interface DistribuicaoHistoricoCreate {
   has_surplus_variant?: boolean
   variantes?: DistribuicaoVariante[]
   consolidado_final?: DistribuicaoResumoConsolidado | null
+  color_name?: string
+  group_id?: string
 }
 
 export interface DistribuicaoHistoricoResponse {
@@ -252,6 +254,8 @@ export interface DistribuicaoHistoricoResponse {
   has_surplus_variant?: boolean
   variantes?: DistribuicaoVariante[]
   consolidado_final?: DistribuicaoResumoConsolidado | null
+  color_name?: string
+  group_id?: string
   data_criacao: string
 }
 
@@ -267,6 +271,8 @@ export interface DistribuicaoHistoricoListItem {
   percentual_utilizacao: number
   selected_strategy?: 'base_only' | 'base_plus_surplus'
   has_surplus_variant?: boolean
+  color_name?: string
+  group_id?: string
   data_criacao: string
 }
 

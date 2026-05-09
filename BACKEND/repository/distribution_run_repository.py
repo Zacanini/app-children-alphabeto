@@ -134,6 +134,17 @@ class DistributionRunRepository:
                 conn.execute(
                     "ALTER TABLE distribution_run ADD COLUMN has_surplus_variant INTEGER NOT NULL DEFAULT 0"
                 )
+            if "color_name" not in existing_columns:
+                conn.execute(
+                    "ALTER TABLE distribution_run ADD COLUMN color_name TEXT"
+                )
+            if "group_id" not in existing_columns:
+                conn.execute(
+                    "ALTER TABLE distribution_run ADD COLUMN group_id TEXT"
+                )
+                conn.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_distribution_run_group_id ON distribution_run(group_id)"
+                )
 
             conn.executescript(VARIANT_SCHEMA_SQL)
             conn.commit()
@@ -192,8 +203,8 @@ class DistributionRunRepository:
                     loss_kg, adjusted_kg, used_kg, remaining_kg,
                     total_sheets, is_feasible, utilization_percent,
                     adjustment_type, calculation_mode, selected_strategy,
-                    has_surplus_variant, created_at
-                ) VALUES (?, ?, NULL, 1.0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    has_surplus_variant, color_name, group_id, created_at
+                ) VALUES (?, ?, NULL, 1.0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     dados.risco_corte_id,
                     dados.kg_disponivel_inicial,
@@ -208,6 +219,8 @@ class DistributionRunRepository:
                     calculation_mode,
                     dados.selected_strategy,
                     1 if dados.has_surplus_variant else 0,
+                    dados.color_name,
+                    dados.group_id,
                     agora,
                 ),
             )
@@ -379,6 +392,28 @@ class DistributionRunRepository:
                 return self._montar_response_variantes(conn, row)
 
             return self._montar_response_legado(conn, row)
+
+    def buscar_por_ids(self, ids: List[int]) -> List[DistribuicaoHistoricoResponse]:
+        if not ids:
+            return []
+        placeholders = ', '.join('?' for _ in ids)
+        with self._get_connection() as conn:
+            rows = conn.execute(
+                f"""SELECT dr.*, rc.file_name AS nome_arquivo_risco
+                   FROM distribution_run dr
+                   JOIN risk_cut rc ON rc.id = dr.risk_cut_id
+                   WHERE dr.id IN ({placeholders})""",
+                ids,
+            ).fetchall()
+        resultados = []
+        for row in rows:
+            run_id = row['id']
+            with self._get_connection() as conn:
+                if self._run_has_variant_rows(conn, run_id):
+                    resultados.append(self._montar_response_variantes(conn, row))
+                else:
+                    resultados.append(self._montar_response_legado(conn, row))
+        return resultados
 
     def listar_por_risco(self, risk_cut_id: int) -> List[DistribuicaoHistoricoListItem]:
         with self._get_connection() as conn:
@@ -644,6 +679,8 @@ class DistributionRunRepository:
             percentual_utilizacao=row['utilization_percent'] or 0.0,
             selected_strategy=row['selected_strategy'] or 'base_only',
             has_surplus_variant=bool(row['has_surplus_variant']),
+            color_name=row['color_name'] if 'color_name' in row.keys() else None,
+            group_id=row['group_id'] if 'group_id' in row.keys() else None,
             data_criacao=datetime.fromisoformat(row['created_at']),
         )
 
@@ -726,6 +763,8 @@ class DistributionRunRepository:
             has_surplus_variant=has_surplus_variant,
             variantes=variantes,
             consolidado_final=consolidado_final,
+            color_name=row['color_name'] if 'color_name' in row.keys() else None,
+            group_id=row['group_id'] if 'group_id' in row.keys() else None,
             data_criacao=datetime.fromisoformat(row['created_at']),
         )
 
@@ -1009,6 +1048,8 @@ class DistributionRunRepository:
             has_surplus_variant=False,
             variantes=[variante_base],
             consolidado_final=None,
+            color_name=row['color_name'] if 'color_name' in row.keys() else None,
+            group_id=row['group_id'] if 'group_id' in row.keys() else None,
             data_criacao=datetime.fromisoformat(row['created_at']),
         )
 

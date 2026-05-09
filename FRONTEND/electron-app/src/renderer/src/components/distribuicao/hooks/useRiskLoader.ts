@@ -17,11 +17,17 @@ export function useRiskLoader() {
   const [isLoadingRiskDetails, setIsLoadingRiskDetails] = useState(false)
   const kgInputRef = useRef<HTMLInputElement | null>(null)
   const riskDetailsRequestRef = useRef(0)
+  const hasAutoFocusedRef = useRef(false)
 
   // Carregar riscos ao montar componente
   useEffect(() => {
     carregarRiscos()
   }, [])
+
+  // Resetar flag de auto-foco quando o risco muda
+  useEffect(() => {
+    hasAutoFocusedRef.current = false
+  }, [riscoSelecionado])
 
   // Carregar tamanhos quando selecionar risco
   useEffect(() => {
@@ -33,16 +39,17 @@ export function useRiskLoader() {
     return undefined
   }, [riscoSelecionado])
 
-  // Foco no KG após risco selecionado e tamanhos carregados
+  // Foco no KG apenas uma vez após risco selecionado e tamanhos carregados
   useEffect(() => {
-    if (riscoSelecionado && tamanhos.length > 0 && !blocosDistribuicao[0]?.kgDisponivel) {
+    if (riscoSelecionado && tamanhos.length > 0 && !hasAutoFocusedRef.current) {
+      hasAutoFocusedRef.current = true
       const timer = setTimeout(() => {
         kgInputRef.current?.focus()
       }, 50)
       return () => clearTimeout(timer)
     }
     return undefined
-  }, [blocosDistribuicao, riscoSelecionado, tamanhos.length])
+  }, [riscoSelecionado, tamanhos.length])
 
   const carregarRiscos = async (): Promise<void> => {
     setIsLoading(true)

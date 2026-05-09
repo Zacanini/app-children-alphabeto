@@ -13,7 +13,7 @@ Biblioteca: PyMuPDF (fitz) - leve e eficiente para anotações simples
 
 import fitz  # PyMuPDF
 import base64
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 from io import BytesIO
 
@@ -35,6 +35,19 @@ class AnotacaoPagina:
     quantidade_chapas: int
     tamanhos_str: Optional[str] = None
     producao_str: Optional[str] = None
+
+
+@dataclass
+class AnotacaoMultiCor:
+    """
+    DTO para anotação de uma cor distribuída.
+
+    Attributes:
+        titulo: Nome da cor (ex: 'branco', 'azul')
+        anotacoes_por_pagina: Mapa de numero_pagina → AnotacaoPagina
+    """
+    titulo: str
+    anotacoes_por_pagina: Dict[int, AnotacaoPagina] = field(default_factory=dict)
 
 
 class PdfAnnotatorError(Exception):
@@ -221,7 +234,192 @@ class PdfAnnotatorService:
             color=self.font_color,
             width=1.5
         )
-    
+
+    # ------------------------------------------------------------------
+    # LAYOUT MULTI-COR CONSOLIDADO
+    # ------------------------------------------------------------------
+
+    # Configurações do bloco multi-cor
+    MULTI_FONT_SIZE = 10        # Fonte das linhas de dados
+    MULTI_TITLE_FONT_SIZE = 10  # Fonte do título da coluna
+    MULTI_LINE_SPACING = 14     # Espaçamento vertical entre linhas (pt)
+    MULTI_BLOCK_HEIGHT = 80     # Altura total do bloco de anotação (pt)
+    MULTI_HEADER_HEIGHT = 16    # Altura do cabeçalho de cor (pt)
+    MULTI_MARGIN_X = 30         # Margem lateral (pt)
+    MULTI_MARGIN_BOTTOM = 10    # Margem inferior (pt)
+
+    def anotar_pdf_consolidado(
+        self,
+        pdf_base64: str,
+        cores: List[AnotacaoMultiCor],
+    ) -> str:
+        """
+        Anota o PDF com informações de múltiplas cores distribuídas em colunas.
+
+        Para cada página que possui dados em ao menos uma cor, adiciona na
+        parte inferior um bloco dividido em N colunas — uma por cor — com:
+          - Cabeçalho: nome da cor (fundo cinza)
+          - Kg utilizado
+          - Chapas
+          - Produção resumida
+
+        Args:
+            pdf_base64: PDF original em base64
+            cores: Lista de AnotacaoMultiCor, uma por cor distribuída
+
+        Returns:
+            PDF anotado em base64
+        """
+        if not cores:
+            return pdf_base64
+
+        try:
+            pdf_bytes = base64.b64decode(pdf_base64)
+        except Exception as e:
+            raise PdfAnnotatorError(f"Erro ao decodificar PDF base64: {str(e)}")
+
+        try:
+            doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+        except Exception as e:
+            raise PdfAnnotatorError(f"PDF corrompido ou formato inválido: {str(e)}")
+
+        try:
+            # Determinar quais páginas têm dados em ao menos uma cor
+            paginas_com_dados: set = set()
+            for cor in cores:
+                paginas_com_dados.update(cor.anotacoes_por_pagina.keys())
+
+            for numero_pagina in sorted(paginas_com_dados):
+                page_index = numero_pagina - 1
+                if page_index < 0 or page_index >= len(doc):
+                    continue
+                page = doc[page_index]
+                self._adicionar_anotacao_multi_cor(page, numero_pagina, cores)
+
+            output_buffer = BytesIO()
+            doc.save(output_buffer, garbage=4, deflate=True)
+            doc.close()
+
+            output_buffer.seek(0)
+            return base64.b64encode(output_buffer.read()).decode('utf-8')
+
+        except PdfAnnotatorError:
+            raise
+        except Exception as e:
+            doc.close()
+            raise PdfAnnotatorError(f"Erro ao processar PDF consolidado: {str(e)}")
+
+    def _adicionar_anotacao_multi_cor(
+        self,
+        page: fitz.Page,
+        numero_pagina: int,
+        cores: List[AnotacaoMultiCor],
+    ) -> None:
+        """Renderiza o bloco multi-coluna de anotações no rodapé da página."""
+        rect = page.rect
+        page_width = rect.width
+        page_height = rect.height
+
+        n = len(cores)
+        margin_x = self.MULTI_MARGIN_X
+        area_width = page_width - 2 * margin_x
+        col_width = area_width / n
+
+        bloco_height = self.MULTI_BLOCK_HEIGHT
+        sep_y = page_height - self.MULTI_MARGIN_BOTTOM - bloco_height  # Y da linha separadora
+
+        # Linha horizontal separadora
+        page.draw_line(  # type: ignore
+            fitz.Point(margin_x, sep_y),
+            fitz.Point(page_width - margin_x, sep_y),
+            color=self.font_color,
+            width=1.5,
+        )
+
+        for i, cor in enumerate(cores):
+            x_col_start = margin_x + i * col_width
+            x_col_end = x_col_start + col_width
+
+            # Linha vertical separando colunas (exceto a primeira)
+            if i > 0:
+                page.draw_line(  # type: ignore
+                    fitz.Point(x_col_start, sep_y),
+                    fitz.Point(x_col_start, page_height - self.MULTI_MARGIN_BOTTOM),
+                    color=(0.7, 0.7, 0.7),
+                    width=0.8,
+                )
+
+            # Cabeçalho com fundo cinza
+            header_rect = fitz.Rect(
+                x_col_start,
+                sep_y,
+                x_col_end,
+                sep_y + self.MULTI_HEADER_HEIGHT,
+            )
+            page.draw_rect(header_rect, color=None, fill=(0.88, 0.88, 0.88))  # type: ignore
+
+            titulo = cor.titulo.upper() if cor.titulo else f"COR {i + 1}"
+            titulo_width = fitz.get_text_length(
+                titulo, fontname=self.FONT_NAME, fontsize=self.MULTI_TITLE_FONT_SIZE
+            )
+            titulo_x = x_col_start + (col_width - titulo_width) / 2
+            titulo_y = sep_y + self.MULTI_HEADER_HEIGHT - 3  # Alinhado ao fundo do header
+            page.insert_text(  # type: ignore
+                fitz.Point(titulo_x, titulo_y),
+                titulo,
+                fontname=self.FONT_NAME,
+                fontsize=self.MULTI_TITLE_FONT_SIZE,
+                color=(0.1, 0.1, 0.1),
+                overlay=True,
+            )
+
+            # Dados da cor nesta página
+            anotacao = cor.anotacoes_por_pagina.get(numero_pagina)
+            y_data_start = sep_y + self.MULTI_HEADER_HEIGHT + self.MULTI_LINE_SPACING
+
+            if anotacao is None:
+                # Página não tem dados para esta cor
+                self._inserir_texto_centrado_coluna(
+                    page, "—", x_col_start, col_width, y_data_start,
+                    fontsize=self.MULTI_FONT_SIZE, color=(0.5, 0.5, 0.5)
+                )
+            else:
+                linhas_dados = [
+                    f"Kg: {anotacao.kg_utilizado:.2f} kg",
+                    f"Chapas: {anotacao.quantidade_chapas}",
+                ]
+                if anotacao.producao_str:
+                    linhas_dados.append(anotacao.producao_str)
+
+                for j, linha in enumerate(linhas_dados):
+                    y_pos = y_data_start + j * self.MULTI_LINE_SPACING
+                    self._inserir_texto_centrado_coluna(
+                        page, linha, x_col_start, col_width, y_pos,
+                        fontsize=self.MULTI_FONT_SIZE, color=self.font_color
+                    )
+
+    def _inserir_texto_centrado_coluna(
+        self,
+        page: fitz.Page,
+        texto: str,
+        x_col_start: float,
+        col_width: float,
+        y: float,
+        fontsize: int,
+        color: tuple,
+    ) -> None:
+        """Insere texto centralizado horizontalmente dentro de uma coluna."""
+        text_width = fitz.get_text_length(texto, fontname=self.FONT_NAME, fontsize=fontsize)
+        x = x_col_start + (col_width - text_width) / 2
+        page.insert_text(  # type: ignore
+            fitz.Point(x, y),
+            texto,
+            fontname=self.FONT_NAME,
+            fontsize=fontsize,
+            color=color,
+            overlay=True,
+        )
+
     def validar_pdf(self, pdf_base64: str) -> bool:
         """
         Valida se um PDF base64 é válido e pode ser processado.
@@ -280,3 +478,40 @@ def criar_anotacoes_de_riscos_detalhados(riscos_detalhados: list) -> List[Anotac
 def get_pdf_annotator_service() -> PdfAnnotatorService:
     """Dependency provider para PdfAnnotatorService"""
     return PdfAnnotatorService()
+
+
+def criar_anotacao_multi_cor_de_historico(
+    titulo: str,
+    riscos_detalhados: list,
+) -> AnotacaoMultiCor:
+    """
+    Constrói um AnotacaoMultiCor a partir dos riscos_detalhados de um histórico.
+
+    Args:
+        titulo: Nome da cor (color_name do registro)
+        riscos_detalhados: Lista de RiscoDetalhadoHistorico (ou dicts)
+
+    Returns:
+        AnotacaoMultiCor pronto para uso em anotar_pdf_consolidado
+    """
+    anotacoes_por_pagina: Dict[int, AnotacaoPagina] = {}
+    for risco in riscos_detalhados:
+        if isinstance(risco, dict):
+            num = risco.get('numero_pagina', 0)
+            anotacoes_por_pagina[num] = AnotacaoPagina(
+                numero_pagina=num,
+                kg_utilizado=risco.get('kg_utilizado', 0.0),
+                quantidade_chapas=risco.get('quantidade_chapas', 0),
+                tamanhos_str=risco.get('tamanhos_str'),
+                producao_str=risco.get('producao_str'),
+            )
+        else:
+            num = risco.numero_pagina
+            anotacoes_por_pagina[num] = AnotacaoPagina(
+                numero_pagina=num,
+                kg_utilizado=risco.kg_utilizado,
+                quantidade_chapas=risco.quantidade_chapas,
+                tamanhos_str=getattr(risco, 'tamanhos_str', None),
+                producao_str=getattr(risco, 'producao_str', None),
+            )
+    return AnotacaoMultiCor(titulo=titulo, anotacoes_por_pagina=anotacoes_por_pagina)

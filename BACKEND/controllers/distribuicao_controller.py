@@ -6,6 +6,7 @@ Endpoints para cálculo de viabilidade e otimização de distribuição
 from fastapi import APIRouter, HTTPException, status, Depends, Body
 from fastapi.responses import JSONResponse
 from typing import Dict, List
+from pydantic import BaseModel
 
 from models.distribuicao import (
     DistribuicaoMultiplaRequest,
@@ -23,7 +24,9 @@ from services.distribuicao_service import DistribuicaoService, get_distribuicao_
 from services.pdf_annotator_service import (
     PdfAnnotatorService,
     PdfAnnotatorError,
+    AnotacaoMultiCor,
     criar_anotacoes_de_riscos_detalhados,
+    criar_anotacao_multi_cor_de_historico,
     get_pdf_annotator_service
 )
 from repository.risk_cut_repository import RiskCutRepository, get_risk_cut_repository
@@ -467,3 +470,107 @@ async def baixar_corte_pdf(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Erro ao gerar PDF anotado: {str(e)}"
         )
+
+
+# ============================================
+# ENDPOINT DE DOWNLOAD DE PDF CONSOLIDADO (MULTI-COR)
+# ============================================
+
+class BaixarCorteConsolidadoRequest(BaseModel):
+    ids: List[int]
+
+
+@router.post("/historico/baixar-corte-consolidado", status_code=status.HTTP_200_OK)
+async def baixar_corte_consolidado(
+    request: BaixarCorteConsolidadoRequest,
+    current_user: TokenData = Depends(get_current_user),
+    distribuicao_historico_repo: DistributionRunRepository = Depends(get_distribution_run_repository),
+    risco_corte_repo: RiskCutRepository = Depends(get_risk_cut_repository),
+    pdf_annotator_service: PdfAnnotatorService = Depends(get_pdf_annotator_service),
+):
+    """
+    Gera PDFs consolidados com anotações de todas as cores lado a lado.
+
+    Agrupa os históricos pelos IDs fornecidos por risco de corte.
+    Para cada grupo gera 1 PDF onde cada página exibe as informações
+    de todas as cores em colunas horizontais.
+
+    **Retorno:**
+    - Lista de `{ pdf_base64, nome_arquivo }` — um item por risco de corte distinto.
+    """
+    if not request.ids:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Informe ao menos um ID de histórico"
+        )
+
+    try:
+        historicos = distribuicao_historico_repo.buscar_por_ids(request.ids)
+
+        if not historicos:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Nenhum registro encontrado para os IDs informados"
+            )
+
+        # Agrupar por risco_corte_id
+        grupos: Dict[int, list] = {}
+        for h in historicos:
+            grupos.setdefault(h.risco_corte_id, []).append(h)
+
+        resultados = []
+
+        for risco_id, runs in grupos.items():
+            pdf_base64 = risco_corte_repo.buscar_pdf_por_id(risco_id)
+            if not pdf_base64:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=f"PDF do risco de corte {risco_id} não encontrado"
+                )
+
+            # Montar uma AnotacaoMultiCor por run
+            cores: List[AnotacaoMultiCor] = []
+            for run in runs:
+                titulo = run.color_name or _extrair_prefixo_cor(run.nome_arquivo_risco)
+                riscos = [r.dict() if hasattr(r, 'dict') else r for r in run.riscos_detalhados]
+                cores.append(criar_anotacao_multi_cor_de_historico(titulo, riscos))
+
+            try:
+                pdf_anotado = pdf_annotator_service.anotar_pdf_consolidado(pdf_base64, cores)
+            except PdfAnnotatorError as e:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail=f"Não foi possível processar o PDF do risco {risco_id}: {str(e)}"
+                )
+
+            # Nome baseado no primeiro run do grupo
+            nome_base = runs[0].nome_arquivo_risco.replace('.pdf', '')
+            # Remove prefixo de cor se presente (ex: "branco_M_A637" → "M_A637")
+            partes = nome_base.split('_', 1)
+            nome_sem_cor = partes[1] if len(partes) > 1 and runs[0].color_name else nome_base
+            nome_arquivo = f"{nome_sem_cor}_CONSOLIDADO.pdf"
+
+            resultados.append({
+                "pdf_base64": pdf_anotado,
+                "nome_arquivo": nome_arquivo,
+            })
+
+        return JSONResponse(content={"pdfs": resultados})
+
+    except HTTPException:
+        raise
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Erro ao gerar PDFs consolidados: {str(e)}"
+        )
+
+
+def _extrair_prefixo_cor(nome_arquivo_risco: str) -> str:
+    """Extrai o prefixo de cor de um nome_arquivo_risco como 'branco_M_A6373_R02'."""
+    sem_ext = nome_arquivo_risco.replace('.pdf', '').replace('.PDF', '')
+    partes = sem_ext.split('_')
+    if len(partes) > 1:
+        return partes[0]
+    return sem_ext

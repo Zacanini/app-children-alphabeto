@@ -192,6 +192,60 @@ function HistoricoDistribuicao(): React.JSX.Element {
     }
   }
 
+  const [downloadingGroupId, setDownloadingGroupId] = useState<string | null>(null)
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set())
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
+
+  const baixarCorteConsolidado = async (ids: number[], groupId: string): Promise<void> => {
+    setDownloadingGroupId(groupId)
+    setError('')
+    try {
+      await distribuicaoService.downloadCorteConsolidado(ids)
+    } catch (err: any) {
+      setError(err.message || 'Erro ao baixar PDF consolidado')
+    } finally {
+      setDownloadingGroupId(null)
+    }
+  }
+
+  const toggleGroup = (gid: string, items: DistribuicaoHistoricoListItem[]): void => {
+    const isOpen = expandedGroups.has(gid)
+    setExpandedGroups(prev => {
+      const next = new Set(prev)
+      if (next.has(gid)) next.delete(gid)
+      else next.add(gid)
+      return next
+    })
+    setSelectedIds(prev => {
+      const next = new Set(prev)
+      if (isOpen) {
+        items.forEach(i => next.delete(i.id))
+      } else {
+        items.forEach(i => next.add(i.id))
+      }
+      return next
+    })
+  }
+
+  const toggleSelectItem = (id: number): void => {
+    setSelectedIds(prev => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  const toggleSelectGroup = (gid: string, items: DistribuicaoHistoricoListItem[]): void => {
+    const allSelected = items.every(i => selectedIds.has(i.id))
+    setSelectedIds(prev => {
+      const next = new Set(prev)
+      if (allSelected) items.forEach(i => next.delete(i.id))
+      else items.forEach(i => next.add(i.id))
+      return next
+    })
+  }
+
   const formatarData = (dataISO: string): string => {
     const data = new Date(dataISO)
     return data.toLocaleString('pt-BR', {
@@ -242,6 +296,29 @@ function HistoricoDistribuicao(): React.JSX.Element {
     : []
   const totalPossivelDetalhe = comparacaoDetalhe.reduce((sum, item) => sum + item.possivel, 0)
   const totalPlanoCorteDetalhe = comparacaoDetalhe.reduce((sum, item) => sum + item.planoCorte, 0)
+
+  // Agrupar historico em grupos colapsáveis vs linhas simples
+  type GroupRenderRow = { type: 'group'; group_id: string; items: DistribuicaoHistoricoListItem[] }
+  type SingleRenderRow = { type: 'single'; item: DistribuicaoHistoricoListItem }
+  type RenderRow = GroupRenderRow | SingleRenderRow
+  const renderRows: RenderRow[] = (() => {
+    const counts: Record<string, number> = {}
+    historico.forEach(h => { if (h.group_id) counts[h.group_id] = (counts[h.group_id] ?? 0) + 1 })
+    const rows: RenderRow[] = []
+    const processed = new Set<string>()
+    historico.forEach(item => {
+      const gid = item.group_id
+      if (gid && counts[gid] > 1) {
+        if (!processed.has(gid)) {
+          processed.add(gid)
+          rows.push({ type: 'group', group_id: gid, items: historico.filter(h => h.group_id === gid) })
+        }
+      } else {
+        rows.push({ type: 'single', item })
+      }
+    })
+    return rows
+  })()
 
   return (
     <div className="historico-distribuicao">
@@ -305,67 +382,218 @@ function HistoricoDistribuicao(): React.JSX.Element {
               </tr>
             </thead>
             <tbody>
-              {historico.map((item) => (
-                <tr key={item.id}>
-                  <td>{item.id}</td>
-                  <td className="arquivo-cell">{item.nome_arquivo_risco}</td>
-                  <td>{formatarData(item.data_criacao)}</td>
-                  <td>{formatKg(item.kg_disponivel_inicial)}</td>
-                  <td>{formatKg(item.kg_gasto)}</td>
-                  <td>{formatKg(item.kg_sobrando)}</td>
-                  <td>{item.total_chapas}</td>
-                  <td>
-                    <span className={`badge ${(item.has_surplus_variant || item.selected_strategy === 'base_plus_surplus') ? 'badge-info' : 'badge-secondary'}`}>
-                      {(item.has_surplus_variant || item.selected_strategy === 'base_plus_surplus') ? 'Base + Sobra' : 'Base'}
-                    </span>
-                  </td>
-                  <td>
-                    <span className={`badge ${item.viabilidade ? 'badge-success' : 'badge-danger'}`}>
-                      {item.viabilidade ? 'Viável' : 'Inviável'}
-                    </span>
-                  </td>
-                  <td>
-                    <span className={`badge ${item.percentual_utilizacao >= 90 ? 'badge-warning' : 'badge-info'}`}>
-                      {item.percentual_utilizacao}%
-                    </span>
-                  </td>
-                  <td className="acoes-cell">
-                    <button
-                      onClick={() => baixarCorte(item.id)}
-                      className="btn-action btn-download-pro"
-                      disabled={downloadingId === item.id}
-                      title="Baixar PDF com anotações de corte"
-                    >
-                      <svg className="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                        <polyline points="7 10 12 15 17 10"/>
-                        <line x1="12" y1="15" x2="12" y2="3"/>
-                      </svg>
-                    </button>
-                    <button
-                      onClick={() => abrirDetalhes(item.id)}
-                      className="btn-action btn-ver-pro"
-                      disabled={loadingDetalhes}
-                      title="Ver detalhes da distribuição"
-                    >
-                      <svg className="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-                        <circle cx="12" cy="12" r="3"/>
-                      </svg>
-                    </button>
-                    <button
-                      onClick={() => deletarRegistro(item.id)}
-                      className="btn-action btn-deletar-pro"
-                      title="Excluir este registro"
-                    >
-                      <svg className="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <polyline points="3 6 5 6 21 6"/>
-                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-                      </svg>
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {renderRows.map(row => {
+                if (row.type === 'group') {
+                  const { group_id: gid, items: groupItems } = row
+                  const isOpen = expandedGroups.has(gid)
+                  const groupSelectedIds = groupItems.filter(i => selectedIds.has(i.id)).map(i => i.id)
+                  const allSelected = groupItems.every(i => selectedIds.has(i.id))
+                  const someSelected = groupItems.some(i => selectedIds.has(i.id))
+
+                  return (
+                    <React.Fragment key={`group-${gid}`}>
+                      {/* Linha cabeçalho do grupo */}
+                      <tr className="group-header-row" onClick={() => toggleGroup(gid, groupItems)}>
+                        <td colSpan={11}>
+                          <div className="group-header-content">
+                            {/* Lado esquerdo: info do grupo */}
+                            <div className="group-header-left">
+                              <span className="group-toggle-icon">{isOpen ? '▼' : '▶'}</span>
+                              <strong className="group-risco-nome">{groupItems[0].nome_arquivo_risco}</strong>
+                              <span className="group-data-text">{formatarData(groupItems[0].data_criacao)}</span>
+                              <span className="group-cor-badges">
+                                {groupItems.map((i, idx) => i.color_name ? (
+                                  <span key={idx} className="badge badge-secondary group-cor-badge">{i.color_name}</span>
+                                ) : null)}
+                              </span>
+                              <span className="group-count-label">{groupItems.length} cores</span>
+                            </div>
+                            {/* Lado direito: ações (stopPropagation para não colapsar) */}
+                            <div className="group-actions" onClick={e => e.stopPropagation()}>
+                              <input
+                                type="checkbox"
+                                className="group-select-checkbox"
+                                checked={allSelected}
+                                ref={(el) => { if (el) el.indeterminate = someSelected && !allSelected }}
+                                onChange={() => toggleSelectGroup(gid, groupItems)}
+                                title="Selecionar/deselecionar todas as cores"
+                              />
+                              {someSelected && (
+                                <button
+                                  className="btn-consolidado"
+                                  disabled={downloadingGroupId === gid}
+                                  onClick={() => baixarCorteConsolidado(groupSelectedIds, gid)}
+                                  title={downloadingGroupId === gid ? 'Gerando PDF...' : `Baixar PDF Consolidado com ${groupSelectedIds.length} cor(es) selecionada(s)`}
+                                >
+                                  <svg className="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                    <polyline points="7 10 12 15 17 10"/>
+                                    <line x1="12" y1="15" x2="12" y2="3"/>
+                                  </svg>
+                                  {downloadingGroupId === gid
+                                    ? <span className="btn-consolidado-count">...</span>
+                                    : <span className="btn-consolidado-count">{groupSelectedIds.length}</span>
+                                  }
+                                  <span>PDF Consolidado</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                      {/* Linhas filhas (visíveis quando expandido) */}
+                      {isOpen && groupItems.map(item => (
+                        <tr key={item.id} className="group-child-row">
+                          <td>
+                            <div className="cell-id-with-check">
+                              <input
+                                type="checkbox"
+                                checked={selectedIds.has(item.id)}
+                                onChange={() => toggleSelectItem(item.id)}
+                              />
+                              <span>{item.id}</span>
+                            </div>
+                          </td>
+                          <td className="arquivo-cell">
+                            {item.color_name && (
+                              <span className="badge badge-secondary" style={{ marginRight: 6, fontSize: '0.7em', verticalAlign: 'middle' }}>
+                                {item.color_name}
+                              </span>
+                            )}
+                            {item.nome_arquivo_risco}
+                          </td>
+                          <td>{formatarData(item.data_criacao)}</td>
+                          <td>{formatKg(item.kg_disponivel_inicial)}</td>
+                          <td>{formatKg(item.kg_gasto)}</td>
+                          <td>{formatKg(item.kg_sobrando)}</td>
+                          <td>{item.total_chapas}</td>
+                          <td>
+                            <span className={`badge ${(item.has_surplus_variant || item.selected_strategy === 'base_plus_surplus') ? 'badge-info' : 'badge-secondary'}`}>
+                              {(item.has_surplus_variant || item.selected_strategy === 'base_plus_surplus') ? 'Base + Sobra' : 'Base'}
+                            </span>
+                          </td>
+                          <td>
+                            <span className={`badge ${item.viabilidade ? 'badge-success' : 'badge-danger'}`}>
+                              {item.viabilidade ? 'Viável' : 'Inviável'}
+                            </span>
+                          </td>
+                          <td>
+                            <span className={`badge ${item.percentual_utilizacao >= 90 ? 'badge-warning' : 'badge-info'}`}>
+                              {item.percentual_utilizacao}%
+                            </span>
+                          </td>
+                          <td className="acoes-cell">
+                            <button
+                              onClick={() => baixarCorte(item.id)}
+                              className="btn-action btn-download-pro"
+                              disabled={downloadingId === item.id}
+                              title="Baixar PDF individual com anotações de corte"
+                            >
+                              <svg className="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                <polyline points="7 10 12 15 17 10"/>
+                                <line x1="12" y1="15" x2="12" y2="3"/>
+                              </svg>
+                            </button>
+                            <button
+                              onClick={() => abrirDetalhes(item.id)}
+                              className="btn-action btn-ver-pro"
+                              disabled={loadingDetalhes}
+                              title="Ver detalhes da distribuição"
+                            >
+                              <svg className="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                                <circle cx="12" cy="12" r="3"/>
+                              </svg>
+                            </button>
+                            <button
+                              onClick={() => deletarRegistro(item.id)}
+                              className="btn-action btn-deletar-pro"
+                              title="Excluir este registro"
+                            >
+                              <svg className="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                <polyline points="3 6 5 6 21 6"/>
+                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                              </svg>
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </React.Fragment>
+                  )
+                }
+
+                // Linha simples (sem group_id ou grupo de 1)
+                const { item } = row
+                return (
+                  <tr key={item.id}>
+                    <td>{item.id}</td>
+                    <td className="arquivo-cell">
+                      {item.nome_arquivo_risco}
+                      {item.color_name && (
+                        <span className="badge badge-secondary" style={{ marginLeft: 6, fontSize: '0.7em', verticalAlign: 'middle' }}>
+                          {item.color_name}
+                        </span>
+                      )}
+                    </td>
+                    <td>{formatarData(item.data_criacao)}</td>
+                    <td>{formatKg(item.kg_disponivel_inicial)}</td>
+                    <td>{formatKg(item.kg_gasto)}</td>
+                    <td>{formatKg(item.kg_sobrando)}</td>
+                    <td>{item.total_chapas}</td>
+                    <td>
+                      <span className={`badge ${(item.has_surplus_variant || item.selected_strategy === 'base_plus_surplus') ? 'badge-info' : 'badge-secondary'}`}>
+                        {(item.has_surplus_variant || item.selected_strategy === 'base_plus_surplus') ? 'Base + Sobra' : 'Base'}
+                      </span>
+                    </td>
+                    <td>
+                      <span className={`badge ${item.viabilidade ? 'badge-success' : 'badge-danger'}`}>
+                        {item.viabilidade ? 'Viável' : 'Inviável'}
+                      </span>
+                    </td>
+                    <td>
+                      <span className={`badge ${item.percentual_utilizacao >= 90 ? 'badge-warning' : 'badge-info'}`}>
+                        {item.percentual_utilizacao}%
+                      </span>
+                    </td>
+                    <td className="acoes-cell">
+                      <button
+                        onClick={() => baixarCorte(item.id)}
+                        className="btn-action btn-download-pro"
+                        disabled={downloadingId === item.id}
+                        title="Baixar PDF com anotações de corte"
+                      >
+                        <svg className="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                          <polyline points="7 10 12 15 17 10"/>
+                          <line x1="12" y1="15" x2="12" y2="3"/>
+                        </svg>
+                      </button>
+                      <button
+                        onClick={() => abrirDetalhes(item.id)}
+                        className="btn-action btn-ver-pro"
+                        disabled={loadingDetalhes}
+                        title="Ver detalhes da distribuição"
+                      >
+                        <svg className="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                          <circle cx="12" cy="12" r="3"/>
+                        </svg>
+                      </button>
+                      <button
+                        onClick={() => deletarRegistro(item.id)}
+                        className="btn-action btn-deletar-pro"
+                        title="Excluir este registro"
+                      >
+                        <svg className="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <polyline points="3 6 5 6 21 6"/>
+                          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                        </svg>
+                      </button>
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>

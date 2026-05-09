@@ -168,7 +168,10 @@ export function useDistribuicaoCalculo() {
     try {
       let totalPecas = 0
 
+      const groupId = crypto.randomUUID()
+
       for (const bloco of blocosComResultado) {
+        const colorName = bloco.nome.trim()
         const resultado = resultadosDistribuicaoPorBloco[bloco.id]
         const percentualUtilizado = distribuicaoService.calcularPercentualViabilidade(
           resultado.kg_gasto,
@@ -213,7 +216,9 @@ export function useDistribuicaoCalculo() {
           selected_strategy: resultado.selected_strategy,
           has_surplus_variant: resultado.has_surplus_variant,
           variantes: obterVariantesResultado(resultado),
-          consolidado_final: resultado.consolidado_final ?? null
+          consolidado_final: resultado.consolidado_final ?? null,
+          color_name: colorName,
+          group_id: groupId,
         }
 
         await distribuicaoService.salvarHistorico(dadosHistorico)

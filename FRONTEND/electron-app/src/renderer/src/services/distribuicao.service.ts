@@ -242,6 +242,54 @@ class DistribuicaoService {
   }
 
   // ============================================
+  // DOWNLOAD DE PDF CONSOLIDADO (MULTI-COR)
+  // ============================================
+
+  /**
+   * Baixa PDFs consolidados com todas as cores de um grupo lado a lado.
+   * @param ids Lista de IDs de histórico do mesmo group_id
+   * @returns Lista de { pdf_base64, nome_arquivo }
+   */
+  async baixarCorteConsolidado(ids: number[]): Promise<Array<{ pdf_base64: string; nome_arquivo: string }>> {
+    try {
+      const response = await api.post<{ pdfs: Array<{ pdf_base64: string; nome_arquivo: string }> }>(
+        '/distribuicao/historico/baixar-corte-consolidado',
+        { ids }
+      )
+      return response.data.pdfs
+    } catch (error) {
+      if (this.isAxiosError(error)) {
+        throw new Error(error.response?.data?.detail || 'Erro ao baixar PDF consolidado')
+      }
+      throw new Error('Erro desconhecido ao baixar PDF consolidado')
+    }
+  }
+
+  /**
+   * Faz download de PDFs consolidados com todas as cores de um grupo.
+   * @param ids Lista de IDs de histórico do mesmo group_id
+   */
+  async downloadCorteConsolidado(ids: number[]): Promise<void> {
+    const pdfs = await this.baixarCorteConsolidado(ids)
+    for (const { pdf_base64, nome_arquivo } of pdfs) {
+      const byteCharacters = atob(pdf_base64)
+      const byteNumbers = new Uint8Array(byteCharacters.length)
+      for (let i = 0; i < byteCharacters.length; i++) {
+        byteNumbers[i] = byteCharacters.charCodeAt(i)
+      }
+      const blob = new Blob([byteNumbers], { type: 'application/pdf' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = nome_arquivo
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      URL.revokeObjectURL(url)
+    }
+  }
+
+  // ============================================
   // UTILITIES
   // ============================================
 

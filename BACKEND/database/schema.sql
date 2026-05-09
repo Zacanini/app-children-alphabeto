@@ -145,6 +145,8 @@ CREATE TABLE IF NOT EXISTS distribution_run (
     calculation_mode     TEXT NOT NULL DEFAULT 'weight', -- 'weight' | 'length' (malha, futuro)
     selected_strategy    TEXT NOT NULL DEFAULT 'base_only', -- 'base_only' | 'base_plus_surplus'
     has_surplus_variant  INTEGER NOT NULL DEFAULT 0,
+    color_name           TEXT,                              -- nome da cor (ex: 'branco', 'azul')
+    group_id             TEXT,                              -- UUID da sessao de salvar, igual para todas as cores do mesmo lote
     created_at           TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (risk_cut_id) REFERENCES risk_cut(id)
 );

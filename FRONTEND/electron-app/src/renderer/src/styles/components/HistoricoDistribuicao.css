@@ -1,5 +1,187 @@
 /* Estilos para Histórico de Distribuições */
 
+/* ─── Grupos colapsáveis ─────────────────────────────────────── */
+
+/* Linha-cabeçalho do grupo */
+.group-header-row {
+  cursor: pointer;
+  background: linear-gradient(90deg, rgba(108, 63, 197, 0.15) 0%, rgba(108, 63, 197, 0.06) 100%);
+  border-bottom: 2px solid rgba(108, 63, 197, 0.4);
+  border-top: 1px solid rgba(108, 63, 197, 0.25);
+  transition: background-color 0.15s;
+  box-shadow: inset 3px 0 0 #6c3fc5;
+}
+
+.group-header-row:hover {
+  background: linear-gradient(90deg, rgba(108, 63, 197, 0.22) 0%, rgba(108, 63, 197, 0.10) 100%);
+}
+
+.group-header-row td {
+  padding: 0.6rem 0.75rem;
+}
+
+/* Conteúdo interno da linha de cabeçalho */
+.group-header-content {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.85rem;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.group-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.group-toggle-icon {
+  font-size: 0.6rem;
+  color: #a07ee0;
+  min-width: 10px;
+  flex-shrink: 0;
+}
+
+.group-risco-nome {
+  font-weight: 700;
+  color: var(--text-color);
+  font-size: 0.85rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.group-data-text {
+  color: var(--text-secondary, #888);
+  font-size: 0.78rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.group-cor-badges {
+  display: flex;
+  gap: 4px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+
+.group-cor-badge {
+  font-size: 0.68rem !important;
+  padding: 0.15rem 0.4rem !important;
+}
+
+.group-count-label {
+  color: #a07ee0;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+/* Área de ações do grupo (checkbox + botão) — isolada do toggle de colapso */
+.group-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  margin-left: auto;
+  padding-left: 8px;
+}
+
+.group-select-checkbox {
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+  accent-color: #6c3fc5;
+  flex-shrink: 0;
+}
+
+/* Botão PDF Consolidado — compacto, fica à direita */
+.btn-consolidado {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0.28rem 0.55rem;
+  background: #6c3fc5;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.7rem;
+  font-weight: 700;
+  transition: background 0.2s, box-shadow 0.2s;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(108, 63, 197, 0.45);
+}
+
+.btn-consolidado:hover:not(:disabled) {
+  background: #5a33a8;
+  box-shadow: 0 3px 10px rgba(108, 63, 197, 0.6);
+}
+
+.btn-consolidado:disabled {
+  background: #7a5caa;
+  cursor: not-allowed;
+  opacity: 0.65;
+  box-shadow: none;
+}
+
+.btn-consolidado .btn-icon {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+.btn-consolidado-count {
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: rgba(255,255,255,0.2);
+  border-radius: 3px;
+  padding: 0 4px;
+  line-height: 1.4;
+}
+
+/* Linhas filhas do grupo */
+.group-child-row {
+  background: rgba(108, 63, 197, 0.07);
+  border-bottom: 1px solid rgba(108, 63, 197, 0.18);
+  box-shadow: inset 4px 0 0 rgba(108, 63, 197, 0.55);
+  transition: background-color 0.15s;
+}
+
+.group-child-row:hover {
+  background: rgba(108, 63, 197, 0.14);
+}
+
+.group-child-row td {
+  padding-left: 0.85rem;
+}
+
+.group-child-row td:first-child {
+  padding-left: 0.75rem;
+}
+
+/* Célula ID com checkbox */
+.cell-id-with-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cell-id-with-check input[type="checkbox"] {
+  width: 13px;
+  height: 13px;
+  cursor: pointer;
+  accent-color: #6c3fc5;
+  flex-shrink: 0;
+}
+
+/* ─────────────────────────────────────────────────────────────── */
+
 .historico-distribuicao {
   display: flex;
   flex-direction: column;
