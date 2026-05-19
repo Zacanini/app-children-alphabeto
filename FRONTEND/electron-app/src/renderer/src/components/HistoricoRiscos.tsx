@@ -470,21 +470,6 @@ function HistoricoRiscos(): React.JSX.Element {
                 </section>
               )}
 
-              {/* Distribuição de Tamanhos */}
-              <section className="modal-section">
-                <h4>Distribuição de Tamanhos</h4>
-                <div className="tamanhos-lista">
-                  {selectedRisco.distribuicao_tamanhos.map((dist) => (
-                    <div key={dist.tamanho} className="tamanho-badge">
-                      <span className="tamanho-nome">{dist.tamanho}</span>
-                      <span className="tamanho-info">
-                        {dist.quantidade} peças ({dist.percentual}%)
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </section>
-
               {/* Medidas por Página */}
               <section className="modal-section">
                 <h4>Medidas por Página</h4>
