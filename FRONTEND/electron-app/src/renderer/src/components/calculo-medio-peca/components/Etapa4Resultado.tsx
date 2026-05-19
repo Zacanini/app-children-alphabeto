@@ -1,5 +1,8 @@
 import React from 'react'
-import { useRiscoCorte } from '../../../contexts/RiscoCorteContext'
+import {
+  CalculoIntermediario,
+  useRiscoCorte
+} from '../../../contexts/RiscoCorteContext'
 import { useCalculo, useGramatura } from '../hooks'
 import { montarNomeFinal } from '../../../utils/nome-arquivo'
 
@@ -8,6 +11,69 @@ interface Etapa4ResultadoProps {
   // injetados via props mesmo que apenas alguns campos sejam consumidos aqui.
   gramaturaHook: ReturnType<typeof useGramatura>
   calculoHook: ReturnType<typeof useCalculo>
+}
+
+function formatNumber(value: number, decimals = 2): string {
+  return value.toLocaleString('pt-BR', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals
+  })
+}
+
+function getPesoRoupa(calculos: CalculoIntermediario): number {
+  if (typeof calculos.peso_roupa_g_peca === 'number') {
+    return calculos.peso_roupa_g_peca
+  }
+
+  const pesoDebrum = Math.round(calculos.peso_debrum_g_peca ?? 0)
+  return calculos.peso_medio_final - pesoDebrum
+}
+
+function renderBreakdownPesos(calculos: CalculoIntermediario): React.JSX.Element {
+  const pesoRoupa = getPesoRoupa(calculos)
+  const pesoDebrum = calculos.peso_debrum_g_peca ?? 0
+
+  return (
+    <div className="resultado-breakdown-grid">
+      <div className="resultado-breakdown-item">
+        <span className="resultado-breakdown-label">Roupa</span>
+        <strong className="resultado-breakdown-value">{pesoRoupa} g</strong>
+      </div>
+      <div className="resultado-breakdown-item">
+        <span className="resultado-breakdown-label">Debrum</span>
+        <strong className="resultado-breakdown-value">+{formatNumber(pesoDebrum)} g</strong>
+      </div>
+      <div className="resultado-breakdown-item is-total">
+        <span className="resultado-breakdown-label">Total usado</span>
+        <strong className="resultado-breakdown-value">{calculos.peso_medio_final} g</strong>
+      </div>
+    </div>
+  )
+}
+
+function renderDebrumInfo(calculos: CalculoIntermediario): React.JSX.Element | null {
+  if (!calculos.debrum_integrado) return null
+
+  const debrum = calculos.debrum_integrado
+
+  return (
+    <div className="resultado-debrum-meta">
+      <p>
+        <strong>Placa:</strong> {formatNumber(debrum.altura_placa_m)} x{' '}
+        {formatNumber(debrum.largura_placa_m)} m
+      </p>
+      <p>
+        <strong>Viés:</strong> {formatNumber(debrum.largura_vies_m, 3)} m x{' '}
+        {formatNumber(debrum.comprimento_vies_peca_m)} m/peça
+      </p>
+      <p>
+        <strong>Gramatura derivada:</strong> {formatNumber(debrum.gramatura_vies_g_m2)} g/m²
+      </p>
+      <p>
+        <strong>Peças por placa:</strong> {debrum.pecas_por_placa} ({formatNumber(debrum.placas_necessarias)} placas)
+      </p>
+    </div>
+  )
 }
 
 /**
@@ -96,6 +162,7 @@ export function Etapa4Resultado({
                           {res.peso_medio_gramas_peca} g
                         </div>
                         <p className="peso-label">peso médio/peça</p>
+                        {renderBreakdownPesos(res.calculos_intermediarios)}
                       </div>
 
                       <div className="modelo-detalhes">
@@ -117,20 +184,31 @@ export function Etapa4Resultado({
                           <strong>Qtd peças:</strong>{' '}
                           {res.quantidade_total_pecas}
                         </p>
+                        <p>
+                          <strong>Peso roupa:</strong>{' '}
+                          {getPesoRoupa(res.calculos_intermediarios)} g
+                        </p>
+                        <p>
+                          <strong>Peso debrum:</strong>{' '}
+                          +{formatNumber(res.calculos_intermediarios.peso_debrum_g_peca ?? 0)} g
+                        </p>
                       </div>
+
+                      {renderDebrumInfo(res.calculos_intermediarios)}
                     </div>
                   ))}
                 </div>
               ) : (
                 <div className="resultado-destaque">
                   <div className="peso-medio-card">
-                    <h4>Peso Médio por Peça</h4>
+                    <h4>Peso Final por Peça</h4>
                     <div className="peso-valor">
                       {r.data.peso_medio_gramas_peca} g
                     </div>
                     <p className="peso-descricao">
-                      Peso individual estimado para cada peça produzida
+                      Valor final usado na distribuição: roupa + debrum
                     </p>
+                    {renderBreakdownPesos(r.data.calculos_intermediarios)}
                   </div>
 
                   <div className="resultado-detalhes">
@@ -152,6 +230,14 @@ export function Etapa4Resultado({
                         <strong>Gramatura utilizada:</strong>{' '}
                         {r.data.gramatura_metro} g/m
                       </p>
+                      <p>
+                        <strong>Peso roupa:</strong>{' '}
+                        {getPesoRoupa(r.data.calculos_intermediarios)} g
+                      </p>
+                      <p>
+                        <strong>Peso debrum:</strong>{' '}
+                        +{formatNumber(r.data.calculos_intermediarios.peso_debrum_g_peca ?? 0)} g
+                      </p>
                     </div>
 
                     <div className="detalhe-card">
@@ -170,6 +256,13 @@ export function Etapa4Resultado({
                         <strong>Peso final (média):</strong>{' '}
                         {r.data.calculos_intermediarios.peso_medio_final} g
                       </p>
+                    </div>
+
+                    <div className="detalhe-card">
+                      <h5>Debrum Integrado</h5>
+                      {renderDebrumInfo(r.data.calculos_intermediarios) ?? (
+                        <p>Sem debrum integrado neste cálculo.</p>
+                      )}
                     </div>
                   </div>
                 </div>

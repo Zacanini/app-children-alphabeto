@@ -1,0 +1,269 @@
+"""Testes unitários focados no cálculo médio com debrum integrado.
+
+Run: pytest test_risco_corte_service.py -v
+"""
+
+from datetime import datetime
+
+import pytest
+
+from models.debrum import DebrumRunResponse
+from models.risco_corte import (
+    CalculoIntermediario,
+    DebrumIntegradoConfig,
+    MedidaPagina,
+    ModeloGrupo,
+    RiscoCorteCreate,
+    RiscoCorteResponse,
+)
+from services.risco_corte_service import (
+    DEBRUM_SOURCE_CONTEXTO_CALCULO_MEDIO,
+    RiscoCorteService,
+)
+
+
+class FakeRiskCutRepository:
+    """Repositório em memória suficiente para testar a lógica do serviço."""
+
+    def __init__(self) -> None:
+        self._next_id = 1
+        self.last_risco: RiscoCorteCreate | None = None
+        self.last_calculos: CalculoIntermediario | None = None
+        self.deleted_ids: list[int] = []
+        self.responses_by_id: dict[int, RiscoCorteResponse] = {}
+
+    def criar(
+        self,
+        risco: RiscoCorteCreate,
+        calculos: CalculoIntermediario,
+    ) -> RiscoCorteResponse:
+        risk_cut_id = self._next_id
+        self._next_id += 1
+        self.last_risco = risco
+        self.last_calculos = calculos
+
+        response = RiscoCorteResponse(
+            id=risk_cut_id,
+            nome_arquivo=risco.nome_arquivo,
+            gramatura_metro=risco.gramatura_metro,
+            data_criacao=datetime.now(),
+            largura_total_cm=calculos.largura_total_cm,
+            peso_total_kg=calculos.peso_total_kg,
+            quantidade_total_pecas=calculos.quantidade_total_pecas,
+            peso_medio_gramas_peca=calculos.peso_medio_final,
+            gramatura_por_tamanho=calculos.gramatura_por_tamanho,
+            medidas_por_pagina=risco.medidas_por_pagina,
+            distribuicao_tamanhos=risco.distribuicao_tamanhos,
+            calculos_intermediarios=calculos,
+            paginas_duplas=[],
+            total_paginas=len(risco.medidas_por_pagina),
+            pdf_base64=risco.pdf_base64,
+            has_pdf=bool(risco.pdf_base64),
+        )
+        self.responses_by_id[risk_cut_id] = response
+        return response
+
+    def buscar_por_id(self, risk_cut_id: int) -> RiscoCorteResponse | None:
+        return self.responses_by_id.get(risk_cut_id)
+
+    def deletar(self, risk_cut_id: int) -> bool:
+        self.deleted_ids.append(risk_cut_id)
+        return True
+
+
+class FakeDebrumRepository:
+    def __init__(self) -> None:
+        self._next_id = 1
+        self.created_runs = []
+        self.deleted_by_risk_cut: list[tuple[int, str | None]] = []
+        self.runs_by_risk_cut: dict[tuple[int, str | None], DebrumRunResponse] = {}
+
+    def criar(self, dados):
+        run_id = self._next_id
+        self._next_id += 1
+        self.created_runs.append(dados)
+        response = DebrumRunResponse(
+            id=run_id,
+            altura_placa_m=dados.altura_placa_m,
+            largura_placa_m=dados.largura_placa_m,
+            largura_vies_m=dados.largura_vies_m,
+            comprimento_vies_peca_m=dados.comprimento_vies_peca_m,
+            total_pecas=dados.total_pecas,
+            gramatura_vies_g_m2=dados.gramatura_vies_g_m2,
+            tiras_por_placa=dados.tiras_por_placa,
+            pecas_por_tira=dados.pecas_por_tira,
+            pecas_por_placa=dados.pecas_por_placa,
+            placas_necessarias=dados.placas_necessarias,
+            pecas_produzidas_exatas=dados.pecas_produzidas_exatas,
+            pecas_produzidas_sugeridas=dados.pecas_produzidas_sugeridas,
+            gramatura_por_peca_g=dados.gramatura_por_peca_g,
+            risk_cut_id=dados.risk_cut_id,
+            distribution_run_id=dados.distribution_run_id,
+            source_context=dados.source_context,
+            observacoes=dados.observacoes,
+            created_at=datetime.now().isoformat(),
+        )
+        self.runs_by_risk_cut[(dados.risk_cut_id or 0, dados.source_context)] = response
+        return response
+
+    def buscar_por_risk_cut_id(
+        self,
+        risk_cut_id: int,
+        source_context: str | None = None,
+    ) -> DebrumRunResponse | None:
+        return self.runs_by_risk_cut.get((risk_cut_id, source_context))
+
+    def deletar_por_risk_cut_id(self, risk_cut_id: int, source_context: str | None = None) -> int:
+        self.deleted_by_risk_cut.append((risk_cut_id, source_context))
+        return 1
+
+
+def criar_medida(modelo_base: str, pagina: int = 1) -> MedidaPagina:
+    return MedidaPagina(
+        pagina=pagina,
+        M=f"{modelo_base}.001",
+        modelo_base=modelo_base,
+        COMPRIMENTO=100,
+        LARGURA=150,
+        N=4,
+        grades=[{"tamanho": "P", "quantidade": 4}],
+        T="P",
+        P=4,
+    )
+
+
+class TestRiscoCorteService:
+    def test_calcula_breakdown_do_debrum_no_fluxo_simples(self):
+        repository = FakeRiskCutRepository()
+        debrum_repository = FakeDebrumRepository()
+        service = RiscoCorteService(repository=repository, debrum_repository=debrum_repository)
+
+        resultado = service.calcular_peso_medio(
+            nome_arquivo="risco.pdf",
+            gramatura_metro=160,
+            medidas_por_pagina=[criar_medida("BASE")],
+            debrum_integrado=DebrumIntegradoConfig(
+                largura_placa_m=1.6,
+                largura_vies_m=0.03,
+                comprimento_vies_peca_m=0.6,
+            ),
+        )
+
+        assert resultado.calculos_intermediarios.peso_roupa_g_peca == 42
+        assert resultado.calculos_intermediarios.peso_debrum_g_peca == pytest.approx(1.8)
+        assert resultado.peso_medio_gramas_peca == 44
+        assert resultado.calculos_intermediarios.debrum_integrado is not None
+        assert resultado.calculos_intermediarios.debrum_integrado.gramatura_vies_g_m2 == pytest.approx(100.0)
+        assert resultado.calculos_intermediarios.debrum_integrado.pecas_por_placa == 76
+        assert resultado.calculos_intermediarios.debrum_integrado.debrum_run_id == 1
+        assert len(debrum_repository.created_runs) == 1
+        assert debrum_repository.created_runs[0].risk_cut_id == resultado.id
+        assert debrum_repository.created_runs[0].source_context == DEBRUM_SOURCE_CONTEXTO_CALCULO_MEDIO
+
+    def test_calcula_debrum_por_modelo_quando_a_gramatura_muda(self):
+        repository = FakeRiskCutRepository()
+        debrum_repository = FakeDebrumRepository()
+        service = RiscoCorteService(repository=repository, debrum_repository=debrum_repository)
+
+        resultado = service.calcular_peso_medio_multiplos_modelos(
+            nome_arquivo="risco.pdf",
+            gramatura_metro=160,
+            modelos=[
+                ModeloGrupo(
+                    modelo_base="A",
+                    paginas=[1],
+                    medidas=[criar_medida("A", pagina=1)],
+                    quantidade_paginas=1,
+                ),
+                ModeloGrupo(
+                    modelo_base="B",
+                    paginas=[2],
+                    medidas=[criar_medida("B", pagina=2)],
+                    quantidade_paginas=1,
+                ),
+            ],
+            gramaturas_por_modelo={"A": 160, "B": 240},
+            debrum_integrado=DebrumIntegradoConfig(
+                largura_placa_m=1.6,
+                largura_vies_m=0.03,
+                comprimento_vies_peca_m=0.6,
+            ),
+        )
+
+        resultados = {item.modelo_base: item for item in resultado.resultados}
+
+        assert resultados["A"].calculos_intermediarios.peso_debrum_g_peca == pytest.approx(1.8)
+        assert resultados["B"].calculos_intermediarios.peso_debrum_g_peca == pytest.approx(2.7)
+        assert resultados["A"].peso_medio_gramas_peca == 44
+        assert resultados["B"].peso_medio_gramas_peca == 65
+        assert (
+            resultados["B"].calculos_intermediarios.debrum_integrado.gramatura_vies_g_m2
+            == pytest.approx(150.0)
+        )
+        assert len(debrum_repository.created_runs) == 2
+        assert {run.risk_cut_id for run in debrum_repository.created_runs} == {1, 2}
+
+    def test_deletar_limpa_apenas_debrum_integrado_do_risco(self):
+        repository = FakeRiskCutRepository()
+        debrum_repository = FakeDebrumRepository()
+        service = RiscoCorteService(repository=repository, debrum_repository=debrum_repository)
+
+        deletado = service.deletar(42)
+
+        assert deletado is True
+        assert repository.deleted_ids == [42]
+        assert debrum_repository.deleted_by_risk_cut == [
+            (42, DEBRUM_SOURCE_CONTEXTO_CALCULO_MEDIO)
+        ]
+
+    def test_reidrata_breakdown_ao_buscar_risco_salvo_com_debrum_integrado(self):
+        repository = FakeRiskCutRepository()
+        debrum_repository = FakeDebrumRepository()
+        service = RiscoCorteService(repository=repository, debrum_repository=debrum_repository)
+
+        risco_salvo = service.calcular_peso_medio(
+            nome_arquivo="risco.pdf",
+            gramatura_metro=160,
+            medidas_por_pagina=[criar_medida("BASE")],
+            debrum_integrado=DebrumIntegradoConfig(
+                largura_placa_m=1.6,
+                largura_vies_m=0.03,
+                comprimento_vies_peca_m=0.6,
+            ),
+        )
+
+        # Simula nova leitura do banco: remove o breakdown em memória e busca de novo via serviço.
+        repository.responses_by_id[risco_salvo.id].calculos_intermediarios.peso_roupa_g_peca = None
+        repository.responses_by_id[risco_salvo.id].calculos_intermediarios.peso_debrum_g_peca = 0.0
+        repository.responses_by_id[risco_salvo.id].calculos_intermediarios.debrum_integrado = None
+
+        resultado = service.buscar_por_id(risco_salvo.id)
+
+        assert resultado is not None
+        assert resultado.calculos_intermediarios.peso_roupa_g_peca == 42
+        assert resultado.calculos_intermediarios.peso_debrum_g_peca == pytest.approx(1.8)
+        assert resultado.calculos_intermediarios.debrum_integrado is not None
+        assert resultado.calculos_intermediarios.debrum_integrado.debrum_run_id == 1
+        assert resultado.calculos_intermediarios.debrum_integrado.gramatura_tecido_g_m == pytest.approx(160.0)
+
+    def test_busca_risco_salvo_sem_debrum_mantem_breakdown_zerado(self):
+        repository = FakeRiskCutRepository()
+        debrum_repository = FakeDebrumRepository()
+        service = RiscoCorteService(repository=repository, debrum_repository=debrum_repository)
+
+        risco_salvo = service.calcular_peso_medio(
+            nome_arquivo="risco-sem-debrum.pdf",
+            gramatura_metro=160,
+            medidas_por_pagina=[criar_medida("BASE")],
+        )
+
+        repository.responses_by_id[risco_salvo.id].calculos_intermediarios.peso_roupa_g_peca = None
+        repository.responses_by_id[risco_salvo.id].calculos_intermediarios.peso_debrum_g_peca = 999.0
+        repository.responses_by_id[risco_salvo.id].calculos_intermediarios.debrum_integrado = None
+
+        resultado = service.buscar_por_id(risco_salvo.id)
+
+        assert resultado is not None
+        assert resultado.calculos_intermediarios.peso_roupa_g_peca == risco_salvo.peso_medio_gramas_peca
+        assert resultado.calculos_intermediarios.peso_debrum_g_peca == 0.0
+        assert resultado.calculos_intermediarios.debrum_integrado is None

@@ -137,6 +137,38 @@ class DistribuicaoTamanho(BaseModel):
     )
 
 
+class DebrumIntegradoConfig(BaseModel):
+    """Configuração operacional do debrum integrado ao cálculo médio."""
+    largura_placa_m: float = Field(..., gt=0, description="Largura da placa em metros")
+    largura_vies_m: float = Field(..., gt=0, description="Largura do viés em metros")
+    comprimento_vies_peca_m: float = Field(
+        ..., gt=0, description="Comprimento de viés por peça em metros"
+    )
+
+
+class DebrumIntegradoCalculo(BaseModel):
+    """Snapshot técnico do cálculo de debrum integrado retornado ao frontend."""
+    altura_placa_m: float = Field(..., gt=0, description="Altura operacional fixa da placa")
+    largura_placa_m: float = Field(..., gt=0, description="Largura da placa em metros")
+    largura_vies_m: float = Field(..., gt=0, description="Largura do viés em metros")
+    comprimento_vies_peca_m: float = Field(
+        ..., gt=0, description="Comprimento de viés por peça em metros"
+    )
+    gramatura_tecido_g_m: float = Field(..., gt=0, description="Gramatura do tecido base em g/m")
+    gramatura_vies_g_m2: float = Field(..., gt=0, description="Gramatura derivada do viés em g/m²")
+    tiras_por_placa: int = Field(..., ge=0, description="Quantidade de tiras por placa")
+    pecas_por_tira: int = Field(..., ge=0, description="Quantidade de peças por tira")
+    pecas_por_placa: int = Field(..., ge=0, description="Quantidade de peças por placa")
+    placas_necessarias: float = Field(..., ge=0, description="Quantidade exata de placas")
+    pecas_produzidas_exatas: float = Field(..., ge=0, description="Produção exata exibida")
+    pecas_produzidas_sugeridas: int = Field(..., ge=0, description="Produção sugerida inteira")
+    gramatura_por_peca_g: float = Field(..., ge=0, description="Peso do debrum por peça em gramas")
+    debrum_run_id: Optional[int] = Field(
+        default=None,
+        description="ID do histórico de debrum integrado, quando já persistido"
+    )
+
+
 class CalculoIntermediario(BaseModel):
     """Informações intermediárias do cálculo para transparência"""
     largura_total_cm: float = Field(..., description="Soma de todas as larguras arredondadas + 3cm")
@@ -146,10 +178,23 @@ class CalculoIntermediario(BaseModel):
     )
     quantidade_total_pecas: int = Field(..., gt=0, description="Total de peças produzidas")
     peso_medio_sem_seguranca: float = Field(..., description="Peso médio antes de adicionar 1g")
+    peso_roupa_g_peca: Optional[float] = Field(
+        default=None,
+        description="Peso médio da roupa já com a margem operacional, sem somar debrum"
+    )
+    peso_debrum_g_peca: float = Field(
+        default=0.0,
+        ge=0,
+        description="Peso adicional do debrum por peça em gramas"
+    )
     peso_medio_final: int = Field(..., description="Peso médio final em gramas (arredondado + 1g)")
     gramatura_por_tamanho: Dict[str, float] = Field(
         default_factory=dict,
         description="Gramatura real em gramas/peça, por tamanho. Ex: {'2': 82.5, '12': 195.3}"
+    )
+    debrum_integrado: Optional[DebrumIntegradoCalculo] = Field(
+        default=None,
+        description="Detalhes operacionais do debrum integrado quando o cálculo usa o mesmo tecido"
     )
 
 

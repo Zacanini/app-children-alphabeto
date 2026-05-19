@@ -5,6 +5,7 @@ import {
   GramaturaMode,
   criarBlocoGramaturaVazio
 } from '../types'
+import type { DebrumBlocoConfig } from '../../../types/debrum.types'
 
 interface UseGramaturaReturn {
   // ====== API multi-cor (nova) ======
@@ -17,6 +18,7 @@ interface UseGramaturaReturn {
   setGramaturaInputDoBloco: (blocoId: string, valor: string) => void
   setGramaturaModeDoBloco: (blocoId: string, mode: GramaturaMode) => void
   setGramaturaDeModeloDoBloco: (blocoId: string, modeloBase: string, valor: string) => void
+  setDebrumDoBloco: (blocoId: string, config: DebrumBlocoConfig) => void
   validarBloco: (bloco: BlocoGramatura) => boolean
   todosBlocosValidos: boolean
 
@@ -129,6 +131,13 @@ export function useGramatura(): UseGramaturaReturn {
       )
     },
     [setBlocosGramatura]
+  )
+
+  const setDebrumDoBloco = useCallback(
+    (blocoId: string, config: DebrumBlocoConfig) => {
+      atualizarBlocoGramatura(blocoId, { debrum: config })
+    },
+    [atualizarBlocoGramatura]
   )
 
   // -----------------------------------------------------------------
@@ -255,6 +264,7 @@ export function useGramatura(): UseGramaturaReturn {
     setGramaturaInputDoBloco,
     setGramaturaModeDoBloco,
     setGramaturaDeModeloDoBloco,
+    setDebrumDoBloco,
     validarBloco,
     todosBlocosValidos,
 

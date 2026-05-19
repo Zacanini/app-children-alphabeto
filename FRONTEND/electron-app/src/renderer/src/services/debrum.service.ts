@@ -1,0 +1,48 @@
+/**
+ * Serviço de Debrum/Viés
+ * Interface com a API de debrum para persistência de cálculos.
+ */
+
+import api from './api.service'
+import type { DebrumRunResponse } from '../types/debrum.types'
+
+interface SalvarDebrumPayload {
+  altura_placa_m: number
+  largura_placa_m: number
+  largura_vies_m: number
+  comprimento_vies_peca_m: number
+  total_pecas: number
+  gramatura_vies_g_m2?: number | null
+  risk_cut_id?: number | null
+  distribution_run_id?: number | null
+  observacoes?: string | null
+}
+
+class DebrumService {
+  async salvar(payload: SalvarDebrumPayload): Promise<DebrumRunResponse> {
+    const response = await api.post<DebrumRunResponse>('/api/debrum/', payload)
+    return response.data
+  }
+
+  async listar(params?: {
+    risk_cut_id?: number
+    distribution_run_id?: number
+    source_context?: string
+    limite?: number
+    offset?: number
+  }): Promise<DebrumRunResponse[]> {
+    const response = await api.get<DebrumRunResponse[]>('/api/debrum/', { params })
+    return response.data
+  }
+
+  async buscarPorId(id: number): Promise<DebrumRunResponse> {
+    const response = await api.get<DebrumRunResponse>(`/api/debrum/${id}`)
+    return response.data
+  }
+
+  async deletar(id: number): Promise<void> {
+    await api.delete(`/api/debrum/${id}`)
+  }
+}
+
+export const debrumService = new DebrumService()

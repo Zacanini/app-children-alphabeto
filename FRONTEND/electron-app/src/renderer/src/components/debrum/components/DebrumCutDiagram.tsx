@@ -1,0 +1,222 @@
+import React from 'react'
+import type { DebrumRunResponse } from '../../../types/debrum.types'
+
+interface DebrumCutDiagramProps {
+  item: DebrumRunResponse
+}
+
+const VIEWBOX_WIDTH = 160
+const VIEWBOX_HEIGHT = 138
+const DRAWING_X = 28
+const DRAWING_Y = 18
+const DRAWING_WIDTH = 106
+const DRAWING_HEIGHT = 82
+
+function criarSequencia(total: number): number[] {
+  return Array.from({ length: Math.max(total, 0) }, (_, index) => index)
+}
+
+function formatarMetro(valor: number, casasDecimais: number): string {
+  return `${valor.toFixed(casasDecimais)} m`
+}
+
+export function DebrumCutDiagram({ item }: DebrumCutDiagramProps): React.JSX.Element {
+  const tirasRenderizadas = Math.min(item.tiras_por_placa, 40)
+  const pecasRenderizadas = Math.min(item.pecas_por_tira, 12)
+  const deveCompactarTiras = item.tiras_por_placa > tirasRenderizadas
+  const deveCompactarPecas = item.pecas_por_tira > pecasRenderizadas
+  const proporcaoPlaca = item.largura_placa_m / item.altura_placa_m
+  const proporcaoArea = DRAWING_WIDTH / DRAWING_HEIGHT
+  const larguraPlaca = proporcaoPlaca >= proporcaoArea
+    ? DRAWING_WIDTH
+    : DRAWING_HEIGHT * proporcaoPlaca
+  const alturaPlaca = proporcaoPlaca >= proporcaoArea
+    ? DRAWING_WIDTH / proporcaoPlaca
+    : DRAWING_HEIGHT
+  const placaX = DRAWING_X + (DRAWING_WIDTH - larguraPlaca) / 2
+  const placaY = DRAWING_Y + (DRAWING_HEIGHT - alturaPlaca) / 2
+  const alturaTira = alturaPlaca / Math.max(tirasRenderizadas, 1)
+  const larguraPeca = larguraPlaca / Math.max(pecasRenderizadas, 1)
+  const linhaCotaHorizontalY = placaY + alturaPlaca + 16
+  const linhaCotaVerticalX = placaX - 14
+  const linhaCotaViesX = placaX + larguraPlaca + 12
+  const linhaCotaPecaY = placaY - 10
+
+  return (
+    <figure className="debrum-cut-diagram">
+      <div className="debrum-cut-diagram-frame">
+        <svg
+          className="debrum-cut-svg"
+          viewBox={`0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`}
+          role="img"
+        >
+          <title>
+            Diagrama técnico do corte: {item.tiras_por_placa} tiras por placa e {item.pecas_por_tira} peças por tira
+          </title>
+          <defs>
+            <marker
+              id="debrum-cut-arrow"
+              markerWidth="6"
+              markerHeight="6"
+              refX="3"
+              refY="3"
+              orient="auto"
+            >
+              <path d="M0,0 L6,3 L0,6 z" className="debrum-cut-arrowhead" />
+            </marker>
+          </defs>
+
+          <line className="debrum-cut-extension" x1={placaX} y1={placaY + alturaPlaca} x2={placaX} y2={linhaCotaHorizontalY - 3} />
+          <line className="debrum-cut-extension" x1={placaX + larguraPlaca} y1={placaY + alturaPlaca} x2={placaX + larguraPlaca} y2={linhaCotaHorizontalY - 3} />
+          <line
+            className="debrum-cut-dimension"
+            x1={placaX}
+            y1={linhaCotaHorizontalY}
+            x2={placaX + larguraPlaca}
+            y2={linhaCotaHorizontalY}
+            markerStart="url(#debrum-cut-arrow)"
+            markerEnd="url(#debrum-cut-arrow)"
+          />
+          <text
+            className="debrum-cut-dimension-text"
+            x={placaX + larguraPlaca / 2}
+            y={linhaCotaHorizontalY + 8}
+            textAnchor="middle"
+          >
+            Largura da placa {formatarMetro(item.largura_placa_m, 2)}
+          </text>
+
+          <line className="debrum-cut-extension" x1={placaX} y1={placaY} x2={linhaCotaVerticalX + 3} y2={placaY} />
+          <line className="debrum-cut-extension" x1={placaX} y1={placaY + alturaPlaca} x2={linhaCotaVerticalX + 3} y2={placaY + alturaPlaca} />
+          <line
+            className="debrum-cut-dimension"
+            x1={linhaCotaVerticalX}
+            y1={placaY}
+            x2={linhaCotaVerticalX}
+            y2={placaY + alturaPlaca}
+            markerStart="url(#debrum-cut-arrow)"
+            markerEnd="url(#debrum-cut-arrow)"
+          />
+          <text
+            className="debrum-cut-dimension-text"
+            x={linhaCotaVerticalX - 6}
+            y={placaY + alturaPlaca / 2}
+            textAnchor="middle"
+            transform={`rotate(-90 ${linhaCotaVerticalX - 6} ${placaY + alturaPlaca / 2})`}
+          >
+            Altura da placa {formatarMetro(item.altura_placa_m, 2)}
+          </text>
+
+          <line className="debrum-cut-extension" x1={placaX} y1={placaY} x2={placaX} y2={linhaCotaPecaY + 3} />
+          <line className="debrum-cut-extension" x1={placaX + larguraPeca} y1={placaY} x2={placaX + larguraPeca} y2={linhaCotaPecaY + 3} />
+          <line
+            className="debrum-cut-dimension"
+            x1={placaX}
+            y1={linhaCotaPecaY}
+            x2={placaX + larguraPeca}
+            y2={linhaCotaPecaY}
+            markerStart="url(#debrum-cut-arrow)"
+            markerEnd="url(#debrum-cut-arrow)"
+          />
+          <text
+            className="debrum-cut-dimension-text"
+            x={placaX + larguraPeca / 2}
+            y={linhaCotaPecaY - 3}
+            textAnchor="middle"
+          >
+            Peça {formatarMetro(item.comprimento_vies_peca_m, 2)}
+          </text>
+
+          <line className="debrum-cut-extension" x1={placaX + larguraPlaca} y1={placaY} x2={linhaCotaViesX - 3} y2={placaY} />
+          <line className="debrum-cut-extension" x1={placaX + larguraPlaca} y1={placaY + alturaTira} x2={linhaCotaViesX - 3} y2={placaY + alturaTira} />
+          <line
+            className="debrum-cut-dimension"
+            x1={linhaCotaViesX}
+            y1={placaY}
+            x2={linhaCotaViesX}
+            y2={placaY + alturaTira}
+            markerStart="url(#debrum-cut-arrow)"
+            markerEnd="url(#debrum-cut-arrow)"
+          />
+          <text
+            className="debrum-cut-dimension-text"
+            x={linhaCotaViesX + 6}
+            y={placaY + alturaTira / 2}
+            textAnchor="middle"
+            transform={`rotate(-90 ${linhaCotaViesX + 6} ${placaY + alturaTira / 2})`}
+          >
+            Viés {formatarMetro(item.largura_vies_m, 3)}
+          </text>
+
+          <rect className="debrum-cut-plate" x={placaX} y={placaY} width={larguraPlaca} height={alturaPlaca} rx="2.4" />
+
+          {criarSequencia(tirasRenderizadas).map(indiceTira => (
+            <g key={`tira-${indiceTira}`}>
+              <rect
+                className={indiceTira % 2 === 0 ? 'debrum-cut-strip' : 'debrum-cut-strip alternate'}
+                x={placaX}
+                y={placaY + indiceTira * alturaTira}
+                width={larguraPlaca}
+                height={alturaTira}
+              />
+            </g>
+          ))}
+
+          {criarSequencia(tirasRenderizadas + 1).map(indiceLinha => (
+            <line
+              key={`linha-h-${indiceLinha}`}
+              className="debrum-cut-gridline"
+              x1={placaX}
+              y1={placaY + indiceLinha * alturaTira}
+              x2={placaX + larguraPlaca}
+              y2={placaY + indiceLinha * alturaTira}
+            />
+          ))}
+
+          {criarSequencia(pecasRenderizadas + 1).map(indiceLinha => (
+            <line
+              key={`linha-v-${indiceLinha}`}
+              className="debrum-cut-piece-line"
+              x1={placaX + indiceLinha * larguraPeca}
+              y1={placaY}
+              x2={placaX + indiceLinha * larguraPeca}
+              y2={placaY + alturaPlaca}
+            />
+          ))}
+
+          <rect
+            className="debrum-cut-highlight-strip"
+            x={placaX}
+            y={placaY}
+            width={larguraPlaca}
+            height={alturaTira}
+          />
+          <rect
+            className="debrum-cut-highlight-piece"
+            x={placaX}
+            y={placaY}
+            width={larguraPeca}
+            height={alturaTira}
+          />
+        </svg>
+      </div>
+
+      <figcaption className="debrum-cut-caption">
+        <span>{item.tiras_por_placa} tiras no total</span>
+        <span>{item.pecas_por_tira} peças por tira</span>
+        <span>{item.pecas_por_placa} peças por placa</span>
+        <span>Primeira tira e primeira peça destacam as cotas técnicas</span>
+      </figcaption>
+
+      {(deveCompactarTiras || deveCompactarPecas) && (
+        <p className="debrum-cut-note">
+          O desenho foi compactado para manter a leitura; os totais reais aparecem nas métricas.
+        </p>
+      )}
+
+      <p className="debrum-cut-legend">
+        As cotas externas mostram as medidas reais da placa, do viés e do comprimento por peça; o retângulo interno mostra a ocupação proporcional do corte.
+      </p>
+    </figure>
+  )
+}

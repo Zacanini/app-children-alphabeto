@@ -77,7 +77,9 @@ function HistoricoRiscos(): React.JSX.Element {
     setLoadingPdf(true)
     setError('')
     try {
-      const response = await api.get<{ id: number, pdf_base64: string }>(`/api/riscos-corte/${id}/pdf`)
+      const response = await api.get<{ id: number; pdf_base64: string }>(
+        `/api/riscos-corte/${id}/pdf`
+      )
       setPdfBase64(response.data.pdf_base64)
       setShowPdfViewer(true)
     } catch (err) {
@@ -109,10 +111,10 @@ function HistoricoRiscos(): React.JSX.Element {
     try {
       await api.delete(`/api/riscos-corte/${id}`)
       setSuccessMessage('Risco deletado com sucesso')
-      
+
       // Atualizar lista
-      setHistorico(historico.filter(r => r.id !== id))
-      
+      setHistorico(historico.filter((r) => r.id !== id))
+
       // Fechar modal se estiver aberto
       if (selectedRisco?.id === id) {
         fecharModal()
@@ -127,22 +129,20 @@ function HistoricoRiscos(): React.JSX.Element {
   }
 
   const toggleSelectId = (id: number): void => {
-    setSelectedIds(prev => 
-      prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]
-    )
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]))
   }
 
   const toggleSelectAll = (): void => {
     if (selectedIds.length === historico.length) {
       setSelectedIds([])
     } else {
-      setSelectedIds(historico.map(r => r.id))
+      setSelectedIds(historico.map((r) => r.id))
     }
   }
 
   const deletarSelecionados = async (): Promise<void> => {
     if (selectedIds.length === 0) return
-    
+
     if (!confirm(`Tem certeza que deseja deletar ${selectedIds.length} risco(s) selecionado(s)?`)) {
       return
     }
@@ -153,9 +153,9 @@ function HistoricoRiscos(): React.JSX.Element {
         await api.delete(`/api/riscos-corte/${id}`)
       }
       setSuccessMessage(`${selectedIds.length} risco(s) deletado(s) com sucesso`)
-      setHistorico(historico.filter(r => !selectedIds.includes(r.id)))
+      setHistorico(historico.filter((r) => !selectedIds.includes(r.id)))
       setSelectedIds([])
-      
+
       if (selectedRisco && selectedIds.includes(selectedRisco.id)) {
         fecharModal()
       }
@@ -181,14 +181,33 @@ function HistoricoRiscos(): React.JSX.Element {
     })
   }
 
+  const formatarPeso = (valor: number, casasDecimais = 2): string =>
+    valor.toLocaleString('pt-BR', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: casasDecimais
+    })
+
+  const formatarMetro = (valor: number, casasDecimais = 2): string =>
+    valor.toLocaleString('pt-BR', {
+      minimumFractionDigits: casasDecimais,
+      maximumFractionDigits: casasDecimais
+    })
+
+  const pesoDebrumSelecionado = selectedRisco?.calculos_intermediarios.peso_debrum_g_peca ?? 0
+  const pesoRoupaSelecionado = selectedRisco
+    ? (selectedRisco.calculos_intermediarios.peso_roupa_g_peca ??
+      Math.max(selectedRisco.peso_medio_gramas_peca - Math.round(pesoDebrumSelecionado), 0))
+    : 0
+  const debrumIntegradoSelecionado = selectedRisco?.calculos_intermediarios.debrum_integrado ?? null
+
   return (
     <div className="historico-riscos">
       <div className="historico-header">
         <h2>Histórico de Riscos de Corte</h2>
         <div className="header-actions">
           {selectedIds.length > 0 && (
-            <button 
-              onClick={deletarSelecionados} 
+            <button
+              onClick={deletarSelecionados}
               className="btn-deletar-multiplos"
               disabled={isDeleting}
             >
@@ -202,16 +221,22 @@ function HistoricoRiscos(): React.JSX.Element {
       </div>
 
       {successMessage && (
-        <div className="success-message" style={{ background: 'var(--color-success-bg, #d4edda)', color: 'var(--color-success-text, #155724)', padding: '12px 16px', borderRadius: '8px', marginBottom: '16px', fontWeight: 500 }}>
+        <div
+          className="success-message"
+          style={{
+            background: 'var(--color-success-bg, #d4edda)',
+            color: 'var(--color-success-text, #155724)',
+            padding: '12px 16px',
+            borderRadius: '8px',
+            marginBottom: '16px',
+            fontWeight: 500
+          }}
+        >
           {successMessage}
         </div>
       )}
 
-      {error && (
-        <div className="error-message">
-          {error}
-        </div>
-      )}
+      {error && <div className="error-message">{error}</div>}
 
       {loading && !historico.length ? (
         <div className="loading-state">
@@ -220,7 +245,7 @@ function HistoricoRiscos(): React.JSX.Element {
       ) : historico.length === 0 ? (
         <div className="empty-state">
           <p>Nenhum risco de corte calculado ainda.</p>
-          <p>Use o "Cálculo Médio por Peça" para criar seu primeiro registro.</p>
+          <p>Use o módulo Cálculo Médio por Peça para criar seu primeiro registro.</p>
         </div>
       ) : (
         <div className="historico-table-container">
@@ -228,7 +253,7 @@ function HistoricoRiscos(): React.JSX.Element {
             <thead>
               <tr>
                 <th className="checkbox-col">
-                  <input 
+                  <input
                     type="checkbox"
                     checked={selectedIds.length === historico.length && historico.length > 0}
                     onChange={toggleSelectAll}
@@ -248,7 +273,7 @@ function HistoricoRiscos(): React.JSX.Element {
               {historico.map((risco) => (
                 <tr key={risco.id} className={selectedIds.includes(risco.id) ? 'row-selected' : ''}>
                   <td className="checkbox-col">
-                    <input 
+                    <input
                       type="checkbox"
                       checked={selectedIds.includes(risco.id)}
                       onChange={() => toggleSelectId(risco.id)}
@@ -281,10 +306,7 @@ function HistoricoRiscos(): React.JSX.Element {
                     >
                       Ver
                     </button>
-                    <button
-                      onClick={() => deletarRisco(risco.id)}
-                      className="btn-deletar"
-                    >
+                    <button onClick={() => deletarRisco(risco.id)} className="btn-deletar">
                       Deletar
                     </button>
                   </td>
@@ -301,7 +323,9 @@ function HistoricoRiscos(): React.JSX.Element {
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3>Detalhes do Risco #{selectedRisco.id}</h3>
-              <button onClick={fecharModal} className="btn-close">✕</button>
+              <button onClick={fecharModal} className="btn-close">
+                ✕
+              </button>
             </div>
 
             <div className="modal-body">
@@ -334,6 +358,27 @@ function HistoricoRiscos(): React.JSX.Element {
                   <h4>Peso Médio por Peça</h4>
                   <div className="peso-grande">{selectedRisco.peso_medio_gramas_peca}g</div>
                 </div>
+                <div className="peso-breakdown-grid">
+                  <div className="peso-breakdown-card">
+                    <span>Roupa</span>
+                    <strong>{formatarPeso(pesoRoupaSelecionado)}g</strong>
+                    <small>Base do risco sem o acréscimo do debrum</small>
+                  </div>
+                  <div className="peso-breakdown-card">
+                    <span>Debrum</span>
+                    <strong>{formatarPeso(pesoDebrumSelecionado)}g</strong>
+                    <small>
+                      {debrumIntegradoSelecionado
+                        ? 'Reidratado do histórico salvo'
+                        : 'Sem debrum integrado neste risco'}
+                    </small>
+                  </div>
+                  <div className="peso-breakdown-card total">
+                    <span>Total salvo</span>
+                    <strong>{formatarPeso(selectedRisco.peso_medio_gramas_peca)}g</strong>
+                    <small>Peso médio final utilizado nas contas</small>
+                  </div>
+                </div>
               </section>
 
               {/* Cálculos Intermediários */}
@@ -342,7 +387,9 @@ function HistoricoRiscos(): React.JSX.Element {
                 <div className="info-grid">
                   <div className="info-item">
                     <span className="info-label">Comprimento Total:</span>
-                    <span className="info-value">{selectedRisco.largura_total_cm.toFixed(2)} cm</span>
+                    <span className="info-value">
+                      {selectedRisco.largura_total_cm.toFixed(2)} cm
+                    </span>
                   </div>
                   <div className="info-item">
                     <span className="info-label">Peso Total:</span>
@@ -360,6 +407,68 @@ function HistoricoRiscos(): React.JSX.Element {
                   </div>
                 </div>
               </section>
+
+              {debrumIntegradoSelecionado && (
+                <section className="modal-section">
+                  <h4>Debrum Integrado</h4>
+                  <div className="info-grid">
+                    <div className="info-item">
+                      <span className="info-label">Histórico Debrum:</span>
+                      <span className="info-value">
+                        {debrumIntegradoSelecionado.debrum_run_id
+                          ? `Registro #${debrumIntegradoSelecionado.debrum_run_id}`
+                          : 'Registro automático'}
+                      </span>
+                    </div>
+                    <div className="info-item">
+                      <span className="info-label">Placa:</span>
+                      <span className="info-value">
+                        {formatarMetro(debrumIntegradoSelecionado.altura_placa_m)} ×{' '}
+                        {formatarMetro(debrumIntegradoSelecionado.largura_placa_m)} m
+                      </span>
+                    </div>
+                    <div className="info-item">
+                      <span className="info-label">Largura do viés:</span>
+                      <span className="info-value">
+                        {formatarMetro(debrumIntegradoSelecionado.largura_vies_m, 3)} m
+                      </span>
+                    </div>
+                    <div className="info-item">
+                      <span className="info-label">Comprimento por peça:</span>
+                      <span className="info-value">
+                        {formatarMetro(debrumIntegradoSelecionado.comprimento_vies_peca_m)} m
+                      </span>
+                    </div>
+                    <div className="info-item">
+                      <span className="info-label">Gramatura do tecido:</span>
+                      <span className="info-value">
+                        {formatarPeso(debrumIntegradoSelecionado.gramatura_tecido_g_m)} g/m
+                      </span>
+                    </div>
+                    <div className="info-item">
+                      <span className="info-label">Gramatura do viés:</span>
+                      <span className="info-value">
+                        {formatarPeso(debrumIntegradoSelecionado.gramatura_vies_g_m2)} g/m²
+                      </span>
+                    </div>
+                    <div className="info-item">
+                      <span className="info-label">Produção:</span>
+                      <span className="info-value">
+                        {formatarPeso(debrumIntegradoSelecionado.pecas_produzidas_exatas, 2)} exatas
+                        / {debrumIntegradoSelecionado.pecas_produzidas_sugeridas} sugeridas
+                      </span>
+                    </div>
+                    <div className="info-item">
+                      <span className="info-label">Sequência:</span>
+                      <span className="info-value">
+                        {debrumIntegradoSelecionado.tiras_por_placa} ×{' '}
+                        {debrumIntegradoSelecionado.pecas_por_tira} ={' '}
+                        {debrumIntegradoSelecionado.pecas_por_placa} peças por placa
+                      </span>
+                    </div>
+                  </div>
+                </section>
+              )}
 
               {/* Distribuição de Tamanhos */}
               <section className="modal-section">
@@ -416,10 +525,7 @@ function HistoricoRiscos(): React.JSX.Element {
                   {loadingPdf ? 'Abrindo PDF...' : 'Abrir PDF'}
                 </button>
               )}
-              <button
-                onClick={() => deletarRisco(selectedRisco.id)}
-                className="btn-danger"
-              >
+              <button onClick={() => deletarRisco(selectedRisco.id)} className="btn-danger">
                 Deletar Risco
               </button>
             </div>
@@ -432,7 +538,9 @@ function HistoricoRiscos(): React.JSX.Element {
           <div className="modal-content modal-pdf" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3>PDF do Risco</h3>
-              <button onClick={fecharPdf} className="btn-close">✕</button>
+              <button onClick={fecharPdf} className="btn-close">
+                ✕
+              </button>
             </div>
             <div className="modal-body pdf-body">
               <embed

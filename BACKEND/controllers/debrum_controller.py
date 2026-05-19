@@ -1,0 +1,97 @@
+"""
+Controller para o módulo Debrum/Viés.
+Gerencia o cálculo e persistência de debrum.
+"""
+
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+
+from middlewares.auth_middleware import get_current_user
+from models.debrum import DebrumRunCreate, DebrumRunResponse
+from models.user import TokenData
+from repository.debrum_repository import DebrumRepository, get_debrum_repository
+from services.debrum_service import calcular_debrum
+
+router = APIRouter(
+    prefix="/api/debrum",
+    tags=["Debrum / Viés"],
+    dependencies=[Depends(get_current_user)],
+)
+
+
+@router.post("/", response_model=DebrumRunResponse, status_code=status.HTTP_201_CREATED)
+async def salvar_debrum(
+    dados: DebrumRunCreate,
+    _: TokenData = Depends(get_current_user),
+    repo: DebrumRepository = Depends(get_debrum_repository),
+):
+    """
+    Calcula e salva um cálculo de debrum/viés.
+
+    O cálculo é executado no servidor e o resultado é persistido no banco.
+    """
+    try:
+        if not dados.source_context:
+            dados.source_context = "standalone"
+        resultado = calcular_debrum(dados)
+        dados.tiras_por_placa = resultado["tiras_por_placa"]
+        dados.pecas_por_tira = resultado["pecas_por_tira"]
+        dados.pecas_por_placa = resultado["pecas_por_placa"]
+        dados.placas_necessarias = resultado["placas_necessarias"]
+        dados.pecas_produzidas_exatas = resultado["pecas_produzidas_exatas"]
+        dados.pecas_produzidas_sugeridas = resultado["pecas_produzidas_sugeridas"]
+        dados.gramatura_por_peca_g = resultado["gramatura_por_peca_g"]
+        return repo.criar(dados)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Erro ao salvar debrum: {exc}",
+        )
+
+
+@router.get("/", response_model=List[DebrumRunResponse])
+async def listar_debrum(
+    risk_cut_id: Optional[int] = Query(default=None),
+    distribution_run_id: Optional[int] = Query(default=None),
+    source_context: Optional[str] = Query(default=None),
+    limite: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    _: TokenData = Depends(get_current_user),
+    repo: DebrumRepository = Depends(get_debrum_repository),
+):
+    """Lista histórico de cálculos de debrum, com filtros opcionais."""
+    return repo.listar(
+        risk_cut_id=risk_cut_id,
+        distribution_run_id=distribution_run_id,
+        source_context=source_context,
+        limite=limite,
+        offset=offset,
+    )
+
+
+@router.get("/{debrum_id}", response_model=DebrumRunResponse)
+async def buscar_debrum(
+    debrum_id: int,
+    _: TokenData = Depends(get_current_user),
+    repo: DebrumRepository = Depends(get_debrum_repository),
+):
+    """Busca um cálculo de debrum pelo ID."""
+    item = repo.buscar_por_id(debrum_id)
+    if item is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Debrum não encontrado.")
+    return item
+
+
+@router.delete("/{debrum_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def deletar_debrum(
+    debrum_id: int,
+    _: TokenData = Depends(get_current_user),
+    repo: DebrumRepository = Depends(get_debrum_repository),
+):
+    """Remove um cálculo de debrum pelo ID."""
+    removido = repo.deletar(debrum_id)
+    if not removido:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Debrum não encontrado.")

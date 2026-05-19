@@ -10,6 +10,7 @@ import type {
   RiscoCorteResponse,
   RiscoCorteMultiplosResponse
 } from '../../contexts/RiscoCorteContext'
+import type { DebrumBlocoConfig } from '../../types/debrum.types'
 
 /** Modo de gramatura dentro de um bloco (replica o toggle existente). */
 export type GramaturaMode = 'same' | 'different'
@@ -32,6 +33,8 @@ export interface BlocoGramatura {
   gramaturaMode: GramaturaMode
   gramaturaInput: string
   gramaturasPorModelo: Record<string, string>
+  /** Configuração de debrum integrado (mesmo tecido). Undefined = sem debrum. */
+  debrum?: DebrumBlocoConfig
 }
 
 /**

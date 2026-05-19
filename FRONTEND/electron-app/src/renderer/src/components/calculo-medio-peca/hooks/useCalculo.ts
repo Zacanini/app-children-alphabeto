@@ -70,9 +70,32 @@ export function useCalculo(
   const temMultiplosModelos =
     !!modelosInfo?.tem_multiplos_modelos && modelosAgrupados.length > 1
 
+  const montarDebrumIntegradoPayload = useCallback((bloco: BlocoGramatura) => {
+    if (!bloco.debrum?.enabled) return null
+
+    const larguraPlaca = parseFloat(bloco.debrum.larguraPlacaM)
+    const larguraVies = parseFloat(bloco.debrum.larguraViesM)
+    const comprimentoViesPeca = parseFloat(bloco.debrum.comprimentoViesPecaM)
+
+    if (
+      isNaN(larguraPlaca) || larguraPlaca <= 0 ||
+      isNaN(larguraVies) || larguraVies <= 0 ||
+      isNaN(comprimentoViesPeca) || comprimentoViesPeca <= 0
+    ) {
+      return null
+    }
+
+    return {
+      largura_placa_m: larguraPlaca,
+      largura_vies_m: larguraVies,
+      comprimento_vies_peca_m: comprimentoViesPeca
+    }
+  }, [])
+
   const calcularBloco = useCallback(
     async (bloco: BlocoGramatura): Promise<ResultadoBloco> => {
       const nomeFinal = montarNomeFinal(bloco.nome, nomeArquivo)
+      const debrumIntegrado = montarDebrumIntegradoPayload(bloco)
 
       // Caso 1: risco com múltiplos modelos
       if (temMultiplosModelos) {
@@ -117,6 +140,10 @@ export function useCalculo(
           pdf_base64: pdfBase64
         }
 
+        if (debrumIntegrado) {
+          payload.debrum_integrado = debrumIntegrado
+        }
+
         if (
           bloco.gramaturaMode === 'different' &&
           Object.keys(gramaturasPorModeloNum).length > 0
@@ -142,11 +169,15 @@ export function useCalculo(
         comprimento_arredondado: Math.ceil(medida.COMPRIMENTO) + 3
       }))
 
-      const payload = {
+      const payload: Record<string, unknown> = {
         nome_arquivo: nomeFinal,
         gramatura_metro: num,
         medidas_por_pagina: medidasComComprimentoArredondado,
         pdf_base64: pdfBase64
+      }
+
+      if (debrumIntegrado) {
+        payload.debrum_integrado = debrumIntegrado
       }
 
       const response = await api.post<RiscoCorteResponse>(
@@ -160,7 +191,8 @@ export function useCalculo(
       nomeArquivo,
       modelosAgrupados,
       medidasPorPagina,
-      pdfBase64
+      pdfBase64,
+      montarDebrumIntegradoPayload
     ]
   )
 
@@ -218,8 +250,13 @@ export function useCalculo(
       if (isAxiosError(error)) {
         const errorDetail = error.response?.data?.detail
         if (Array.isArray(errorDetail)) {
+          type ValidationErrorDetail = {
+            loc?: Array<string | number>
+            msg?: string
+          }
+
           const errorMessages = errorDetail
-            .map((err: any) => `${err.loc?.join('.')} - ${err.msg}`)
+            .map((err: ValidationErrorDetail) => `${err.loc?.join('.')} - ${err.msg}`)
             .join(', ')
           setErrorMessage(`Erro de validação: ${errorMessages}`)
         } else {

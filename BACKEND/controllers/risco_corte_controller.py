@@ -11,7 +11,8 @@ from models.risco_corte import (
     RiscoCorteListItem,
     MedidaPagina,
     ModeloGrupo,
-    RiscoCorteMultiplosResponse
+    RiscoCorteMultiplosResponse,
+    DebrumIntegradoConfig,
 )
 from services.risco_corte_service import RiscoCorteService, get_risco_corte_service
 from middlewares.auth_middleware import get_current_user
@@ -29,6 +30,14 @@ class CalcularPesoMedioRequest(BaseModel):
         default=None,
         description="PDF original em base64 para ser salvo junto ao cálculo"
     )
+    gramatura_adicional_g_peca: Optional[float] = Field(
+        default=0.0, ge=0,
+        description="Gramatura adicional por peça em gramas (ex: debrum integrado)"
+    )
+    debrum_integrado: Optional[DebrumIntegradoConfig] = Field(
+        default=None,
+        description="Configuração do debrum integrado para mesmo tecido"
+    )
 
 
 class CalcularPesoMedioMultiplosRequest(BaseModel):
@@ -43,6 +52,14 @@ class CalcularPesoMedioMultiplosRequest(BaseModel):
     gramaturas_por_modelo: Optional[Dict[str, float]] = Field(
         default=None,
         description="Gramatura por modelo. Se fornecido, sobrepõe gramatura_metro. Chave = modelo_base"
+    )
+    gramatura_adicional_g_peca: Optional[float] = Field(
+        default=0.0, ge=0,
+        description="Gramatura adicional por peça em gramas (ex: debrum integrado)"
+    )
+    debrum_integrado: Optional[DebrumIntegradoConfig] = Field(
+        default=None,
+        description="Configuração do debrum integrado para mesmo tecido"
     )
 
 
@@ -82,7 +99,9 @@ async def calcular_peso_medio(
             nome_arquivo=request.nome_arquivo,
             gramatura_metro=request.gramatura_metro,
             medidas_por_pagina=request.medidas_por_pagina,
-            pdf_base64=request.pdf_base64
+            pdf_base64=request.pdf_base64,
+            debrum_integrado=request.debrum_integrado,
+            gramatura_adicional_g_peca=request.gramatura_adicional_g_peca or 0.0
         )
         return resultado
     
@@ -131,7 +150,9 @@ async def calcular_peso_medio_multiplos_modelos(
             gramatura_metro=request.gramatura_metro,
             modelos=request.modelos,
             pdf_base64=request.pdf_base64,
-            gramaturas_por_modelo=request.gramaturas_por_modelo
+            gramaturas_por_modelo=request.gramaturas_por_modelo,
+            debrum_integrado=request.debrum_integrado,
+            gramatura_adicional_g_peca=request.gramatura_adicional_g_peca or 0.0
         )
         return resultado
     

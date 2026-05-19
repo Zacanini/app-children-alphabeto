@@ -28,6 +28,7 @@ export function Etapa2Gramatura({ gramaturaHook }: Etapa2GramaturaProps): React.
     setGramaturaModeDoBloco,
     setGramaturaInputDoBloco,
     setGramaturaDeModeloDoBloco,
+    setDebrumDoBloco,
     validarBloco,
     todosBlocosValidos,
     handleAvancarRevisao,
@@ -78,6 +79,7 @@ export function Etapa2Gramatura({ gramaturaHook }: Etapa2GramaturaProps): React.
             onRemover={
               blocos.length > 1 ? () => removerBloco(bloco.id) : undefined
             }
+            onAlterarDebrum={config => setDebrumDoBloco(bloco.id, config)}
           />
         ))}
       </div>

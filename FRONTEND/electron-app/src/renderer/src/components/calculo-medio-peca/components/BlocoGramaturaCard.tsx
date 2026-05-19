@@ -1,7 +1,39 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { useRiscoCorte } from '../../../contexts/RiscoCorteContext'
 import { montarNomeFinal } from '../../../utils/nome-arquivo'
 import { BlocoGramatura } from '../types'
+import type { DebrumBlocoConfig } from '../../../types/debrum.types'
+
+interface DebrumPreview {
+  gramaturaTecidoGm: number
+  gramaturaViesGm2: number
+  gramaturaDebrumGpeca: number
+}
+
+function parsePositiveNumber(value: string | undefined): number | null {
+  if (!value) return null
+  const parsed = parseFloat(value)
+  if (isNaN(parsed) || parsed <= 0) return null
+  return parsed
+}
+
+function roundTo(value: number, decimals = 2): number {
+  const factor = 10 ** decimals
+  return Math.round(value * factor) / factor
+}
+
+function buildDebrumConfig(
+  enabled: boolean,
+  current?: DebrumBlocoConfig,
+  patch?: Partial<DebrumBlocoConfig>
+): DebrumBlocoConfig {
+  return {
+    enabled,
+    larguraPlacaM: patch?.larguraPlacaM ?? current?.larguraPlacaM ?? '',
+    larguraViesM: patch?.larguraViesM ?? current?.larguraViesM ?? '',
+    comprimentoViesPecaM: patch?.comprimentoViesPecaM ?? current?.comprimentoViesPecaM ?? ''
+  }
+}
 
 interface BlocoGramaturaCardProps {
   bloco: BlocoGramatura
@@ -17,6 +49,7 @@ interface BlocoGramaturaCardProps {
   onAlterarGramaturaInput: (valor: string) => void
   onAlterarGramaturaDeModelo: (modeloBase: string, valor: string) => void
   onRemover?: () => void
+  onAlterarDebrum: (config: DebrumBlocoConfig) => void
 }
 
 /**
@@ -39,14 +72,38 @@ export function BlocoGramaturaCard({
   onAlterarModo,
   onAlterarGramaturaInput,
   onAlterarGramaturaDeModelo,
-  onRemover
+  onRemover,
+  onAlterarDebrum
 }: BlocoGramaturaCardProps): React.JSX.Element {
   const { nomeArquivo } = useRiscoCorte()
+  const [debrumOpen, setDebrumOpen] = useState(bloco.debrum?.enabled ?? false)
 
   const nomeFinalPreview = montarNomeFinal(bloco.nome, nomeArquivo)
   const idGramatura = `gramatura-${bloco.id}`
   const idNome = `nome-${bloco.id}`
   const podeRemover = totalBlocos > 1 && !!onRemover
+  const gramaturaTecido = parsePositiveNumber(bloco.gramaturaInput)
+  const larguraPlaca = parsePositiveNumber(bloco.debrum?.larguraPlacaM)
+  const larguraVies = parsePositiveNumber(bloco.debrum?.larguraViesM)
+  const comprimentoViesPeca = parsePositiveNumber(bloco.debrum?.comprimentoViesPecaM)
+
+  const debrumPreview: DebrumPreview | null = (() => {
+    if (temMultiplosModelos && bloco.gramaturaMode === 'different') return null
+    if (!gramaturaTecido || !larguraPlaca || !larguraVies || !comprimentoViesPeca) {
+      return null
+    }
+
+    const gramaturaViesGm2 = roundTo(gramaturaTecido / larguraPlaca)
+    const gramaturaDebrumGpeca = roundTo(
+      gramaturaViesGm2 * larguraVies * comprimentoViesPeca
+    )
+
+    return {
+      gramaturaTecidoGm: gramaturaTecido,
+      gramaturaViesGm2,
+      gramaturaDebrumGpeca
+    }
+  })()
 
   return (
     <div
@@ -197,6 +254,133 @@ export function BlocoGramaturaCard({
                 </div>
               </div>
             ))}
+          </div>
+        )}
+      </div>
+
+      {/* ──── Seção Debrum (mesmo tecido) ──── */}
+      <div className="bloco-debrum-section">
+        <button
+          type="button"
+          className={`bloco-debrum-toggle ${debrumOpen ? 'open' : ''}`}
+          onClick={() => {
+            const next = !debrumOpen
+            setDebrumOpen(next)
+            onAlterarDebrum(buildDebrumConfig(next, bloco.debrum))
+          }}
+        >
+          <span className="bloco-debrum-toggle-icon">{debrumOpen ? '▾' : '▸'}</span>
+          Debrum / Viés{' '}
+          <span className="form-label-optional">(mesmo tecido)</span>
+          {debrumOpen && debrumPreview && (
+            <span className="bloco-debrum-preview">+{debrumPreview.gramaturaDebrumGpeca} g/peça</span>
+          )}
+          {debrumOpen && !debrumPreview && temMultiplosModelos && bloco.gramaturaMode === 'different' && (
+            <span className="bloco-debrum-preview is-neutral">calculado por referência</span>
+          )}
+        </button>
+
+        {debrumOpen && (
+          <div className="bloco-debrum-body">
+            <div className="bloco-debrum-row">
+              <div className="form-group">
+                <label htmlFor={`dv-placa-${bloco.id}`}>Largura da placa (m)</label>
+                <div className="gramatura-input-wrapper">
+                  <input
+                    id={`dv-placa-${bloco.id}`}
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={bloco.debrum?.larguraPlacaM ?? ''}
+                    onChange={e =>
+                      onAlterarDebrum(
+                        buildDebrumConfig(true, bloco.debrum, { larguraPlacaM: e.target.value })
+                      )
+                    }
+                    placeholder="Ex: 1.60"
+                  />
+                  <span className="gramatura-unit">m</span>
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label htmlFor={`dv-larg-${bloco.id}`}>Largura do viés (m)</label>
+                <div className="gramatura-input-wrapper">
+                  <input
+                    id={`dv-larg-${bloco.id}`}
+                    type="number"
+                    step="0.001"
+                    min="0"
+                    value={bloco.debrum?.larguraViesM ?? ''}
+                    onChange={e =>
+                      onAlterarDebrum(
+                        buildDebrumConfig(true, bloco.debrum, { larguraViesM: e.target.value })
+                      )
+                    }
+                    placeholder="Ex: 0.032"
+                  />
+                  <span className="gramatura-unit">m</span>
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label htmlFor={`dv-compr-${bloco.id}`}>Comprimento viés/peça (m)</label>
+                <div className="gramatura-input-wrapper">
+                  <input
+                    id={`dv-compr-${bloco.id}`}
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={bloco.debrum?.comprimentoViesPecaM ?? ''}
+                    onChange={e =>
+                      onAlterarDebrum(
+                        buildDebrumConfig(true, bloco.debrum, {
+                          comprimentoViesPecaM: e.target.value
+                        })
+                      )
+                    }
+                    placeholder="Ex: 0.50"
+                  />
+                  <span className="gramatura-unit">m</span>
+                </div>
+              </div>
+
+            </div>
+
+            <div className="bloco-debrum-summary">
+              {debrumPreview ? (
+                <>
+                  <div className="bloco-debrum-summary-grid">
+                    <div className="bloco-debrum-summary-item">
+                      <span>Gramatura do tecido</span>
+                      <strong>{debrumPreview.gramaturaTecidoGm} g/m</strong>
+                    </div>
+                    <div className="bloco-debrum-summary-item">
+                      <span>Altura operacional</span>
+                      <strong>1,15 m</strong>
+                    </div>
+                    <div className="bloco-debrum-summary-item highlight">
+                      <span>Gramatura derivada do viés</span>
+                      <strong>{debrumPreview.gramaturaViesGm2} g/m²</strong>
+                    </div>
+                    <div className="bloco-debrum-summary-item highlight">
+                      <span>Acréscimo do debrum</span>
+                      <strong>+{debrumPreview.gramaturaDebrumGpeca} g/peça</strong>
+                    </div>
+                  </div>
+                  <p className="bloco-debrum-note">
+                    O viés é derivado do mesmo tecido desta média. A gramatura do viés
+                    é calculada automaticamente pela largura da placa.
+                  </p>
+                </>
+              ) : (
+                <p className="bloco-debrum-note">
+                  {temMultiplosModelos && bloco.gramaturaMode === 'different'
+                    ? 'O debrum será calculado individualmente por referência após o cálculo, usando a gramatura resolvida de cada modelo.'
+                    : 'Preencha largura da placa, largura do viés e comprimento por peça para ver o acréscimo do debrum neste bloco.'}
+                </p>
+              )}
+            </div>
           </div>
         )}
       </div>

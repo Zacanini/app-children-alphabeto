@@ -1,0 +1,67 @@
+"""
+Modelos Pydantic para o módulo Debrum/Viés.
+"""
+
+from typing import Optional
+from pydantic import BaseModel, Field
+
+
+class DebrumRunCreate(BaseModel):
+    """Dados de entrada para criação de um cálculo de debrum."""
+
+    altura_placa_m: float = Field(..., gt=0, description="Altura da placa em metros")
+    largura_placa_m: float = Field(..., gt=0, description="Largura da placa em metros")
+    largura_vies_m: float = Field(..., gt=0, description="Largura do viés em metros")
+    comprimento_vies_peca_m: float = Field(..., gt=0, description="Comprimento de viés por peça em metros")
+    total_pecas: int = Field(..., gt=0, description="Total de peças a produzir")
+    gramatura_vies_g_m2: Optional[float] = Field(
+        default=None, gt=0,
+        description="Gramatura do tecido de viés em g/m² (opcional)"
+    )
+    risk_cut_id: Optional[int] = Field(default=None, description="ID do risco de corte vinculado")
+    distribution_run_id: Optional[int] = Field(
+        default=None, description="ID da execução de distribuição vinculada"
+    )
+    source_context: Optional[str] = Field(
+        default=None,
+        max_length=64,
+        description="Origem do cálculo (ex: standalone, calculo_medio_mesmo_tecido)"
+    )
+    observacoes: Optional[str] = Field(default=None, max_length=500)
+
+    # Campos calculados (preenchidos pelo serviço — ignorados se enviados pelo cliente)
+    tiras_por_placa: Optional[int] = Field(default=None)
+    pecas_por_tira: Optional[int] = Field(default=None)
+    pecas_por_placa: Optional[int] = Field(default=None)
+    placas_necessarias: Optional[float] = Field(default=None)
+    pecas_produzidas_exatas: Optional[float] = Field(default=None)
+    pecas_produzidas_sugeridas: Optional[int] = Field(default=None)
+    gramatura_por_peca_g: Optional[float] = Field(default=None)
+
+
+class DebrumRunResponse(BaseModel):
+    """Resposta completa de um cálculo de debrum salvo no banco."""
+
+    id: int
+    altura_placa_m: float
+    largura_placa_m: float
+    largura_vies_m: float
+    comprimento_vies_peca_m: float
+    total_pecas: int
+    gramatura_vies_g_m2: Optional[float]
+
+    # Resultados do cálculo
+    tiras_por_placa: int
+    pecas_por_tira: int
+    pecas_por_placa: int
+    placas_necessarias: float
+    pecas_produzidas_exatas: float
+    pecas_produzidas_sugeridas: int
+    gramatura_por_peca_g: Optional[float]
+
+    # Vínculos opcionais
+    risk_cut_id: Optional[int]
+    distribution_run_id: Optional[int]
+    source_context: Optional[str]
+    observacoes: Optional[str]
+    created_at: str

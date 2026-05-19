@@ -2,6 +2,8 @@
  * Contexto para gerenciar estado do wizard de Cálculo de Peso Médio por Peça
  */
 
+/* eslint-disable react-refresh/only-export-components */
+
 import React, { createContext, useContext, useState, ReactNode } from 'react'
 import type {
   BlocoGramatura,
@@ -43,13 +45,33 @@ export interface DistribuicaoTamanho {
   gramatura_peca?: number  // Gramatura real em g/peça deste tamanho
 }
 
+export interface DebrumIntegradoCalculo {
+  altura_placa_m: number
+  largura_placa_m: number
+  largura_vies_m: number
+  comprimento_vies_peca_m: number
+  gramatura_tecido_g_m: number
+  gramatura_vies_g_m2: number
+  tiras_por_placa: number
+  pecas_por_tira: number
+  pecas_por_placa: number
+  placas_necessarias: number
+  pecas_produzidas_exatas: number
+  pecas_produzidas_sugeridas: number
+  gramatura_por_peca_g: number
+  debrum_run_id?: number | null
+}
+
 export interface CalculoIntermediario {
   largura_total_cm: number
   peso_total_kg: number
   quantidade_total_pecas: number
   peso_medio_sem_seguranca: number
+  peso_roupa_g_peca?: number
+  peso_debrum_g_peca?: number
   peso_medio_final: number
   gramatura_por_tamanho?: Record<string, number>  // {tamanho: g/peça}
+  debrum_integrado?: DebrumIntegradoCalculo | null
 }
 
 export interface RiscoCorteResponse {
@@ -110,7 +132,7 @@ export interface RiscoCorteMultiplosResponse {
   quantidade_modelos: number
   modelos_processados: string[]
   resultados: RiscoCorteMultiplosItem[]
-  resumo: Record<string, any>
+  resumo: Record<string, unknown>
 }
 
 // Estados do wizard (4 etapas)

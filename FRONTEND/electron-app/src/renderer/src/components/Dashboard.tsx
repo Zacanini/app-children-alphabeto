@@ -6,6 +6,7 @@ import CalculoMedioPeca from './CalculoMedioPeca'
 import HistoricoRiscos from './HistoricoRiscos'
 import HistoricoDistribuicao from './HistoricoDistribuicao'
 import Distribuicao from './Distribuicao'
+import Debrum from './debrum/Debrum'
 import ThemeToggle from './ThemeToggle'
 import logoSvg from '../assets/logo.svg'
 import '../styles/components/Dashboard.css'
@@ -80,6 +81,13 @@ const icons = {
       <line x1="3" y1="18" x2="21" y2="18" />
     </svg>
   ),
+  vies: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M6 3l12 18" />
+      <path d="M3 8h18" />
+      <path d="M3 16h18" />
+    </svg>
+  ),
 }
 
 const NAV_ITEMS = [
@@ -88,6 +96,7 @@ const NAV_ITEMS = [
   { key: 'historico', label: 'Histórico de Riscos', icon: icons.historico },
   { key: 'distribuicao', label: 'Distribuição de Tecido', icon: icons.distribuicao },
   { key: 'historico-distribuicao', label: 'Histórico Distribuição', icon: icons.historicoDistrib },
+  { key: 'debrum', label: 'Debrum / Viés', icon: icons.vies },
   { key: 'settings', label: 'Configurações', icon: icons.config },
 ] as const
 
@@ -267,6 +276,7 @@ function Dashboard(): React.JSX.Element {
 
             {/* View: Histórico de Distribuições */}
             {activeView === 'historico-distribuicao' && <HistoricoDistribuicao />}
+            {activeView === 'debrum' && <Debrum />}
 
             {/* View: Settings */}
             {activeView === 'settings' && (

@@ -96,7 +96,7 @@ CREATE TABLE IF NOT EXISTS risk_cut_vies (
     FOREIGN KEY (risk_cut_id) REFERENCES risk_cut(id) ON DELETE CASCADE
 );
 
--- Modulo Debrum
+-- Modulo Debrum (stub reservado, sem logica implementada)
 CREATE TABLE IF NOT EXISTS risk_cut_debrum (
     id                INTEGER PRIMARY KEY AUTOINCREMENT,
     risk_cut_id       INTEGER NOT NULL,
@@ -105,6 +105,31 @@ CREATE TABLE IF NOT EXISTS risk_cut_debrum (
     same_fabric       INTEGER NOT NULL DEFAULT 0,
     fabric_weight_gm2 REAL,
     FOREIGN KEY (risk_cut_id) REFERENCES risk_cut(id) ON DELETE CASCADE
+);
+
+-- Historico de calculos de Debrum/Vies (modo independente e integrado)
+CREATE TABLE IF NOT EXISTS debrum_run (
+    id                      INTEGER PRIMARY KEY AUTOINCREMENT,
+    altura_placa_m          REAL NOT NULL,
+    largura_placa_m         REAL NOT NULL,
+    largura_vies_m          REAL NOT NULL,
+    comprimento_vies_peca_m REAL NOT NULL,
+    total_pecas             INTEGER NOT NULL,
+    gramatura_vies_g_m2     REAL,
+    tiras_por_placa         INTEGER NOT NULL,
+    pecas_por_tira          INTEGER NOT NULL,
+    pecas_por_placa         INTEGER NOT NULL,
+    placas_necessarias      REAL NOT NULL,
+    pecas_produzidas_exatas REAL NOT NULL,
+    pecas_produzidas_sugeridas INTEGER NOT NULL,
+    gramatura_por_peca_g    REAL,
+    risk_cut_id             INTEGER,
+    distribution_run_id     INTEGER,
+    source_context          TEXT,
+    observacoes             TEXT,
+    created_at              TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (risk_cut_id) REFERENCES risk_cut(id),
+    FOREIGN KEY (distribution_run_id) REFERENCES distribution_run(id)
 );
 
 -- Modulo Distribuicao por Referencia / Coordenado

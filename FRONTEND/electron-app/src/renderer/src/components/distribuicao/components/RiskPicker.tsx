@@ -13,6 +13,16 @@ interface RiskPickerProps {
   riskPickerRef: React.RefObject<HTMLDivElement | null>
   riscosFiltrados: RiscoCorteOption[]
   onSelecionarRisco: (riscoId: number | null) => void
+  label?: string
+  helpTitle?: string
+  emptyKicker?: string
+  emptyTitle?: string
+  emptySubtitle?: string
+  selectedKicker?: string
+  clearOptionTitle?: string
+  clearOptionSubtitle?: string
+  searchPlaceholder?: string
+  hintText?: string
 }
 
 export function RiskPicker({
@@ -26,12 +36,25 @@ export function RiskPicker({
   riskPickerRef,
   riscosFiltrados,
   onSelecionarRisco,
+  label = 'Selecione o Risco de Corte:',
+  helpTitle = 'Escolha o risco que será utilizado na produção',
+  emptyKicker = 'Escolha o risco que alimenta a distribuição',
+  emptyTitle = 'Selecione um risco',
+  emptySubtitle,
+  selectedKicker = 'Risco selecionado',
+  clearOptionTitle = 'Sem risco selecionado',
+  clearOptionSubtitle = 'Volta o campo para o estado inicial',
+  searchPlaceholder = 'Buscar por arquivo, referência, gramatura ou média/peça',
+  hintText =
+    'Os dados agora ficam separados por contexto: identificação no topo e métricas em chips logo abaixo.',
 }: RiskPickerProps): React.JSX.Element {
+  const emptySubtitleText = emptySubtitle ?? `${riscosDisponiveis.length} riscos disponíveis`
+
   return (
     <div className="form-group">
       <label className="form-label-required">
-        Selecione o Risco de Corte:
-        <span className="tooltip-icon" title="Escolha o risco que será utilizado na produção">
+        {label}
+        <span className="tooltip-icon" title={helpTitle}>
           ℹ️
         </span>
       </label>
@@ -46,7 +69,7 @@ export function RiskPicker({
           <div className="risk-picker-trigger-content">
             {riscoSelecionado && riscoSelecionadoResumo ? (
               <>
-                <span className="risk-picker-kicker">Risco selecionado</span>
+                <span className="risk-picker-kicker">{selectedKicker}</span>
                 <strong className="risk-picker-title">{riscoSelecionadoResumo.arquivo}</strong>
                 <span className="risk-picker-subtitle">{riscoSelecionadoResumo.referencia || 'Sem referência complementar'}</span>
                 <div className="risk-picker-meta">
@@ -58,9 +81,9 @@ export function RiskPicker({
               </>
             ) : (
               <>
-                <span className="risk-picker-kicker">Escolha o risco que alimenta a distribuição</span>
-                <strong className="risk-picker-title">Selecione um risco</strong>
-                <span className="risk-picker-subtitle">{riscosDisponiveis.length} riscos disponíveis</span>
+                <span className="risk-picker-kicker">{emptyKicker}</span>
+                <strong className="risk-picker-title">{emptyTitle}</strong>
+                <span className="risk-picker-subtitle">{emptySubtitleText}</span>
               </>
             )}
           </div>
@@ -74,7 +97,7 @@ export function RiskPicker({
                 type="text"
                 value={riskSearch}
                 onChange={(e) => setRiskSearch(e.target.value)}
-                placeholder="Buscar por arquivo, referência, gramatura ou média/peça"
+                placeholder={searchPlaceholder}
                 className="form-control risk-picker-search"
                 autoFocus
               />
@@ -87,8 +110,8 @@ export function RiskPicker({
                 onClick={() => onSelecionarRisco(null)}
               >
                 <div className="risk-option-main">
-                  <strong className="risk-option-title">Sem risco selecionado</strong>
-                  <span className="risk-option-subtitle">Volta o campo para o estado inicial</span>
+                  <strong className="risk-option-title">{clearOptionTitle}</strong>
+                  <span className="risk-option-subtitle">{clearOptionSubtitle}</span>
                 </div>
               </button>
 
@@ -128,7 +151,7 @@ export function RiskPicker({
         )}
       </div>
       <small className="form-hint">
-        Os dados agora ficam separados por contexto: identificação no topo e métricas em chips logo abaixo.
+        {hintText}
       </small>
     </div>
   )
