@@ -1,7 +1,7 @@
 {
-  "name": "electron-app",
+  "name": "alphabeto-sgrc",
   "version": "1.0.0",
-  "description": "An Electron application with React and TypeScript",
+  "description": "Alphabeto SGRC - sistema de gestao de risco, corte e distribuicao",
   "main": "./out/main/index.js",
   "author": "example.com",
   "homepage": "https://electron-vite.org",

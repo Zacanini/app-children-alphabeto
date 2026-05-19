@@ -1,5 +1,5 @@
-appId: com.electron.app
-productName: electron-app
+appId: com.alphabeto.sgrc
+productName: Alphabeto SGRC
 directories:
   buildResources: build
 files:
@@ -12,12 +12,16 @@ files:
 asarUnpack:
   - resources/**
 win:
-  executableName: electron-app
+  executableName: alphabeto-sgrc
+  icon: resources/icon_alphabeto.ico
 nsis:
   artifactName: ${name}-${version}-setup.${ext}
   shortcutName: ${productName}
   uninstallDisplayName: ${productName}
   createDesktopShortcut: always
+  installerIcon: resources/icon_alphabeto.ico
+  uninstallerIcon: resources/icon_alphabeto.ico
+  installerHeaderIcon: resources/icon_alphabeto.ico
 mac:
   entitlementsInherit: build/entitlements.mac.plist
   extendInfo:

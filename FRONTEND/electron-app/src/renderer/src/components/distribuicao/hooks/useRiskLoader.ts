@@ -7,7 +7,6 @@ export function useRiskLoader() {
   const {
     setRiscosDisponiveis,
     riscoSelecionado,
-    blocosDistribuicao,
     tamanhos,
     setTamanhos,
     setErrorMessage,

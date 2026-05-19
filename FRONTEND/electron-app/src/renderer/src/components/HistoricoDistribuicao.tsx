@@ -236,7 +236,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
     })
   }
 
-  const toggleSelectGroup = (gid: string, items: DistribuicaoHistoricoListItem[]): void => {
+  const toggleSelectGroup = (items: DistribuicaoHistoricoListItem[]): void => {
     const allSelected = items.every(i => selectedIds.has(i.id))
     setSelectedIds(prev => {
       const next = new Set(prev)
@@ -415,7 +415,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
                                 className="group-select-checkbox"
                                 checked={allSelected}
                                 ref={(el) => { if (el) el.indeterminate = someSelected && !allSelected }}
-                                onChange={() => toggleSelectGroup(gid, groupItems)}
+                                onChange={() => toggleSelectGroup(groupItems)}
                                 title="Selecionar/deselecionar todas as cores"
                               />
                               {someSelected && (
