@@ -365,7 +365,7 @@ function HistoricoRiscos(): React.JSX.Element {
                     <small>Base do risco sem o acréscimo do debrum</small>
                   </div>
                   <div className="peso-breakdown-card">
-                    <span>Debrum</span>
+                    <span>Debrum técnico</span>
                     <strong>{formatarPeso(pesoDebrumSelecionado)}g</strong>
                     <small>
                       {debrumIntegradoSelecionado
@@ -446,16 +446,51 @@ function HistoricoRiscos(): React.JSX.Element {
                       </span>
                     </div>
                     <div className="info-item">
-                      <span className="info-label">Gramatura do viés:</span>
+                      <span className="info-label">Gramatura linear:</span>
                       <span className="info-value">
-                        {formatarPeso(debrumIntegradoSelecionado.gramatura_vies_g_m2)} g/m²
+                        {formatarPeso(
+                          debrumIntegradoSelecionado.gramatura_linear_g_m ??
+                            debrumIntegradoSelecionado.gramatura_vies_g_m2
+                        )} g/m
+                      </span>
+                    </div>
+                    <div className="info-item">
+                      <span className="info-label">Placas consumo:</span>
+                      <span className="info-value">
+                        {debrumIntegradoSelecionado.placas_para_consumo !== null
+                          ? `${debrumIntegradoSelecionado.placas_para_consumo} × ${formatarMetro(debrumIntegradoSelecionado.altura_placa_real_m)} m`
+                          : 'Aguardando distribuição'}
+                      </span>
+                    </div>
+                    {typeof debrumIntegradoSelecionado.peso_total_placas_g === 'number' && (
+                      <div className="info-item">
+                        <span className="info-label">Peso placas:</span>
+                        <span className="info-value">
+                          {formatarPeso(debrumIntegradoSelecionado.peso_total_placas_g)} g
+                        </span>
+                      </div>
+                    )}
+                    <div className="info-item">
+                      <span className="info-label">Debrum técnico:</span>
+                      <span className="info-value">
+                        {formatarPeso(debrumIntegradoSelecionado.peso_unitario_tecnico_g)} g/peça
+                      </span>
+                    </div>
+                    <div className="info-item">
+                      <span className="info-label">Rateio do lote:</span>
+                      <span className="info-value">
+                        {debrumIntegradoSelecionado.gramatura_por_peca_g !== null
+                          ? `${formatarPeso(debrumIntegradoSelecionado.gramatura_por_peca_g)} g/peça`
+                          : 'Aguardando distribuição'}
                       </span>
                     </div>
                     <div className="info-item">
                       <span className="info-label">Produção:</span>
                       <span className="info-value">
-                        {formatarPeso(debrumIntegradoSelecionado.pecas_produzidas_exatas, 2)} exatas
-                        / {debrumIntegradoSelecionado.pecas_produzidas_sugeridas} sugeridas
+                        {debrumIntegradoSelecionado.pecas_produzidas_exatas !== null &&
+                        debrumIntegradoSelecionado.pecas_produzidas_sugeridas !== null
+                          ? `${formatarPeso(debrumIntegradoSelecionado.pecas_produzidas_exatas, 2)} exatas / ${debrumIntegradoSelecionado.pecas_produzidas_sugeridas} sugeridas`
+                          : 'Aguardando distribuição'}
                       </span>
                     </div>
                     <div className="info-item">

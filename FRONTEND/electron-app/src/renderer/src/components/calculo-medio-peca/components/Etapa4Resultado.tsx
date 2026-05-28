@@ -40,7 +40,7 @@ function renderBreakdownPesos(calculos: CalculoIntermediario): React.JSX.Element
         <strong className="resultado-breakdown-value">{pesoRoupa} g</strong>
       </div>
       <div className="resultado-breakdown-item">
-        <span className="resultado-breakdown-label">Debrum</span>
+        <span className="resultado-breakdown-label">Debrum técnico</span>
         <strong className="resultado-breakdown-value">+{formatNumber(pesoDebrum)} g</strong>
       </div>
       <div className="resultado-breakdown-item is-total">
@@ -55,23 +55,41 @@ function renderDebrumInfo(calculos: CalculoIntermediario): React.JSX.Element | n
   if (!calculos.debrum_integrado) return null
 
   const debrum = calculos.debrum_integrado
+  const gramaturaLinear = debrum.gramatura_linear_g_m ?? debrum.gramatura_vies_g_m2
+  const consumoFechado = debrum.placas_necessarias !== null && debrum.placas_para_consumo !== null
 
   return (
     <div className="resultado-debrum-meta">
       <p>
-        <strong>Placa:</strong> {formatNumber(debrum.altura_placa_m)} x{' '}
-        {formatNumber(debrum.largura_placa_m)} m
+        <strong>Placa:</strong> {formatNumber(debrum.altura_placa_m)} m operacional /{' '}
+        {formatNumber(debrum.altura_placa_real_m)} m consumo x {formatNumber(debrum.largura_placa_m)} m
       </p>
       <p>
         <strong>Viés:</strong> {formatNumber(debrum.largura_vies_m, 3)} m x{' '}
         {formatNumber(debrum.comprimento_vies_peca_m)} m/peça
       </p>
       <p>
-        <strong>Gramatura derivada:</strong> {formatNumber(debrum.gramatura_vies_g_m2)} g/m²
+        <strong>Gramatura linear:</strong> {formatNumber(gramaturaLinear)} g/m
       </p>
       <p>
-        <strong>Peças por placa:</strong> {debrum.pecas_por_placa} ({formatNumber(debrum.placas_necessarias)} placas)
+        <strong>Peças por placa:</strong> {debrum.pecas_por_placa}{' '}
+        {consumoFechado
+          ? `(${formatNumber(debrum.placas_necessarias ?? 0)} exatas / ${debrum.placas_para_consumo} consumo)`
+          : '(aguardando distribuição)'}
       </p>
+      <p>
+        <strong>Peso técnico:</strong> {formatNumber(debrum.peso_unitario_tecnico_g)} g/peça
+      </p>
+      {typeof debrum.gramatura_por_peca_g === 'number' && (
+        <p>
+          <strong>Rateio do lote:</strong> {formatNumber(debrum.gramatura_por_peca_g)} g/peça
+        </p>
+      )}
+      {typeof debrum.peso_total_placas_g === 'number' && (
+        <p>
+          <strong>Peso das placas:</strong> {formatNumber(debrum.peso_total_placas_g)} g
+        </p>
+      )}
     </div>
   )
 }
@@ -189,7 +207,7 @@ export function Etapa4Resultado({
                           {getPesoRoupa(res.calculos_intermediarios)} g
                         </p>
                         <p>
-                          <strong>Peso debrum:</strong>{' '}
+                          <strong>Peso Debrum técnico:</strong>{' '}
                           +{formatNumber(res.calculos_intermediarios.peso_debrum_g_peca ?? 0)} g
                         </p>
                       </div>
@@ -235,7 +253,7 @@ export function Etapa4Resultado({
                         {getPesoRoupa(r.data.calculos_intermediarios)} g
                       </p>
                       <p>
-                        <strong>Peso debrum:</strong>{' '}
+                        <strong>Peso Debrum técnico:</strong>{' '}
                         +{formatNumber(r.data.calculos_intermediarios.peso_debrum_g_peca ?? 0)} g
                       </p>
                     </div>

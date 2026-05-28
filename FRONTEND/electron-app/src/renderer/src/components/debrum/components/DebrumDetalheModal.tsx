@@ -19,8 +19,11 @@ interface DebrumOrigemVisual {
   badgeClassName: string
 }
 
+const DISTRIBUICAO_OBSERVACAO_RE = /distribuicao #(\d+)/i
+
 function obterOrigemVisual(sourceContext: string | null | undefined): DebrumOrigemVisual {
-  if ((sourceContext?.trim() || 'standalone') === 'calculo_medio_mesmo_tecido') {
+  const origem = normalizarSourceContext(sourceContext)
+  if (origem === 'calculo_medio_mesmo_tecido' || origem === 'calculo_medio_fechamento_distribuicao') {
     return {
       label: 'Módulo de média',
       badgeClassName: 'debrum-badge-origin-media'
@@ -31,6 +34,23 @@ function obterOrigemVisual(sourceContext: string | null | undefined): DebrumOrig
     label: 'Módulo Debrum',
     badgeClassName: 'debrum-badge-origin-standalone'
   }
+}
+
+function normalizarSourceContext(sourceContext: string | null | undefined): string {
+  const valor = sourceContext?.trim()
+  return valor ? valor : 'standalone'
+}
+
+function extrairDistributionRunIdObservacoes(observacoes: string | null | undefined): number | null {
+  const match = observacoes?.match(DISTRIBUICAO_OBSERVACAO_RE)
+  if (!match) return null
+
+  const id = Number(match[1])
+  return Number.isFinite(id) && id > 0 ? id : null
+}
+
+function obterDistributionRunId(item: DebrumRunResponse): number | null {
+  return item.distribution_run_id ?? extrairDistributionRunIdObservacoes(item.observacoes)
 }
 
 function formatarMetro(valor: number, casasDecimais: number): string {
@@ -58,8 +78,27 @@ export function DebrumDetalheModal({
   onClose,
   onDeletar
 }: DebrumDetalheModalProps): React.JSX.Element {
-  const sobraProgramada = item.pecas_produzidas_sugeridas - item.total_pecas
   const origem = obterOrigemVisual(item.source_context)
+  const gramaturaLinear = item.gramatura_linear_g_m ?? item.gramatura_vies_g_m2
+  const distributionRunId = obterDistributionRunId(item)
+  const aguardandoDistribuicao =
+    normalizarSourceContext(item.source_context) === 'calculo_medio_mesmo_tecido' &&
+    distributionRunId == null
+  const totalPecas = item.total_pecas
+  const placasNecessarias = item.placas_necessarias
+  const placasParaConsumo = item.placas_para_consumo
+  const pecasProduzidasExatas = item.pecas_produzidas_exatas
+  const pecasProduzidasSugeridas = item.pecas_produzidas_sugeridas
+  const demandaPendente =
+    aguardandoDistribuicao ||
+    totalPecas == null ||
+    placasNecessarias == null ||
+    placasParaConsumo == null
+  const producaoPendente =
+    demandaPendente ||
+    pecasProduzidasExatas == null ||
+    pecasProduzidasSugeridas == null
+  const sobraProgramada = producaoPendente ? null : pecasProduzidasSugeridas - totalPecas
 
   useEffect(() => {
     const handleEscape = (event: KeyboardEvent): void => {
@@ -105,8 +144,17 @@ export function DebrumDetalheModal({
             <div className="debrum-modal-metrics">
               <div className="debrum-modal-metric primary">
                 <span>Placas exatas</span>
-                <strong>{item.placas_necessarias.toFixed(2)}</strong>
-                <small>{Math.ceil(item.placas_necessarias)} sugeridas</small>
+                {demandaPendente ? (
+                  <>
+                    <strong>Aguardando distribuição</strong>
+                    <small>fecha ao salvar o plano</small>
+                  </>
+                ) : (
+                  <>
+                    <strong>{(placasNecessarias ?? 0).toFixed(2)}</strong>
+                    <small>{placasParaConsumo} para consumo</small>
+                  </>
+                )}
               </div>
               <div className="debrum-modal-metric">
                 <span>Peças por placa</span>
@@ -114,17 +162,42 @@ export function DebrumDetalheModal({
               </div>
               <div className="debrum-modal-metric">
                 <span>Demanda</span>
-                <strong>{formatarPecas(item.total_pecas)}</strong>
+                {demandaPendente ? (
+                  <>
+                    <strong>Aguardando distribuição</strong>
+                    <small>quantidade final pendente</small>
+                  </>
+                ) : (
+                  <strong>{formatarPecas(totalPecas ?? 0)}</strong>
+                )}
               </div>
               <div className="debrum-modal-metric">
                 <span>Produção exata</span>
-                <strong>{formatarPecas(item.pecas_produzidas_exatas, 2)}</strong>
-                <small>placas fracionadas exibidas</small>
+                {producaoPendente ? (
+                  <>
+                    <strong>Pendente</strong>
+                    <small>depende do plano salvo</small>
+                  </>
+                ) : (
+                  <>
+                    <strong>{formatarPecas(pecasProduzidasExatas ?? 0, 2)}</strong>
+                    <small>placas fracionadas exibidas</small>
+                  </>
+                )}
               </div>
               <div className="debrum-modal-metric">
                 <span>Produção sugerida</span>
-                <strong>{formatarPecas(item.pecas_produzidas_sugeridas)}</strong>
-                <small>{formatarPecas(sobraProgramada)} acima da demanda</small>
+                {producaoPendente ? (
+                  <>
+                    <strong>Pendente</strong>
+                    <small>será atualizada no fechamento</small>
+                  </>
+                ) : (
+                  <>
+                    <strong>{formatarPecas(pecasProduzidasSugeridas ?? 0)}</strong>
+                    <small>{formatarPecas(sobraProgramada ?? 0)} acima da demanda</small>
+                  </>
+                )}
               </div>
               <div className="debrum-modal-metric">
                 <span>Sequência</span>
@@ -132,6 +205,33 @@ export function DebrumDetalheModal({
                   {item.tiras_por_placa} × {item.pecas_por_tira}
                 </strong>
                 <small>{item.pecas_por_placa} peças por placa</small>
+              </div>
+              <div className="debrum-modal-metric">
+                <span>Peso das placas</span>
+                {producaoPendente ? (
+                  <>
+                    <strong>Pendente</strong>
+                    <small>consumo fecha no plano</small>
+                  </>
+                ) : (
+                  <>
+                    <strong>
+                      {item.peso_total_placas_g !== null
+                        ? `${formatarPecas(item.peso_total_placas_g, 2)} g`
+                        : '--'}
+                    </strong>
+                    <small>altura real {formatarMetro(item.altura_placa_real_m, 2)}</small>
+                  </>
+                )}
+              </div>
+              <div className="debrum-modal-metric primary">
+                <span>Peso técnico</span>
+                <strong>
+                  {item.peso_unitario_tecnico_g !== null
+                    ? `${formatarPecas(item.peso_unitario_tecnico_g, 2)} g`
+                    : '--'}
+                </strong>
+                <small>por peça física</small>
               </div>
             </div>
           </section>
@@ -151,10 +251,14 @@ export function DebrumDetalheModal({
             </div>
             <div className="debrum-modal-info-grid">
               <div>
-                <span>Placa</span>
+                <span>Placa operacional</span>
                 <strong>
                   {formatarMetro(item.altura_placa_m, 2)} × {formatarMetro(item.largura_placa_m, 2)}
                 </strong>
+              </div>
+              <div>
+                <span>Altura real para consumo</span>
+                <strong>{formatarMetro(item.altura_placa_real_m, 2)}</strong>
               </div>
               <div>
                 <span>Largura do viés</span>
@@ -166,26 +270,50 @@ export function DebrumDetalheModal({
               </div>
               <div>
                 <span>Placas necessárias</span>
-                <strong>{formatarPlacas(item.placas_necessarias)}</strong>
+                <strong>{demandaPendente ? 'Aguardando distribuição' : formatarPlacas(placasNecessarias ?? 0)}</strong>
               </div>
               <div>
                 <span>Produção com placas exatas</span>
-                <strong>{formatarPecas(item.pecas_produzidas_exatas, 2)} peças</strong>
-              </div>
-              <div>
-                <span>Produção com placas sugeridas</span>
-                <strong>{formatarPecas(item.pecas_produzidas_sugeridas)} peças</strong>
-              </div>
-              <div>
-                <span>Gramatura do viés</span>
                 <strong>
-                  {item.gramatura_vies_g_m2 ? `${item.gramatura_vies_g_m2} g/m²` : 'Não informada'}
+                  {producaoPendente ? 'Pendente' : `${formatarPecas(pecasProduzidasExatas ?? 0, 2)} peças`}
                 </strong>
               </div>
               <div>
-                <span>Gramatura por peça</span>
+                <span>Produção com placas sugeridas</span>
                 <strong>
-                  {item.gramatura_por_peca_g !== null
+                  {producaoPendente ? 'Pendente' : `${formatarPecas(pecasProduzidasSugeridas ?? 0)} peças`}
+                </strong>
+              </div>
+              <div>
+                <span>Gramatura linear</span>
+                <strong>
+                  {gramaturaLinear ? `${gramaturaLinear} g/m` : 'Não informada'}
+                </strong>
+              </div>
+              <div>
+                <span>Peso total das placas</span>
+                <strong>
+                  {producaoPendente
+                    ? 'Pendente'
+                    : item.peso_total_placas_g !== null
+                    ? `${formatarPecas(item.peso_total_placas_g, 2)} g`
+                    : 'Não calculado'}
+                </strong>
+              </div>
+              <div>
+                <span>Peso técnico por peça</span>
+                <strong>
+                  {item.peso_unitario_tecnico_g !== null
+                    ? `${item.peso_unitario_tecnico_g} g`
+                    : 'Não calculado'}
+                </strong>
+              </div>
+              <div>
+                <span>Rateio do lote</span>
+                <strong>
+                  {producaoPendente
+                    ? 'Pendente'
+                    : item.gramatura_por_peca_g !== null
                     ? `${item.gramatura_por_peca_g} g`
                     : 'Não calculada'}
                 </strong>

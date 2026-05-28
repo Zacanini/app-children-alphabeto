@@ -1,31 +1,32 @@
 .debrum-container {
-  max-width: 1320px;
+  max-width: 1280px;
   margin: 0 auto;
-  padding: 2rem;
+  padding: 1.15rem 1.35rem 1.5rem;
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 0.85rem;
 }
 
 .debrum-header {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
-  gap: 1.5rem;
-  padding-bottom: 1.5rem;
-  border-bottom: 2px solid var(--border-color, #e0e0e0);
+  align-items: center;
+  gap: 1rem;
+  padding-bottom: 0.7rem;
+  border-bottom: 1px solid var(--border-color, #e0e0e0);
 }
 
 .debrum-header .header-content h1 {
   color: var(--text-primary);
-  font-size: 2rem;
-  margin: 0 0 0.5rem;
+  font-size: 1.55rem;
+  margin: 0 0 0.18rem;
 }
 
 .debrum-header .subtitle {
   color: var(--text-secondary);
   margin: 0;
   max-width: 760px;
+  font-size: 0.9rem;
 }
 
 .debrum-header-badges {
@@ -57,17 +58,17 @@
 .debrum-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.65rem;
+  gap: 0.45rem;
 }
 
 .debrum-tab {
   border: 1px solid var(--border-color);
   background: var(--bg-elevated, var(--card-bg));
   color: var(--text-secondary);
-  padding: 0.75rem 1.1rem;
+  padding: 0.5rem 0.85rem;
   border-radius: 999px;
   cursor: pointer;
-  font-size: 0.92rem;
+  font-size: 0.86rem;
   font-weight: 700;
   transition: all 0.2s ease;
 }
@@ -81,13 +82,13 @@
   background: var(--color-primary);
   border-color: var(--color-primary);
   color: #ffffff;
-  box-shadow: 0 10px 24px rgba(255, 138, 101, 0.25);
+  box-shadow: 0 8px 18px rgba(255, 138, 101, 0.22);
 }
 
 .debrum-tab-content {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 0.75rem;
 }
 
 .debrum-intro {
@@ -117,15 +118,15 @@
 
 .debrum-form-shell {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(340px, 30vw, 390px);
-  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr) minmax(310px, 350px);
+  gap: 0.9rem;
   align-items: start;
 }
 
 .debrum-form-main {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 0.8rem;
   min-width: 0;
 }
 
@@ -141,15 +142,15 @@
 .debrum-historico-card,
 .debrum-empty-state {
   border: 1px solid var(--border-color, #d9dee7);
-  border-radius: 16px;
+  border-radius: 12px;
   background: var(--bg-elevated, var(--card-bg));
-  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.04);
 }
 
 .debrum-surface-card,
 .debrum-result-panel,
 .debrum-empty-state {
-  padding: 1.25rem;
+  padding: 0.9rem;
 }
 
 .debrum-card-base,
@@ -166,7 +167,9 @@
 
 .debrum-result-panel {
   position: sticky;
-  top: 1rem;
+  top: 0.75rem;
+  max-height: calc(100vh - 1.5rem);
+  overflow-y: auto;
 }
 
 .debrum-card-header {
@@ -176,15 +179,29 @@
   margin-bottom: 1rem;
 }
 
+.debrum-compact-card-header,
+.debrum-result-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
 .debrum-card-kicker {
-  font-size: 0.75rem;
+  font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text-secondary);
 }
 
-.debrum-card-title,
+.debrum-card-title {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--text-primary);
+}
+
 .debrum-historico-title {
   margin: 0;
   font-size: 1.15rem;
@@ -196,6 +213,55 @@
   margin: 0;
   color: var(--text-secondary);
   font-size: 0.92rem;
+}
+
+.debrum-method-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0.32rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(255, 138, 101, 0.1);
+  border: 1px solid rgba(255, 138, 101, 0.2);
+  color: var(--color-primary);
+  font-size: 0.73rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.debrum-parameter-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem 0.75rem;
+  align-items: start;
+}
+
+.debrum-links-card-compact .debrum-link-grid {
+  gap: 0.65rem 0.75rem;
+}
+
+.debrum-links-card-compact .form-hint,
+.debrum-links-card-compact .risk-picker-meta {
+  display: none;
+}
+
+.debrum-notes-details {
+  border: 1px solid var(--border-color-light, var(--border-color));
+  border-radius: 10px;
+  background: var(--bg-secondary);
+  padding: 0.55rem 0.65rem;
+}
+
+.debrum-notes-details summary {
+  cursor: pointer;
+  color: var(--text-primary);
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.debrum-notes-details[open] summary {
+  margin-bottom: 0.55rem;
 }
 
 .debrum-step-hint {
@@ -229,20 +295,20 @@
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.7rem 0.9rem;
-  border-radius: 12px;
+  padding: 0.48rem 0.65rem;
+  border-radius: 10px;
   background: rgba(66, 165, 245, 0.12);
   color: #1265b3;
   border: 1px solid rgba(66, 165, 245, 0.18);
-  margin-bottom: 1rem;
-  font-size: 0.9rem;
+  margin-bottom: 0;
+  font-size: 0.82rem;
   font-weight: 600;
 }
 
 .debrum-container .form-group {
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
+  gap: 0.35rem;
   align-self: start;
   margin-bottom: 0;
   min-width: 0;
@@ -253,6 +319,7 @@
   display: block;
   margin-bottom: 0;
   color: var(--text-primary);
+  font-size: 0.86rem;
   font-weight: 600;
   line-height: 1.35;
 }
@@ -275,10 +342,11 @@
 .debrum-container select {
   width: 100%;
   border: 1px solid var(--border-color);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--bg-primary);
   color: var(--text-primary);
-  padding: 0.85rem 0.95rem;
+  padding: 0.62rem 0.72rem;
+  font-size: 0.92rem;
   transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 }
 
@@ -301,7 +369,7 @@
 
 .debrum-container textarea {
   resize: vertical;
-  min-height: 108px;
+  min-height: 64px;
 }
 
 .debrum-input-wrapper {
@@ -311,18 +379,18 @@
 }
 
 .debrum-input-wrapper input {
-  padding-right: 4.35rem;
+  padding-right: 3.65rem;
 }
 
 .debrum-unit {
   position: absolute;
-  right: 0.9rem;
+  right: 0.7rem;
   top: 50%;
   transform: translateY(-50%);
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
-  min-width: 2.6rem;
+  min-width: 2.25rem;
   color: var(--text-secondary);
   font-size: 0.8rem;
   text-align: right;
@@ -332,7 +400,7 @@
 .debrum-container .form-hint {
   display: block;
   margin-top: 0;
-  font-size: 0.82rem;
+  font-size: 0.76rem;
   color: var(--text-secondary);
   line-height: 1.45;
 }
@@ -346,21 +414,46 @@
 .debrum-resultado-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.85rem;
+  gap: 0.55rem;
+}
+
+.debrum-result-sequence {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin-bottom: 0.65rem;
+  padding: 0.58rem 0.68rem;
+  border-radius: 10px;
+  background: rgba(255, 138, 101, 0.08);
+  border: 1px solid rgba(255, 138, 101, 0.16);
+}
+
+.debrum-result-sequence span {
+  color: var(--text-secondary);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.debrum-result-sequence strong {
+  color: var(--text-primary);
+  font-size: 0.9rem;
 }
 
 .debrum-resultado-item {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
-  padding: 0.9rem 1rem;
-  border-radius: 14px;
+  gap: 0.12rem;
+  padding: 0.58rem 0.65rem;
+  border-radius: 10px;
   background: var(--bg-secondary);
   border: 1px solid var(--border-color-light, var(--border-color));
+  min-width: 0;
 }
 
 .debrum-resultado-label {
-  font-size: 0.75rem;
+  font-size: 0.66rem;
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -368,13 +461,15 @@
 }
 
 .debrum-resultado-valor {
-  font-size: 1.55rem;
+  font-size: 1.18rem;
   font-weight: 700;
   color: var(--color-primary);
+  line-height: 1.15;
+  word-break: break-word;
 }
 
 .debrum-resultado-sub {
-  font-size: 0.8rem;
+  font-size: 0.72rem;
   color: var(--text-secondary);
 }
 
@@ -388,23 +483,23 @@
 }
 
 .debrum-highlight-chip {
-  margin-top: 1rem;
+  margin-top: 0.65rem;
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 0.25rem;
-  padding: 0.75rem 0.95rem;
-  border-radius: 12px;
+  padding: 0.52rem 0.65rem;
+  border-radius: 10px;
   background: rgba(255, 138, 101, 0.1);
   color: var(--text-primary);
   border: 1px solid rgba(255, 138, 101, 0.2);
-  font-size: 0.92rem;
+  font-size: 0.82rem;
 }
 
 .debrum-empty-result {
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
+  gap: 0.65rem;
 }
 
 .debrum-empty-result-title {
@@ -416,24 +511,24 @@
 .debrum-empty-formulas {
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: 0.45rem;
 }
 
 .debrum-formula-pill {
   display: inline-flex;
   width: 100%;
-  padding: 0.85rem 0.95rem;
-  border-radius: 14px;
+  padding: 0.55rem 0.65rem;
+  border-radius: 10px;
   background: var(--bg-secondary);
   color: var(--text-secondary);
   border: 1px solid var(--border-color-light, var(--border-color));
-  font-size: 0.88rem;
+  font-size: 0.8rem;
 }
 
 .debrum-form-actions {
   display: flex;
   justify-content: stretch;
-  margin-top: 1.25rem;
+  margin-top: 0.75rem;
 }
 
 .debrum-save-button {
@@ -1148,10 +1243,11 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  padding: 1rem 1.1rem;
-  border: 2px solid var(--border-color, #ced4da);
-  border-radius: 14px;
+  gap: 0.65rem;
+  min-height: 62px;
+  padding: 0.62rem 0.72rem;
+  border: 1px solid var(--border-color, #ced4da);
+  border-radius: 10px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(247, 249, 252, 0.96) 100%);
   color: var(--text-primary);
   cursor: pointer;
@@ -1162,7 +1258,7 @@
 .debrum-container .risk-picker-trigger:hover,
 .debrum-container .risk-picker-trigger.is-open {
   border-color: var(--color-primary);
-  box-shadow: 0 10px 28px rgba(255, 138, 101, 0.14);
+  box-shadow: 0 8px 18px rgba(255, 138, 101, 0.12);
 }
 
 .debrum-container .risk-picker-trigger.has-selection {
@@ -1178,11 +1274,11 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: 0.12rem;
 }
 
 .debrum-container .risk-picker-kicker {
-  font-size: 0.75rem;
+  font-size: 0.66rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -1190,7 +1286,7 @@
 }
 
 .debrum-container .risk-picker-title {
-  font-size: 1rem;
+  font-size: 0.88rem;
   font-weight: 700;
   color: var(--text-primary);
   white-space: nowrap;
@@ -1199,7 +1295,7 @@
 }
 
 .debrum-container .risk-picker-subtitle {
-  font-size: 0.875rem;
+  font-size: 0.76rem;
   color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
@@ -1207,7 +1303,7 @@
 }
 
 .debrum-container .risk-picker-chevron {
-  font-size: 1.25rem;
+  font-size: 1rem;
   color: var(--text-secondary);
   flex-shrink: 0;
 }
@@ -1611,6 +1707,8 @@
 
   .debrum-result-panel {
     position: static;
+    max-height: none;
+    overflow: visible;
   }
 
   .debrum-history-filter-grid,
@@ -1637,6 +1735,10 @@
   .debrum-history-toolbar-actions {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .debrum-parameter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .debrum-section-grid,
@@ -1672,6 +1774,16 @@
 @media (max-width: 768px) {
   .debrum-container {
     padding: 1rem;
+  }
+
+  .debrum-compact-card-header,
+  .debrum-result-header {
+    flex-direction: column;
+  }
+
+  .debrum-parameter-grid,
+  .debrum-resultado-grid {
+    grid-template-columns: 1fr;
   }
 
   .debrum-tab {

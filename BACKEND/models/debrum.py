@@ -10,13 +10,22 @@ class DebrumRunCreate(BaseModel):
     """Dados de entrada para criação de um cálculo de debrum."""
 
     altura_placa_m: float = Field(..., gt=0, description="Altura da placa em metros")
+    altura_placa_real_m: Optional[float] = Field(
+        default=1.35,
+        gt=0,
+        description="Altura real da placa usada para consumo/peso em metros"
+    )
     largura_placa_m: float = Field(..., gt=0, description="Largura da placa em metros")
     largura_vies_m: float = Field(..., gt=0, description="Largura do viés em metros")
     comprimento_vies_peca_m: float = Field(..., gt=0, description="Comprimento de viés por peça em metros")
-    total_pecas: int = Field(..., gt=0, description="Total de peças a produzir")
+    total_pecas: Optional[int] = Field(default=None, gt=0, description="Total de peças a produzir")
+    gramatura_linear_g_m: Optional[float] = Field(
+        default=None, gt=0,
+        description="Gramatura linear do tecido de viés em g/m (opcional)"
+    )
     gramatura_vies_g_m2: Optional[float] = Field(
         default=None, gt=0,
-        description="Gramatura do tecido de viés em g/m² (opcional)"
+        description="Campo legado: use gramatura_linear_g_m"
     )
     risk_cut_id: Optional[int] = Field(default=None, description="ID do risco de corte vinculado")
     distribution_run_id: Optional[int] = Field(
@@ -34,8 +43,12 @@ class DebrumRunCreate(BaseModel):
     pecas_por_tira: Optional[int] = Field(default=None)
     pecas_por_placa: Optional[int] = Field(default=None)
     placas_necessarias: Optional[float] = Field(default=None)
+    placas_para_consumo: Optional[int] = Field(default=None)
     pecas_produzidas_exatas: Optional[float] = Field(default=None)
     pecas_produzidas_sugeridas: Optional[int] = Field(default=None)
+    peso_placa_real_g: Optional[float] = Field(default=None)
+    peso_unitario_tecnico_g: Optional[float] = Field(default=None)
+    peso_total_placas_g: Optional[float] = Field(default=None)
     gramatura_por_peca_g: Optional[float] = Field(default=None)
 
 
@@ -44,19 +57,25 @@ class DebrumRunResponse(BaseModel):
 
     id: int
     altura_placa_m: float
+    altura_placa_real_m: float
     largura_placa_m: float
     largura_vies_m: float
     comprimento_vies_peca_m: float
-    total_pecas: int
+    total_pecas: Optional[int]
+    gramatura_linear_g_m: Optional[float]
     gramatura_vies_g_m2: Optional[float]
 
     # Resultados do cálculo
     tiras_por_placa: int
     pecas_por_tira: int
     pecas_por_placa: int
-    placas_necessarias: float
-    pecas_produzidas_exatas: float
-    pecas_produzidas_sugeridas: int
+    placas_necessarias: Optional[float]
+    placas_para_consumo: Optional[int]
+    pecas_produzidas_exatas: Optional[float]
+    pecas_produzidas_sugeridas: Optional[int]
+    peso_placa_real_g: Optional[float]
+    peso_unitario_tecnico_g: Optional[float]
+    peso_total_placas_g: Optional[float]
     gramatura_por_peca_g: Optional[float]
 
     # Vínculos opcionais

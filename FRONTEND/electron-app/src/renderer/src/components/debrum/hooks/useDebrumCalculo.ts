@@ -10,12 +10,15 @@ import distribuicaoService from '../../../services/distribuicao.service'
 import { debrumService } from '../../../services/debrum.service'
 import type { DebrumInput, DebrumResultado, DebrumRunResponse } from '../../../types/debrum.types'
 import type {
+  DistribuicaoHistoricoResponse,
   DistribuicaoHistoricoListItem,
   RiscoCorteOption,
 } from '../../../types/distribuicao.types'
 import { quebrarNomeRisco } from '../../distribuicao/utils'
 
 const ALTURA_PLACA_PADRAO_M = '1.15'
+const ALTURA_PLACA_REAL_CONSUMO_M = 1.35
+const DIVISAO_OPERACIONAL_TOLERANCIA = 1e-9
 
 const EMPTY_INPUT: DebrumInput = {
   alturaPlacaM: ALTURA_PLACA_PADRAO_M,
@@ -23,7 +26,7 @@ const EMPTY_INPUT: DebrumInput = {
   larguraViesM: '',
   comprimentoViesPecaM: '',
   totalPecas: '',
-  gramaturaViesGm2: '',
+  gramaturaLinearGM: '',
   riskCutId: '',
   distributionRunId: '',
   observacoes: '',
@@ -73,6 +76,58 @@ function arredondarOperacional(valor: number): number {
   return Number(valor.toFixed(2))
 }
 
+function normalizarGramaturaLinearGm(valor: number | null): number | null {
+  if (valor === null || valor <= 0) return null
+  return valor < 10 ? arredondarOperacional(valor * 1000) : valor
+}
+
+function floorDivisaoOperacional(dividendo: number, divisor: number): number {
+  const quociente = dividendo / divisor
+  const quocienteArredondado = Math.round(quociente)
+
+  if (Math.abs(quociente - quocienteArredondado) <= DIVISAO_OPERACIONAL_TOLERANCIA) {
+    return quocienteArredondado
+  }
+
+  return Math.floor(quociente)
+}
+
+function somarQuantidades(producao?: Record<string, number> | null): number | null {
+  if (!producao) return null
+
+  const valores = Object.values(producao).filter(valor => Number.isFinite(valor))
+  if (valores.length === 0) return null
+
+  return valores.reduce((total, valor) => total + valor, 0)
+}
+
+function obterTotalProducaoRealDistribuicao(
+  detalhe: DistribuicaoHistoricoResponse
+): number | null {
+  const totalConsolidado = somarQuantidades(detalhe.consolidado_final?.producao_plano_corte_total)
+  if (totalConsolidado !== null && totalConsolidado > 0) return totalConsolidado
+
+  if (detalhe.variantes?.length) {
+    if (detalhe.selected_strategy === 'base_plus_surplus') {
+      const totalVariantes = detalhe.variantes.reduce((total, variante) => {
+        return total + (somarQuantidades(variante.producao_plano_corte) ?? 0)
+      }, 0)
+      if (totalVariantes > 0) return totalVariantes
+    }
+
+    const varianteBase = detalhe.variantes.find(variante => variante.variant_kind === 'base') ?? detalhe.variantes[0]
+    return (
+      somarQuantidades(varianteBase.producao_plano_corte) ??
+      somarQuantidades(varianteBase.distribuicao_final)
+    )
+  }
+
+  return (
+    somarQuantidades(detalhe.producao_plano_corte_tamanhos) ??
+    somarQuantidades(detalhe.producao_tamanhos)
+  )
+}
+
 function useDismissablePicker(
   isOpen: boolean,
   setIsOpen: (open: boolean) => void,
@@ -116,16 +171,18 @@ function calcularLocal(input: DebrumInput): DebrumResultado | null {
     input.larguraViesM,
     input.comprimentoViesPecaM,
     input.totalPecas,
-    input.gramaturaViesGm2,
+    input.gramaturaLinearGM,
   ].some(valor => valor.trim() !== '')
 
   if (!temAlgumCampoVariavelPreenchido || altura === null || altura <= 0) {
     return null
   }
 
-  const tirasPorPlaca = larguraVies !== null && larguraVies > 0 ? Math.floor(altura / larguraVies) : null
+  const tirasPorPlaca = larguraVies !== null && larguraVies > 0
+    ? floorDivisaoOperacional(altura, larguraVies)
+    : null
   const pecasPorTira = largura !== null && largura > 0 && comprVies !== null && comprVies > 0
-    ? Math.floor(largura / comprVies)
+    ? floorDivisaoOperacional(largura, comprVies)
     : null
   const pecasPorPlaca = tirasPorPlaca !== null && pecasPorTira !== null
     ? tirasPorPlaca * pecasPorTira
@@ -133,6 +190,7 @@ function calcularLocal(input: DebrumInput): DebrumResultado | null {
   const placasNecessarias = totalPecas !== null && pecasPorPlaca !== null && pecasPorPlaca > 0
     ? totalPecas / pecasPorPlaca
     : null
+  const placasParaConsumo = placasNecessarias !== null ? Math.ceil(placasNecessarias) : null
   const pecasProduzidasExatas = placasNecessarias !== null && pecasPorPlaca !== null
     ? arredondarOperacional(arredondarOperacional(placasNecessarias) * pecasPorPlaca)
     : null
@@ -140,19 +198,35 @@ function calcularLocal(input: DebrumInput): DebrumResultado | null {
     ? Math.ceil(placasNecessarias) * pecasPorPlaca
     : null
 
-  const gramaturaVies = parseDecimal(input.gramaturaViesGm2)
+  const gramaturaLinearGM = normalizarGramaturaLinearGm(parseDecimal(input.gramaturaLinearGM))
+  const pesoPlacaRealG = gramaturaLinearGM !== null
+    ? arredondarOperacional(ALTURA_PLACA_REAL_CONSUMO_M * gramaturaLinearGM)
+    : null
+  const pesoUnitarioTecnicoG = pesoPlacaRealG !== null && pecasPorPlaca !== null && pecasPorPlaca > 0
+    ? arredondarOperacional(pesoPlacaRealG / pecasPorPlaca)
+    : null
+  const pesoTotalPlacasG =
+    pesoPlacaRealG !== null && placasParaConsumo !== null
+      ? arredondarOperacional(placasParaConsumo * pesoPlacaRealG)
+      : null
   const gramaturaPorPecaG =
-    gramaturaVies !== null && gramaturaVies > 0 && larguraVies !== null && larguraVies > 0 && comprVies !== null && comprVies > 0
-      ? Math.round(gramaturaVies * larguraVies * comprVies * 100) / 100
+    pesoTotalPlacasG !== null && totalPecas !== null
+      ? arredondarOperacional(pesoTotalPlacasG / totalPecas)
       : null
 
   return {
+    alturaPlacaRealM: ALTURA_PLACA_REAL_CONSUMO_M,
     tirasPorPlaca,
     pecasPorTira,
     pecasPorPlaca,
     placasNecessarias,
+    placasParaConsumo,
     pecasProduzidasExatas,
     pecasProduzidasSugeridas,
+    gramaturaLinearGM,
+    pesoPlacaRealG,
+    pesoUnitarioTecnicoG,
+    pesoTotalPlacasG,
     gramaturaPorPecaG,
   }
 }
@@ -165,6 +239,7 @@ interface UseDebrumCalculoReturn {
   distribuicoesDisponiveis: DistribuicaoHistoricoListItem[]
   riscoSelecionado: RiscoCorteOption | null
   distribuicaoSelecionada: DistribuicaoHistoricoListItem | null
+  producaoRealDistribuicaoSelecionada: number | null
   riscoSelecionadoResumo: { arquivo: string; referencia: string | null } | null
   isRiskPickerOpen: boolean
   setIsRiskPickerOpen: (open: boolean) => void
@@ -203,6 +278,8 @@ export function useDebrumCalculo(): UseDebrumCalculoReturn {
   const [riscoSelecionado, setRiscoSelecionado] = useState<RiscoCorteOption | null>(null)
   const [distribuicaoSelecionada, setDistribuicaoSelecionada] =
     useState<DistribuicaoHistoricoListItem | null>(null)
+  const [producaoRealDistribuicaoSelecionada, setProducaoRealDistribuicaoSelecionada] =
+    useState<number | null>(null)
   const [isRiskPickerOpen, setIsRiskPickerOpen] = useState(false)
   const [riskSearch, setRiskSearch] = useState('')
   const [isDistributionPickerOpen, setIsDistributionPickerOpen] = useState(false)
@@ -295,6 +372,7 @@ export function useDebrumCalculo(): UseDebrumCalculoReturn {
 
     if (isNaN(distributionRunId) || distributionRunId <= 0) {
       setDistribuicaoSelecionada(null)
+      setProducaoRealDistribuicaoSelecionada(null)
       return
     }
 
@@ -366,6 +444,7 @@ export function useDebrumCalculo(): UseDebrumCalculoReturn {
       setIsDistributionPickerOpen(false)
       setDistributionSearch('')
       setDistribuicaoSelecionada(null)
+      setProducaoRealDistribuicaoSelecionada(null)
       setInput({
         riskCutId: risco ? String(risco.id) : '',
         distributionRunId: '',
@@ -382,7 +461,29 @@ export function useDebrumCalculo(): UseDebrumCalculoReturn {
       setErrorMsg(null)
       setIsDistributionPickerOpen(false)
       setDistributionSearch('')
-      setInput({ distributionRunId: distribuicao ? String(distribuicao.id) : '' })
+      setProducaoRealDistribuicaoSelecionada(null)
+
+      if (!distribuicao) {
+        setInput({ distributionRunId: '' })
+        return
+      }
+
+      setInput({ distributionRunId: String(distribuicao.id) })
+
+      void (async () => {
+        try {
+          const detalhe = await distribuicaoService.buscarHistoricoPorId(distribuicao.id)
+          const totalProducaoReal = obterTotalProducaoRealDistribuicao(detalhe)
+          setProducaoRealDistribuicaoSelecionada(totalProducaoReal)
+
+          if (totalProducaoReal !== null && totalProducaoReal > 0) {
+            setInput({ totalPecas: String(totalProducaoReal) })
+          }
+        } catch (error) {
+          setErrorMsg('Não foi possível carregar a produção real da distribuição selecionada.')
+          console.error(error)
+        }
+      })()
     },
     [distribuicoesDoRiscoSelecionado, setInput]
   )
@@ -400,7 +501,7 @@ export function useDebrumCalculo(): UseDebrumCalculoReturn {
       const larguraVies = parseMetro(input.larguraViesM, 3)
       const comprimentoViesPeca = parseMetro(input.comprimentoViesPecaM, 2)
       const totalPecas = parseInteiroPositivo(input.totalPecas)
-      const gramaturaVies = parseDecimal(input.gramaturaViesGm2)
+      const gramaturaLinear = normalizarGramaturaLinearGm(parseDecimal(input.gramaturaLinearGM))
       const riskCutId = parseInt(input.riskCutId, 10)
       const distributionRunId = parseInt(input.distributionRunId, 10)
 
@@ -418,21 +519,25 @@ export function useDebrumCalculo(): UseDebrumCalculoReturn {
 
       const saved = await debrumService.salvar({
         altura_placa_m: alturaPlaca,
+        altura_placa_real_m: ALTURA_PLACA_REAL_CONSUMO_M,
         largura_placa_m: larguraPlaca,
         largura_vies_m: larguraVies,
         comprimento_vies_peca_m: comprimentoViesPeca,
         total_pecas: totalPecas,
-        gramatura_vies_g_m2: gramaturaVies !== null && gramaturaVies > 0 ? gramaturaVies : null,
+        gramatura_linear_g_m: gramaturaLinear,
+        gramatura_vies_g_m2: gramaturaLinear,
         risk_cut_id: !isNaN(riskCutId) && riskCutId > 0 ? riskCutId : null,
         distribution_run_id:
           !isNaN(distributionRunId) && distributionRunId > 0 ? distributionRunId : null,
         observacoes: input.observacoes.trim() || null,
       })
       setHistorico(prev => [saved, ...prev])
+      void carregarOpcoesVinculo()
       setInputState(EMPTY_INPUT)
       setResultado(null)
       setRiscoSelecionado(null)
       setDistribuicaoSelecionada(null)
+      setProducaoRealDistribuicaoSelecionada(null)
       setRiskSearch('')
       setDistributionSearch('')
       setIsRiskPickerOpen(false)
@@ -444,7 +549,7 @@ export function useDebrumCalculo(): UseDebrumCalculoReturn {
     } finally {
       setIsSaving(false)
     }
-  }, [input, resultado])
+  }, [carregarOpcoesVinculo, input, resultado])
 
   const handleDeletar = useCallback(async (id: number) => {
     try {
@@ -459,14 +564,17 @@ export function useDebrumCalculo(): UseDebrumCalculoReturn {
     setIsLoadingHistorico(true)
     setErrorMsg(null)
     try {
-      const data = await debrumService.listar({ limite: 500 })
+      const [data] = await Promise.all([
+        debrumService.listar({ limite: 500 }),
+        carregarOpcoesVinculo(),
+      ])
       setHistorico(data)
     } catch {
       setErrorMsg('Erro ao carregar histórico de debrum.')
     } finally {
       setIsLoadingHistorico(false)
     }
-  }, [])
+  }, [carregarOpcoesVinculo])
 
   return {
     input,
@@ -476,6 +584,7 @@ export function useDebrumCalculo(): UseDebrumCalculoReturn {
     distribuicoesDisponiveis,
     riscoSelecionado,
     distribuicaoSelecionada,
+    producaoRealDistribuicaoSelecionada,
     riscoSelecionadoResumo,
     isRiskPickerOpen,
     setIsRiskPickerOpen,

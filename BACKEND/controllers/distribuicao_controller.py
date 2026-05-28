@@ -3,6 +3,8 @@ Controller para operações de distribuição de tecido
 Endpoints para cálculo de viabilidade e otimização de distribuição
 """
 
+import logging
+
 from fastapi import APIRouter, HTTPException, status, Depends, Body
 from fastapi.responses import JSONResponse
 from typing import Dict, List
@@ -21,6 +23,7 @@ from models.distribuicao_historico import (
     RiscoDetalhadoHistorico
 )
 from services.distribuicao_service import DistribuicaoService, get_distribuicao_service
+from services.debrum_fechamento_service import fechar_debrum_integrado_pos_distribuicao
 from services.pdf_annotator_service import (
     PdfAnnotatorService,
     PdfAnnotatorError,
@@ -30,12 +33,14 @@ from services.pdf_annotator_service import (
     get_pdf_annotator_service
 )
 from repository.risk_cut_repository import RiskCutRepository, get_risk_cut_repository
+from repository.debrum_repository import DebrumRepository, get_debrum_repository
 from repository.distribution_run_repository import DistributionRunRepository, get_distribution_run_repository
 from middlewares.auth_middleware import get_current_user
 from models.user import TokenData
 
 
 router = APIRouter(prefix="/distribuicao", tags=["Distribuição de Tecido"])
+logger = logging.getLogger(__name__)
 
 # Instâncias dos serviços removidas a favor da Injeção de Dependência
 
@@ -244,7 +249,8 @@ async def salvar_distribuicao(
     dados: DistribuicaoHistoricoCreate = Body(...),
     current_user: TokenData = Depends(get_current_user),
     risco_corte_repo: RiskCutRepository = Depends(get_risk_cut_repository),
-    distribuicao_historico_repo: DistributionRunRepository = Depends(get_distribution_run_repository)
+    distribuicao_historico_repo: DistributionRunRepository = Depends(get_distribution_run_repository),
+    debrum_repo: DebrumRepository = Depends(get_debrum_repository)
 ):
     """
     Salva uma distribuição calculada no histórico.
@@ -266,6 +272,15 @@ async def salvar_distribuicao(
 
         # Salvar no repositório
         resultado = distribuicao_historico_repo.criar(dados)
+
+        try:
+            fechar_debrum_integrado_pos_distribuicao(resultado, debrum_repo)
+        except Exception:
+            logger.warning(
+                "Falha ao fechar Debrum integrado para distribuicao %s",
+                resultado.id,
+                exc_info=True,
+            )
         
         return resultado
         

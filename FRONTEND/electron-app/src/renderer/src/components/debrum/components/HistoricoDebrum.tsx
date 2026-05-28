@@ -18,6 +18,8 @@ const EMPTY_FILTROS: DebrumHistoricoFiltros = {
   totalPecasMax: ''
 }
 
+const DISTRIBUICAO_OBSERVACAO_RE = /distribuicao #(\d+)/i
+
 interface HistoricoDebrumProps {
   historico: DebrumRunResponse[]
   isLoading: boolean
@@ -73,8 +75,21 @@ function normalizarSourceContext(sourceContext: string | null | undefined): stri
   return valor ? valor : 'standalone'
 }
 
+function extrairDistributionRunIdObservacoes(observacoes: string | null | undefined): number | null {
+  const match = observacoes?.match(DISTRIBUICAO_OBSERVACAO_RE)
+  if (!match) return null
+
+  const id = Number(match[1])
+  return Number.isFinite(id) && id > 0 ? id : null
+}
+
+function obterDistributionRunId(item: DebrumRunResponse): number | null {
+  return item.distribution_run_id ?? extrairDistributionRunIdObservacoes(item.observacoes)
+}
+
 function obterOrigemVisual(sourceContext: string | null | undefined): DebrumOrigemVisual {
-  if (normalizarSourceContext(sourceContext) === 'calculo_medio_mesmo_tecido') {
+  const origem = normalizarSourceContext(sourceContext)
+  if (origem === 'calculo_medio_mesmo_tecido' || origem === 'calculo_medio_fechamento_distribuicao') {
     return {
       label: 'Módulo de média',
       badgeClassName: 'debrum-badge-origin-media'
@@ -108,30 +123,31 @@ export function HistoricoDebrum({
   )
 
   const obterContextoVisual = (item: DebrumRunResponse): DebrumContextoVisual => {
+    const distributionRunId = obterDistributionRunId(item)
     const risco = item.risk_cut_id ? (riscosPorId.get(item.risk_cut_id) ?? null) : null
-    const distribuicao = item.distribution_run_id
-      ? (distribuicoesPorId.get(item.distribution_run_id) ?? null)
+    const distribuicao = distributionRunId
+      ? (distribuicoesPorId.get(distributionRunId) ?? null)
       : null
     const riscoResumo = risco ? quebrarNomeRisco(risco.nome) : null
     const distribuicaoResumo = distribuicao
       ? quebrarNomeRisco(distribuicao.nome_arquivo_risco)
       : null
+    const distribuicaoNome = distribuicao?.color_name?.trim() ||
+      (distributionRunId ? `#${distributionRunId}` : null)
 
     return {
       titulo: riscoResumo?.arquivo ?? 'Debrum / Viés',
       riscoNome: riscoResumo?.arquivo ?? (item.risk_cut_id ? `#${item.risk_cut_id}` : null),
-      distribuicaoNome:
-        distribuicao?.color_name ??
-        (item.distribution_run_id ? `#${item.distribution_run_id}` : null),
+      distribuicaoNome,
       riscoLabel: item.risk_cut_id
         ? riscoResumo
           ? `Risco: ${riscoResumo.arquivo}`
           : `Risco #${item.risk_cut_id}`
         : null,
-      distribuicaoLabel: item.distribution_run_id
+      distribuicaoLabel: distributionRunId
         ? distribuicao
-          ? `Distribuição: ${distribuicao.color_name || `#${distribuicao.id}`}`
-          : `Distribuição #${item.distribution_run_id}`
+          ? `Distribuição: ${distribuicao.color_name?.trim() || `#${distribuicao.id}`}`
+          : `Distribuição #${distributionRunId}`
         : null,
       referenciaLabel: distribuicaoResumo?.referencia ?? null
     }
@@ -169,15 +185,15 @@ export function HistoricoDebrum({
       if (
         !isNaN(distributionRunId) &&
         distributionRunId > 0 &&
-        item.distribution_run_id !== distributionRunId
+        obterDistributionRunId(item) !== distributionRunId
       )
         return false
       if (sourceContext && normalizarSourceContext(item.source_context) !== sourceContext)
         return false
       if (larguraViesMin !== null && item.largura_vies_m < larguraViesMin) return false
       if (larguraViesMax !== null && item.largura_vies_m > larguraViesMax) return false
-      if (totalPecasMin !== null && item.total_pecas < totalPecasMin) return false
-      if (totalPecasMax !== null && item.total_pecas > totalPecasMax) return false
+      if (totalPecasMin !== null && (item.total_pecas == null || item.total_pecas < totalPecasMin)) return false
+      if (totalPecasMax !== null && (item.total_pecas == null || item.total_pecas > totalPecasMax)) return false
       return true
     })
   }, [filtros, historico])
@@ -370,6 +386,28 @@ export function HistoricoDebrum({
               {historicoFiltrado.map((item) => {
                 const contexto = obterContextoVisual(item)
                 const origem = obterOrigemVisual(item.source_context)
+                const gramaturaLinear = item.gramatura_linear_g_m ?? item.gramatura_vies_g_m2
+                const distributionRunId = obterDistributionRunId(item)
+                const aguardandoDistribuicao =
+                  normalizarSourceContext(item.source_context) === 'calculo_medio_mesmo_tecido' &&
+                  distributionRunId == null
+                const fechamentoSemVinculo =
+                  aguardandoDistribuicao &&
+                  (item.observacoes?.toLowerCase().includes('fechamento') ?? false)
+                const totalPecas = item.total_pecas
+                const placasNecessarias = item.placas_necessarias
+                const placasParaConsumo = item.placas_para_consumo
+                const pecasProduzidasExatas = item.pecas_produzidas_exatas
+                const pecasProduzidasSugeridas = item.pecas_produzidas_sugeridas
+                const demandaPendente =
+                  aguardandoDistribuicao ||
+                  totalPecas == null ||
+                  placasNecessarias == null ||
+                  placasParaConsumo == null
+                const producaoPendente =
+                  demandaPendente ||
+                  pecasProduzidasExatas == null ||
+                  pecasProduzidasSugeridas == null
 
                 return (
                   <tr key={item.id}>
@@ -390,7 +428,11 @@ export function HistoricoDebrum({
                         <span>
                           {contexto.distribuicaoNome
                             ? `Distribuição ${contexto.distribuicaoNome}`
-                            : 'Sem distribuição'}
+                            : fechamentoSemVinculo
+                              ? 'Fechamento sem vínculo'
+                              : aguardandoDistribuicao
+                                ? 'Aguardando distribuição'
+                                : 'Sem distribuição'}
                         </span>
                         {contexto.referenciaLabel && <small>{contexto.referenciaLabel}</small>}
                       </div>
@@ -400,26 +442,46 @@ export function HistoricoDebrum({
                         <strong>Viés {formatarMetro(item.largura_vies_m, 3)} m</strong>
                         <span>Peça {formatarMetro(item.comprimento_vies_peca_m, 2)} m</span>
                         <small>
-                          Placa {formatarMetro(item.altura_placa_m, 2)} ×{' '}
-                          {formatarMetro(item.largura_placa_m, 2)} m
+                          Placa {formatarMetro(item.altura_placa_m, 2)} m op. /{' '}
+                          {formatarMetro(item.altura_placa_real_m, 2)} m consumo
                         </small>
                       </div>
                     </td>
                     <td>
                       <div className="debrum-history-cell-stack">
-                        <strong>{formatarNumero(item.total_pecas)} peças</strong>
-                        <span>{item.placas_necessarias.toFixed(2)} placas exatas</span>
-                        <small>{Math.ceil(item.placas_necessarias)} placas sugeridas</small>
+                        {demandaPendente ? (
+                          <>
+                            <strong>Aguardando distribuição</strong>
+                            <span>Quantidade final pendente</span>
+                            <small>Consumo fecha ao salvar o plano</small>
+                          </>
+                        ) : (
+                          <>
+                            <strong>{formatarNumero(totalPecas ?? 0)} peças</strong>
+                            <span>{(placasNecessarias ?? 0).toFixed(2)} placas exatas</span>
+                            <small>{placasParaConsumo} placas para consumo</small>
+                          </>
+                        )}
                       </div>
                     </td>
                     <td>
                       <div className="debrum-history-cell-stack">
-                        <strong>{formatarNumero(item.pecas_produzidas_exatas, 2)} exatas</strong>
-                        <span>{formatarNumero(item.pecas_produzidas_sugeridas)} sugeridas</span>
-                        <small>
-                          {formatarNumero(item.pecas_produzidas_sugeridas - item.total_pecas)} acima
-                          da demanda
-                        </small>
+                        {producaoPendente ? (
+                          <>
+                            <strong>Pendente</strong>
+                            <span>Sem plano salvo</span>
+                            <small>O registro será atualizado no fechamento</small>
+                          </>
+                        ) : (
+                          <>
+                            <strong>{formatarNumero(pecasProduzidasExatas ?? 0, 2)} exatas</strong>
+                            <span>{formatarNumero(pecasProduzidasSugeridas ?? 0)} sugeridas</span>
+                            <small>
+                              {formatarNumero((pecasProduzidasSugeridas ?? 0) - (totalPecas ?? 0))} acima
+                              da demanda
+                            </small>
+                          </>
+                        )}
                       </div>
                     </td>
                     <td>
@@ -428,7 +490,15 @@ export function HistoricoDebrum({
                           {item.tiras_por_placa} × {item.pecas_por_tira}
                         </strong>
                         <span>{item.pecas_por_placa} peças por placa</span>
-                        <small>{contexto.titulo}</small>
+                        <small>
+                          {demandaPendente && item.peso_unitario_tecnico_g !== null
+                            ? `${formatarNumero(item.peso_unitario_tecnico_g, 2)} g técnico | rateio pendente`
+                            : item.peso_unitario_tecnico_g !== null
+                            ? `${formatarNumero(item.peso_unitario_tecnico_g, 2)} g técnico | ${formatarNumero(item.gramatura_por_peca_g ?? 0, 2)} g rateio`
+                            : gramaturaLinear
+                            ? `${formatarNumero(gramaturaLinear, 2)} g/m | ${formatarNumero(item.peso_total_placas_g ?? 0, 2)} g placas`
+                            : contexto.titulo}
+                        </small>
                       </div>
                     </td>
                     <td>

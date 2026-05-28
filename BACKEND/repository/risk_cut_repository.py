@@ -8,6 +8,7 @@ Persiste e recupera dados das tabelas:
 """
 
 import sqlite3
+from decimal import Decimal, ROUND_HALF_UP
 from typing import List, Optional, Dict
 from datetime import datetime
 
@@ -21,6 +22,22 @@ from models.risco_corte import (
     CalculoIntermediario,
 )
 from utils.paths import get_database_path
+
+
+DEBRUM_SOURCE_CONTEXTO_CALCULO_MEDIO = "calculo_medio_mesmo_tecido"
+
+
+def _arredondar_decimal(valor: float, casas: int = 2) -> float:
+    quantizador = Decimal("1").scaleb(-casas)
+    return float(Decimal(str(valor)).quantize(quantizador, rounding=ROUND_HALF_UP))
+
+
+def _normalizar_gramatura_linear_g_m(valor: Optional[float]) -> Optional[float]:
+    if valor is None:
+        return None
+    if valor < 10:
+        return _arredondar_decimal(valor * 1000, 2)
+    return valor
 
 
 class RiskCutRepository:
@@ -238,6 +255,72 @@ class RiskCutRepository:
             ).fetchall()
         return {row["size_code"]: row["piece_weight_g"] for row in rows}
 
+    def _resolver_peso_tecnico_debrum_integrado(
+        self,
+        conn: sqlite3.Connection,
+        risk_cut_id: int,
+        gramatura_risco_g_m: Optional[float],
+    ) -> Optional[float]:
+        table_exists = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'debrum_run'"
+        ).fetchone()
+        if not table_exists:
+            return None
+
+        columns = {
+            row["name"] for row in conn.execute("PRAGMA table_info(debrum_run)").fetchall()
+        }
+        if "source_context" not in columns:
+            return None
+
+        def select_column(name: str, fallback: str = "NULL") -> str:
+            return name if name in columns else f"{fallback} AS {name}"
+
+        row = conn.execute(
+            f"""
+            SELECT
+                {select_column('altura_placa_real_m', '1.35')},
+                {select_column('gramatura_linear_g_m')},
+                {select_column('gramatura_vies_g_m2')},
+                {select_column('pecas_por_placa')},
+                {select_column('peso_placa_real_g')},
+                {select_column('peso_unitario_tecnico_g')}
+            FROM debrum_run
+            WHERE risk_cut_id = ?
+              AND source_context = ?
+            ORDER BY created_at DESC, id DESC
+            LIMIT 1
+            """,
+            (risk_cut_id, DEBRUM_SOURCE_CONTEXTO_CALCULO_MEDIO),
+        ).fetchone()
+        if not row:
+            return None
+
+        if row["peso_unitario_tecnico_g"] is not None:
+            return row["peso_unitario_tecnico_g"]
+
+        pecas_por_placa = row["pecas_por_placa"] or 0
+        if pecas_por_placa <= 0:
+            return None
+
+        peso_placa_real_g = row["peso_placa_real_g"]
+        if peso_placa_real_g is None:
+            gramatura_linear_g_m = _normalizar_gramatura_linear_g_m(
+                row["gramatura_linear_g_m"]
+                if row["gramatura_linear_g_m"] is not None
+                else gramatura_risco_g_m
+                if gramatura_risco_g_m is not None
+                else row["gramatura_vies_g_m2"]
+            )
+            if gramatura_linear_g_m is None:
+                return None
+            peso_placa_real_g = _arredondar_decimal(
+                (row["altura_placa_real_m"] or 1.35) * gramatura_linear_g_m,
+                2,
+            )
+
+        return _arredondar_decimal(peso_placa_real_g / pecas_por_placa, 2)
+
     # ------------------------------------------------------------------
     # Montagem de objetos
     # ------------------------------------------------------------------
@@ -308,12 +391,28 @@ class RiskCutRepository:
             (risk_cut_id,),
         ).fetchone()
 
+        peso_medio_sem_seguranca = snap["avg_without_safety_g"] if snap else (row["average_piece_weight_g"] - 1)
+        peso_medio_final = row["average_piece_weight_g"]
+        peso_roupa_g_peca = None
+        peso_debrum_g_peca = 0.0
+        peso_tecnico_debrum = self._resolver_peso_tecnico_debrum_integrado(
+            conn,
+            risk_cut_id,
+            row["fabric_weight_gm2"],
+        )
+        if snap and peso_tecnico_debrum is not None:
+            peso_roupa_g_peca = int(round(peso_medio_sem_seguranca + 1))
+            peso_debrum_g_peca = round(peso_tecnico_debrum, 2)
+            peso_medio_final = peso_roupa_g_peca + int(round(peso_debrum_g_peca))
+
         calculos = CalculoIntermediario(
             largura_total_cm=row["total_length_cm"],
             peso_total_kg=row["total_weight_kg"],
             quantidade_total_pecas=row["total_pieces"],
-            peso_medio_sem_seguranca=snap["avg_without_safety_g"] if snap else (row["average_piece_weight_g"] - 1),
-            peso_medio_final=row["average_piece_weight_g"],
+            peso_medio_sem_seguranca=peso_medio_sem_seguranca,
+            peso_roupa_g_peca=peso_roupa_g_peca,
+            peso_debrum_g_peca=peso_debrum_g_peca,
+            peso_medio_final=peso_medio_final,
             gramatura_por_tamanho=gramatura_por_tamanho,
         )
 
@@ -328,7 +427,7 @@ class RiskCutRepository:
             largura_total_cm=row["total_length_cm"],
             peso_total_kg=row["total_weight_kg"],
             quantidade_total_pecas=row["total_pieces"],
-            peso_medio_gramas_peca=row["average_piece_weight_g"],
+            peso_medio_gramas_peca=peso_medio_final,
             gramatura_por_tamanho=gramatura_por_tamanho,
             medidas_por_pagina=medidas,
             distribuicao_tamanhos=distribuicao,

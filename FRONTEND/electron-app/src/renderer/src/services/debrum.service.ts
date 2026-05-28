@@ -8,10 +8,12 @@ import type { DebrumRunResponse } from '../types/debrum.types'
 
 interface SalvarDebrumPayload {
   altura_placa_m: number
+  altura_placa_real_m?: number
   largura_placa_m: number
   largura_vies_m: number
   comprimento_vies_peca_m: number
   total_pecas: number
+  gramatura_linear_g_m?: number | null
   gramatura_vies_g_m2?: number | null
   risk_cut_id?: number | null
   distribution_run_id?: number | null

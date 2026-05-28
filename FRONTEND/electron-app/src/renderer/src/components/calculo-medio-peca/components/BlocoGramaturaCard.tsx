@@ -6,9 +6,15 @@ import type { DebrumBlocoConfig } from '../../../types/debrum.types'
 
 interface DebrumPreview {
   gramaturaTecidoGm: number
-  gramaturaViesGm2: number
-  gramaturaDebrumGpeca: number
+  gramaturaLinearGm: number
+  pecasPorPlaca: number
+  pesoPlacaRealG: number
+  pesoUnitarioTecnicoG: number
 }
+
+const ALTURA_PLACA_OPERACIONAL_M = 1.15
+const ALTURA_PLACA_REAL_CONSUMO_M = 1.35
+const DIVISAO_OPERACIONAL_TOLERANCIA = 1e-9
 
 function parsePositiveNumber(value: string | undefined): number | null {
   if (!value) return null
@@ -20,6 +26,17 @@ function parsePositiveNumber(value: string | undefined): number | null {
 function roundTo(value: number, decimals = 2): number {
   const factor = 10 ** decimals
   return Math.round(value * factor) / factor
+}
+
+function floorDivisaoOperacional(dividendo: number, divisor: number): number {
+  const quociente = dividendo / divisor
+  const quocienteArredondado = Math.round(quociente)
+
+  if (Math.abs(quociente - quocienteArredondado) <= DIVISAO_OPERACIONAL_TOLERANCIA) {
+    return quocienteArredondado
+  }
+
+  return Math.floor(quociente)
 }
 
 function buildDebrumConfig(
@@ -93,15 +110,19 @@ export function BlocoGramaturaCard({
       return null
     }
 
-    const gramaturaViesGm2 = roundTo(gramaturaTecido / larguraPlaca)
-    const gramaturaDebrumGpeca = roundTo(
-      gramaturaViesGm2 * larguraVies * comprimentoViesPeca
-    )
+    const tirasPorPlaca = floorDivisaoOperacional(ALTURA_PLACA_OPERACIONAL_M, larguraVies)
+    const pecasPorTira = floorDivisaoOperacional(larguraPlaca, comprimentoViesPeca)
+    const pecasPorPlaca = tirasPorPlaca * pecasPorTira
+    if (pecasPorPlaca <= 0) return null
+
+    const pesoPlacaRealG = roundTo(ALTURA_PLACA_REAL_CONSUMO_M * gramaturaTecido)
 
     return {
       gramaturaTecidoGm: gramaturaTecido,
-      gramaturaViesGm2,
-      gramaturaDebrumGpeca
+      gramaturaLinearGm: roundTo(gramaturaTecido),
+      pecasPorPlaca,
+      pesoPlacaRealG,
+      pesoUnitarioTecnicoG: roundTo(pesoPlacaRealG / pecasPorPlaca)
     }
   })()
 
@@ -273,7 +294,7 @@ export function BlocoGramaturaCard({
           Debrum / Viés{' '}
           <span className="form-label-optional">(mesmo tecido)</span>
           {debrumOpen && debrumPreview && (
-            <span className="bloco-debrum-preview">+{debrumPreview.gramaturaDebrumGpeca} g/peça</span>
+            <span className="bloco-debrum-preview">+{debrumPreview.pesoUnitarioTecnicoG} g/peça</span>
           )}
           {debrumOpen && !debrumPreview && temMultiplosModelos && bloco.gramaturaMode === 'different' && (
             <span className="bloco-debrum-preview is-neutral">calculado por referência</span>
@@ -360,17 +381,25 @@ export function BlocoGramaturaCard({
                       <strong>1,15 m</strong>
                     </div>
                     <div className="bloco-debrum-summary-item highlight">
-                      <span>Gramatura derivada do viés</span>
-                      <strong>{debrumPreview.gramaturaViesGm2} g/m²</strong>
+                      <span>Altura real para consumo</span>
+                      <strong>1,35 m</strong>
                     </div>
                     <div className="bloco-debrum-summary-item highlight">
-                      <span>Acréscimo do debrum</span>
-                      <strong>+{debrumPreview.gramaturaDebrumGpeca} g/peça</strong>
+                      <span>Gramatura linear usada</span>
+                      <strong>{debrumPreview.gramaturaLinearGm} g/m</strong>
+                    </div>
+                    <div className="bloco-debrum-summary-item">
+                      <span>Peças por placa</span>
+                      <strong>{debrumPreview.pecasPorPlaca}</strong>
+                    </div>
+                    <div className="bloco-debrum-summary-item highlight">
+                      <span>Debrum técnico</span>
+                      <strong>{debrumPreview.pesoUnitarioTecnicoG} g/peça</strong>
                     </div>
                   </div>
                   <p className="bloco-debrum-note">
-                    O viés é derivado do mesmo tecido desta média. A gramatura do viés
-                    é calculada automaticamente pela largura da placa.
+                    O viés usa o mesmo tecido desta média. A média usa o peso técnico por peça;
+                    o consumo por placas fica para a auditoria e o fechamento da distribuição.
                   </p>
                 </>
               ) : (

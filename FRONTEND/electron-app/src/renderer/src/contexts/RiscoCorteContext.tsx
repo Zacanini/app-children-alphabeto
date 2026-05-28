@@ -47,18 +47,24 @@ export interface DistribuicaoTamanho {
 
 export interface DebrumIntegradoCalculo {
   altura_placa_m: number
+  altura_placa_real_m: number
   largura_placa_m: number
   largura_vies_m: number
   comprimento_vies_peca_m: number
   gramatura_tecido_g_m: number
+  gramatura_linear_g_m: number
   gramatura_vies_g_m2: number
   tiras_por_placa: number
   pecas_por_tira: number
   pecas_por_placa: number
-  placas_necessarias: number
-  pecas_produzidas_exatas: number
-  pecas_produzidas_sugeridas: number
-  gramatura_por_peca_g: number
+  placas_necessarias: number | null
+  placas_para_consumo: number | null
+  pecas_produzidas_exatas: number | null
+  pecas_produzidas_sugeridas: number | null
+  peso_placa_real_g?: number | null
+  peso_unitario_tecnico_g: number
+  peso_total_placas_g?: number | null
+  gramatura_por_peca_g: number | null
   debrum_run_id?: number | null
 }
 

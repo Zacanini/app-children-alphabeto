@@ -35,12 +35,20 @@ async def salvar_debrum(
         if not dados.source_context:
             dados.source_context = "standalone"
         resultado = calcular_debrum(dados)
+        dados.altura_placa_real_m = resultado["altura_placa_real_m"]
         dados.tiras_por_placa = resultado["tiras_por_placa"]
         dados.pecas_por_tira = resultado["pecas_por_tira"]
         dados.pecas_por_placa = resultado["pecas_por_placa"]
         dados.placas_necessarias = resultado["placas_necessarias"]
+        dados.placas_para_consumo = resultado["placas_para_consumo"]
         dados.pecas_produzidas_exatas = resultado["pecas_produzidas_exatas"]
         dados.pecas_produzidas_sugeridas = resultado["pecas_produzidas_sugeridas"]
+        dados.gramatura_linear_g_m = resultado["gramatura_linear_g_m"]
+        if dados.gramatura_vies_g_m2 is None:
+            dados.gramatura_vies_g_m2 = resultado["gramatura_linear_g_m"]
+        dados.peso_placa_real_g = resultado["peso_placa_real_g"]
+        dados.peso_unitario_tecnico_g = resultado["peso_unitario_tecnico_g"]
+        dados.peso_total_placas_g = resultado["peso_total_placas_g"]
         dados.gramatura_por_peca_g = resultado["gramatura_por_peca_g"]
         return repo.criar(dados)
     except ValueError as exc:

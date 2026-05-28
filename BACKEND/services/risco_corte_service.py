@@ -23,11 +23,16 @@ from models.risco_corte import (
 from models.debrum import DebrumRunCreate
 from repository.debrum_repository import DebrumRepository, get_debrum_repository
 from repository.risk_cut_repository import RiskCutRepository, get_risk_cut_repository
-from services.debrum_service import calcular_debrum
+from services.debrum_service import (
+    ALTURA_PLACA_OPERACIONAL_PADRAO_M,
+    ALTURA_PLACA_REAL_CONSUMO_PADRAO_M,
+    calcular_debrum,
+)
 from utils.text_parser import TextParser
 
 
-DEBRUM_ALTURA_PLACA_PADRAO_M = 1.15
+DEBRUM_ALTURA_PLACA_PADRAO_M = ALTURA_PLACA_OPERACIONAL_PADRAO_M
+DEBRUM_ALTURA_PLACA_REAL_CONSUMO_M = ALTURA_PLACA_REAL_CONSUMO_PADRAO_M
 DEBRUM_SOURCE_CONTEXTO_CALCULO_MEDIO = "calculo_medio_mesmo_tecido"
 
 
@@ -58,31 +63,40 @@ class RiscoCorteService:
         if config is None:
             return None
 
-        gramatura_vies_g_m2 = round(gramatura_metro / config.largura_placa_m, 2)
+        gramatura_linear_g_m = round(gramatura_metro, 2)
         dados_debrum = DebrumRunCreate(
             altura_placa_m=DEBRUM_ALTURA_PLACA_PADRAO_M,
+            altura_placa_real_m=DEBRUM_ALTURA_PLACA_REAL_CONSUMO_M,
             largura_placa_m=config.largura_placa_m,
             largura_vies_m=config.largura_vies_m,
             comprimento_vies_peca_m=config.comprimento_vies_peca_m,
             total_pecas=quantidade_total_pecas,
-            gramatura_vies_g_m2=gramatura_vies_g_m2,
+            gramatura_linear_g_m=gramatura_linear_g_m,
+            gramatura_vies_g_m2=gramatura_linear_g_m,
         )
         calculo_debrum = calcular_debrum(dados_debrum)
-        gramatura_por_peca_g = calculo_debrum.get("gramatura_por_peca_g") or 0.0
+        peso_unitario_tecnico_g = calculo_debrum.get("peso_unitario_tecnico_g") or 0.0
+        gramatura_por_peca_g = calculo_debrum.get("gramatura_por_peca_g") or peso_unitario_tecnico_g
 
         return DebrumIntegradoCalculo(
             altura_placa_m=DEBRUM_ALTURA_PLACA_PADRAO_M,
+            altura_placa_real_m=calculo_debrum["altura_placa_real_m"],
             largura_placa_m=config.largura_placa_m,
             largura_vies_m=config.largura_vies_m,
             comprimento_vies_peca_m=config.comprimento_vies_peca_m,
             gramatura_tecido_g_m=round(gramatura_metro, 2),
-            gramatura_vies_g_m2=gramatura_vies_g_m2,
+            gramatura_linear_g_m=calculo_debrum["gramatura_linear_g_m"] or gramatura_linear_g_m,
+            gramatura_vies_g_m2=calculo_debrum["gramatura_linear_g_m"] or gramatura_linear_g_m,
             tiras_por_placa=calculo_debrum["tiras_por_placa"],
             pecas_por_tira=calculo_debrum["pecas_por_tira"],
             pecas_por_placa=calculo_debrum["pecas_por_placa"],
             placas_necessarias=calculo_debrum["placas_necessarias"],
+            placas_para_consumo=calculo_debrum["placas_para_consumo"],
             pecas_produzidas_exatas=calculo_debrum["pecas_produzidas_exatas"],
             pecas_produzidas_sugeridas=calculo_debrum["pecas_produzidas_sugeridas"],
+            peso_placa_real_g=calculo_debrum["peso_placa_real_g"],
+            peso_unitario_tecnico_g=peso_unitario_tecnico_g,
+            peso_total_placas_g=calculo_debrum["peso_total_placas_g"],
             gramatura_por_peca_g=gramatura_por_peca_g,
         )
 
@@ -99,21 +113,27 @@ class RiscoCorteService:
         debrum_salvo = self.debrum_repository.criar(
             DebrumRunCreate(
                 altura_placa_m=calculo.altura_placa_m,
+                altura_placa_real_m=calculo.altura_placa_real_m,
                 largura_placa_m=config.largura_placa_m,
                 largura_vies_m=config.largura_vies_m,
                 comprimento_vies_peca_m=config.comprimento_vies_peca_m,
-                total_pecas=quantidade_total_pecas,
-                gramatura_vies_g_m2=calculo.gramatura_vies_g_m2,
+                total_pecas=None,
+                gramatura_linear_g_m=calculo.gramatura_linear_g_m,
+                gramatura_vies_g_m2=calculo.gramatura_linear_g_m,
                 risk_cut_id=risk_cut_id,
                 source_context=DEBRUM_SOURCE_CONTEXTO_CALCULO_MEDIO,
-                observacoes="Gerado automaticamente pelo cálculo médio (mesmo tecido).",
+                observacoes="Gerado automaticamente pelo cálculo médio (mesmo tecido); aguardando distribuição para fechar consumo.",
                 tiras_por_placa=calculo.tiras_por_placa,
                 pecas_por_tira=calculo.pecas_por_tira,
                 pecas_por_placa=calculo.pecas_por_placa,
-                placas_necessarias=calculo.placas_necessarias,
-                pecas_produzidas_exatas=calculo.pecas_produzidas_exatas,
-                pecas_produzidas_sugeridas=calculo.pecas_produzidas_sugeridas,
-                gramatura_por_peca_g=calculo.gramatura_por_peca_g,
+                placas_necessarias=None,
+                placas_para_consumo=None,
+                pecas_produzidas_exatas=None,
+                pecas_produzidas_sugeridas=None,
+                peso_placa_real_g=calculo.peso_placa_real_g,
+                peso_unitario_tecnico_g=calculo.peso_unitario_tecnico_g,
+                peso_total_placas_g=None,
+                gramatura_por_peca_g=None,
             )
         )
         return debrum_salvo.id
@@ -135,31 +155,46 @@ class RiscoCorteService:
             risco_response.calculos_intermediarios.debrum_integrado = None
             return risco_response
 
-        peso_debrum_g_peca = round(debrum_integrado_salvo.gramatura_por_peca_g or 0.0, 2)
-        peso_roupa_g_peca = (
-            risco_response.peso_medio_gramas_peca - int(round(peso_debrum_g_peca))
+        peso_debrum_g_peca = round(
+            debrum_integrado_salvo.peso_unitario_tecnico_g
+            or debrum_integrado_salvo.gramatura_por_peca_g
+            or 0.0,
+            2,
+        )
+        peso_roupa_g_peca = int(
+            round(risco_response.calculos_intermediarios.peso_medio_sem_seguranca + 1)
+        )
+        peso_medio_final = peso_roupa_g_peca + int(round(peso_debrum_g_peca))
+        gramatura_linear_g_m = (
+            debrum_integrado_salvo.gramatura_linear_g_m
+            or debrum_integrado_salvo.gramatura_vies_g_m2
+            or 0.0
         )
 
         risco_response.calculos_intermediarios.peso_roupa_g_peca = peso_roupa_g_peca
         risco_response.calculos_intermediarios.peso_debrum_g_peca = peso_debrum_g_peca
+        risco_response.calculos_intermediarios.peso_medio_final = peso_medio_final
+        risco_response.peso_medio_gramas_peca = peso_medio_final
         risco_response.calculos_intermediarios.debrum_integrado = DebrumIntegradoCalculo(
             altura_placa_m=debrum_integrado_salvo.altura_placa_m,
+            altura_placa_real_m=debrum_integrado_salvo.altura_placa_real_m,
             largura_placa_m=debrum_integrado_salvo.largura_placa_m,
             largura_vies_m=debrum_integrado_salvo.largura_vies_m,
             comprimento_vies_peca_m=debrum_integrado_salvo.comprimento_vies_peca_m,
-            gramatura_tecido_g_m=round(
-                (debrum_integrado_salvo.gramatura_vies_g_m2 or 0.0)
-                * debrum_integrado_salvo.largura_placa_m,
-                2,
-            ),
-            gramatura_vies_g_m2=debrum_integrado_salvo.gramatura_vies_g_m2 or 0.0,
+            gramatura_tecido_g_m=round(gramatura_linear_g_m, 2),
+            gramatura_linear_g_m=round(gramatura_linear_g_m, 2),
+            gramatura_vies_g_m2=round(gramatura_linear_g_m, 2),
             tiras_por_placa=debrum_integrado_salvo.tiras_por_placa,
             pecas_por_tira=debrum_integrado_salvo.pecas_por_tira,
             pecas_por_placa=debrum_integrado_salvo.pecas_por_placa,
             placas_necessarias=debrum_integrado_salvo.placas_necessarias,
+            placas_para_consumo=debrum_integrado_salvo.placas_para_consumo,
             pecas_produzidas_exatas=debrum_integrado_salvo.pecas_produzidas_exatas,
             pecas_produzidas_sugeridas=debrum_integrado_salvo.pecas_produzidas_sugeridas,
-            gramatura_por_peca_g=peso_debrum_g_peca,
+            peso_placa_real_g=debrum_integrado_salvo.peso_placa_real_g,
+            peso_unitario_tecnico_g=peso_debrum_g_peca,
+            peso_total_placas_g=debrum_integrado_salvo.peso_total_placas_g,
+            gramatura_por_peca_g=debrum_integrado_salvo.gramatura_por_peca_g,
             debrum_run_id=debrum_integrado_salvo.id,
         )
         return risco_response
@@ -278,7 +313,7 @@ class RiscoCorteService:
             config=debrum_integrado,
         )
         peso_debrum_g_peca = round(
-            debrum_calculado.gramatura_por_peca_g if debrum_calculado else gramatura_adicional_g_peca,
+            debrum_calculado.peso_unitario_tecnico_g if debrum_calculado else gramatura_adicional_g_peca,
             2,
         )
         peso_medio_final = peso_roupa_g_peca + int(round(peso_debrum_g_peca))

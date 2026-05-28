@@ -10,8 +10,8 @@ export interface DebrumInput {
   comprimentoViesPecaM: string
   /** Total de peças a produzir */
   totalPecas: string
-  /** Gramatura do viés em g/m² (opcional) */
-  gramaturaViesGm2: string
+  /** Gramatura linear do viés em g/m ou kg/m (opcional) */
+  gramaturaLinearGM: string
   /** ID do risco de corte vinculado (opcional) */
   riskCutId: string
   /** ID da execução de distribuição vinculada (opcional) */
@@ -22,16 +22,27 @@ export interface DebrumInput {
 
 /** Resultado calculado do debrum (client-side ou retornado pelo backend). */
 export interface DebrumResultado {
+  alturaPlacaRealM: number
   tirasPorPlaca: number | null
   pecasPorTira: number | null
   pecasPorPlaca: number | null
   /** Float exato: ex. 5.714285... — exibir fracionado e também inteiro sugerido */
   placasNecessarias: number | null
+  /** Placas inteiras usadas para consumo/peso. */
+  placasParaConsumo: number | null
   /** Produção calculada com a quantidade fracionada de placas exibida ao operador. */
   pecasProduzidasExatas: number | null
   /** Produção calculada com a programação inteira sugerida. */
   pecasProduzidasSugeridas: number | null
-  /** Gramatura por peça em gramas (null se gramatura não fornecida) */
+  /** Gramatura linear normalizada em g/m (null se não fornecida). */
+  gramaturaLinearGM: number | null
+  /** Peso de uma placa real de Debrum. */
+  pesoPlacaRealG: number | null
+  /** Peso técnico por peça, independente do tamanho do lote. */
+  pesoUnitarioTecnicoG: number | null
+  /** Peso total das placas arredondadas para consumo. */
+  pesoTotalPlacasG: number | null
+  /** Consumo rateado por peça em gramas (null se gramatura não fornecida) */
   gramaturaPorPecaG: number | null
 }
 
@@ -39,17 +50,23 @@ export interface DebrumResultado {
 export interface DebrumRunResponse {
   id: number
   altura_placa_m: number
+  altura_placa_real_m: number
   largura_placa_m: number
   largura_vies_m: number
   comprimento_vies_peca_m: number
-  total_pecas: number
+  total_pecas: number | null
+  gramatura_linear_g_m: number | null
   gramatura_vies_g_m2: number | null
   tiras_por_placa: number
   pecas_por_tira: number
   pecas_por_placa: number
-  placas_necessarias: number
-  pecas_produzidas_exatas: number
-  pecas_produzidas_sugeridas: number
+  placas_necessarias: number | null
+  placas_para_consumo: number | null
+  pecas_produzidas_exatas: number | null
+  pecas_produzidas_sugeridas: number | null
+  peso_placa_real_g: number | null
+  peso_unitario_tecnico_g: number | null
+  peso_total_placas_g: number | null
   gramatura_por_peca_g: number | null
   risk_cut_id: number | null
   distribution_run_id: number | null

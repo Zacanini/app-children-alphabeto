@@ -12,10 +12,41 @@ from typing import Optional
 from models.debrum import DebrumRunCreate
 
 
+ALTURA_PLACA_OPERACIONAL_PADRAO_M = 1.15
+ALTURA_PLACA_REAL_CONSUMO_PADRAO_M = 1.35
+LIMITE_GRAMATURA_LINEAR_EM_KG_M = 10
+DIVISAO_OPERACIONAL_TOLERANCIA = 1e-9
+
+
 def arredondar_decimal(valor: float, casas: int = 2) -> float:
     """Arredonda como valor operacional exibido ao operador."""
     quantizador = Decimal("1").scaleb(-casas)
     return float(Decimal(str(valor)).quantize(quantizador, rounding=ROUND_HALF_UP))
+
+
+def normalizar_gramatura_linear_g_m(valor: Optional[float]) -> Optional[float]:
+    if valor is None:
+        return None
+
+    if valor < LIMITE_GRAMATURA_LINEAR_EM_KG_M:
+        return arredondar_decimal(valor * 1000, 2)
+
+    return valor
+
+
+def floor_divisao_operacional(dividendo: float, divisor: float) -> int:
+    quociente = dividendo / divisor
+    quociente_arredondado = round(quociente)
+
+    if math.isclose(
+        quociente,
+        quociente_arredondado,
+        rel_tol=0.0,
+        abs_tol=DIVISAO_OPERACIONAL_TOLERANCIA,
+    ):
+        return int(quociente_arredondado)
+
+    return math.floor(quociente)
 
 
 def calcular_debrum(dados: DebrumRunCreate) -> dict:
@@ -30,8 +61,12 @@ def calcular_debrum(dados: DebrumRunCreate) -> dict:
         pecas_produzidas_exatas = round(placas_necessarias, 2) × pecas_por_placa
         pecas_produzidas_sugeridas = ceil(placas_necessarias) × pecas_por_placa
 
-    Gramatura (opcional):
-        gramatura_por_peca_g = gramatura_vies_g_m2 × largura_vies_m × comprimento_vies_peca_m
+    Peso técnico e consumo/peso (opcional):
+        peso_placa_real_g = altura_placa_real_m × gramatura_linear_g_m
+        peso_unitario_tecnico_g = peso_placa_real_g / pecas_por_placa
+        placas_para_consumo = ceil(placas_necessarias)
+        peso_total_placas_g = placas_para_consumo × altura_placa_real_m × gramatura_linear_g_m
+        gramatura_por_peca_g = peso_total_placas_g / total_pecas
 
     Returns:
         Dicionário com os campos calculados.
@@ -39,14 +74,20 @@ def calcular_debrum(dados: DebrumRunCreate) -> dict:
     Raises:
         ValueError: se os parâmetros levarem a divisão inválida.
     """
-    tiras_por_placa = math.floor(dados.altura_placa_m / dados.largura_vies_m)
-    pecas_por_tira = math.floor(dados.largura_placa_m / dados.comprimento_vies_peca_m)
+    tiras_por_placa = floor_divisao_operacional(dados.altura_placa_m, dados.largura_vies_m)
+    pecas_por_tira = floor_divisao_operacional(
+        dados.largura_placa_m,
+        dados.comprimento_vies_peca_m,
+    )
     pecas_por_placa = tiras_por_placa * pecas_por_tira
 
     if pecas_por_placa <= 0:
         raise ValueError(
             "Configuração inválida: nenhuma peça cabe em uma placa com essas dimensões."
         )
+
+    if dados.total_pecas is None or dados.total_pecas <= 0:
+        raise ValueError("Total de peças deve ser informado para calcular consumo de Debrum.")
 
     placas_necessarias = dados.total_pecas / pecas_por_placa  # float (ex: 5.71)
     placas_exatas_exibidas = arredondar_decimal(placas_necessarias, 2)
@@ -55,19 +96,48 @@ def calcular_debrum(dados: DebrumRunCreate) -> dict:
         2,
     )
     pecas_produzidas_sugeridas = math.ceil(placas_necessarias) * pecas_por_placa
+    placas_para_consumo = math.ceil(placas_necessarias)
+    altura_placa_real_m = dados.altura_placa_real_m or ALTURA_PLACA_REAL_CONSUMO_PADRAO_M
 
     gramatura_por_peca_g: Optional[float] = None
-    if dados.gramatura_vies_g_m2 is not None:
-        gramatura_por_peca_g = round(
-            dados.gramatura_vies_g_m2 * dados.largura_vies_m * dados.comprimento_vies_peca_m, 2
+    peso_total_placas_g: Optional[float] = None
+    peso_placa_real_g: Optional[float] = None
+    peso_unitario_tecnico_g: Optional[float] = None
+    gramatura_linear_g_m = normalizar_gramatura_linear_g_m(
+        dados.gramatura_linear_g_m
+        if dados.gramatura_linear_g_m is not None
+        else dados.gramatura_vies_g_m2
+    )
+    if gramatura_linear_g_m is not None:
+        peso_placa_real_g = arredondar_decimal(
+            altura_placa_real_m * gramatura_linear_g_m,
+            2,
+        )
+        peso_unitario_tecnico_g = arredondar_decimal(
+            peso_placa_real_g / pecas_por_placa,
+            2,
+        )
+        peso_total_placas_g = arredondar_decimal(
+            placas_para_consumo * peso_placa_real_g,
+            2,
+        )
+        gramatura_por_peca_g = arredondar_decimal(
+            peso_total_placas_g / dados.total_pecas,
+            2,
         )
 
     return {
+        "altura_placa_real_m": altura_placa_real_m,
         "tiras_por_placa": tiras_por_placa,
         "pecas_por_tira": pecas_por_tira,
         "pecas_por_placa": pecas_por_placa,
         "placas_necessarias": placas_necessarias,
+        "placas_para_consumo": placas_para_consumo,
         "pecas_produzidas_exatas": pecas_produzidas_exatas,
         "pecas_produzidas_sugeridas": pecas_produzidas_sugeridas,
+        "gramatura_linear_g_m": gramatura_linear_g_m,
+        "peso_placa_real_g": peso_placa_real_g,
+        "peso_unitario_tecnico_g": peso_unitario_tecnico_g,
+        "peso_total_placas_g": peso_total_placas_g,
         "gramatura_por_peca_g": gramatura_por_peca_g,
     }

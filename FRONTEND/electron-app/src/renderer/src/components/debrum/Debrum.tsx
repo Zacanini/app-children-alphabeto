@@ -16,6 +16,7 @@ export function Debrum(): React.JSX.Element {
     distribuicoesDisponiveis,
     riscoSelecionado,
     distribuicaoSelecionada,
+    producaoRealDistribuicaoSelecionada,
     riscoSelecionadoResumo,
     isRiskPickerOpen,
     setIsRiskPickerOpen,
@@ -55,13 +56,8 @@ export function Debrum(): React.JSX.Element {
         <div className="header-content">
           <h1>Debrum / Viés</h1>
           <p className="subtitle">
-            Calcule a necessidade de placas e registre o contexto do viés com o mesmo padrão visual das
-            outras telas do sistema.
+            Calcule placas, consumo e peso técnico do viés.
           </p>
-        </div>
-        <div className="debrum-header-badges">
-          <span className="debrum-top-badge">Cálculo local imediato</span>
-          <span className="debrum-top-badge muted">Vínculos opcionais com risco e distribuição</span>
         </div>
       </div>
 
@@ -92,10 +88,6 @@ export function Debrum(): React.JSX.Element {
 
       {activeTab === 'calcular' && (
         <div className="debrum-tab-content">
-          <p className="debrum-intro">
-            A interface abaixo segue a mesma lógica de cards, superfícies e pickers usados na Distribuição e
-            no Cálculo Médio por Peça.
-          </p>
           <FormCalculo
             input={input}
             resultado={resultado}
@@ -116,6 +108,7 @@ export function Debrum(): React.JSX.Element {
             distributionPicker={{
               distribuicoesDisponiveis: distribuicoesDoRiscoSelecionado,
               distribuicaoSelecionada,
+              producaoRealTotal: producaoRealDistribuicaoSelecionada,
               isOpen: isDistributionPickerOpen,
               setIsOpen: setIsDistributionPickerOpen,
               search: distributionSearch,
