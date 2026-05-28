@@ -296,6 +296,8 @@ function HistoricoDistribuicao(): React.JSX.Element {
     : []
   const totalPossivelDetalhe = comparacaoDetalhe.reduce((sum, item) => sum + item.possivel, 0)
   const totalPlanoCorteDetalhe = comparacaoDetalhe.reduce((sum, item) => sum + item.planoCorte, 0)
+  const totalDiferencaDetalhe = comparacaoDetalhe.reduce((sum, item) => sum + item.diferenca, 0)
+  const usarComparacaoCompacta = comparacaoDetalhe.length > 5
 
   // Agrupar historico em grupos colapsáveis vs linhas simples
   type GroupRenderRow = { type: 'group'; group_id: string; items: DistribuicaoHistoricoListItem[] }
@@ -823,7 +825,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
                 </div>
               </section>
 
-              <section className="modal-section">
+              <section className={`modal-section comparacao-section ${usarComparacaoCompacta ? 'has-many-sizes' : ''}`}>
                 <h4>Demanda vs Produção da Variante</h4>
                 <div className="tabela-transposta-container">
                   <table className="tabela-transposta">
@@ -883,14 +885,78 @@ function HistoricoDistribuicao(): React.JSX.Element {
                           </td>
                         ))}
                         <td className="col-total">
-                          {(() => {
-                            const dif = comparacaoDetalhe.reduce((sum, item) => sum + item.diferenca, 0)
-                            return <span className={dif < 0 ? 'text-danger' : 'text-success'}>{dif >= 0 ? '+' : ''}{dif}</span>
-                          })()}
+                          <span className={totalDiferencaDetalhe < 0 ? 'text-danger' : 'text-success'}>
+                            {totalDiferencaDetalhe >= 0 ? '+' : ''}{totalDiferencaDetalhe}
+                          </span>
                         </td>
                       </tr>
                     </tbody>
                   </table>
+                </div>
+
+                <div className="comparacao-cards" aria-label="Demanda e produção por tamanho">
+                  <div className="comparacao-total-card">
+                    <span className="comparacao-card-kicker">Total da variante</span>
+                    <div className="comparacao-total-grid">
+                      <div>
+                        <span>Desejado</span>
+                        <strong>{totalDemandadoDetalhe}</strong>
+                      </div>
+                      <div>
+                        <span>Possível</span>
+                        <strong>{totalPossivelDetalhe}</strong>
+                      </div>
+                      <div>
+                        <span>Plano</span>
+                        <strong>{totalPlanoCorteDetalhe}</strong>
+                      </div>
+                      <div>
+                        <span>Diferença</span>
+                        <strong className={totalDiferencaDetalhe < 0 ? 'text-danger' : 'text-success'}>
+                          {totalDiferencaDetalhe >= 0 ? '+' : ''}{totalDiferencaDetalhe}
+                        </strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="comparacao-card-grid">
+                    {comparacaoDetalhe.map((item) => (
+                      <article key={item.tamanho} className="comparacao-card">
+                        <div className="comparacao-card-header">
+                          <span>Tamanho</span>
+                          <strong>{item.tamanho}</strong>
+                        </div>
+                        <div className="comparacao-card-body">
+                          <div className="comparacao-metric-row">
+                            <span>Desejado</span>
+                            <strong>{item.demandado}</strong>
+                          </div>
+                          <div className="comparacao-metric-row">
+                            <span>Mix</span>
+                            <strong>{item.percentualMix.toFixed(1)}%</strong>
+                          </div>
+                          <div className="comparacao-metric-row">
+                            <span>Possível</span>
+                            <strong className={item.possivel < item.demandado ? 'text-warning' : 'text-success'}>
+                              {item.possivel}
+                            </strong>
+                          </div>
+                          <div className="comparacao-metric-row">
+                            <span>Plano de corte</span>
+                            <strong className={item.planoCorte < item.demandado ? 'text-warning' : 'text-success'}>
+                              {item.planoCorte}
+                            </strong>
+                          </div>
+                          <div className="comparacao-metric-row comparacao-diferenca-row">
+                            <span>Diferença</span>
+                            <strong className={item.diferenca < 0 ? 'text-danger' : 'text-success'}>
+                              {item.diferenca >= 0 ? '+' : ''}{item.diferenca}
+                            </strong>
+                          </div>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
                 </div>
               </section>
 

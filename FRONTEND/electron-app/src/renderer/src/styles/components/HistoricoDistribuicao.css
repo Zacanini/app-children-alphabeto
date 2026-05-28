@@ -1137,12 +1137,13 @@
    ============================================ */
 
 .tabela-transposta-container {
-  overflow-x: auto;
+  overflow-x: visible;
   margin-top: 1rem;
 }
 
 .tabela-transposta {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   background: var(--card-bg);
   border-radius: 12px;
@@ -1151,12 +1152,14 @@
 }
 
 .tabela-transposta td {
-  padding: 0.65rem 0.9rem;
+  padding: 0.6rem 0.65rem;
   text-align: center;
   border-bottom: 1px solid var(--border-color);
   font-weight: 600;
-  font-size: 0.95rem;
+  font-size: 0.88rem;
   color: var(--text-color);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .tabela-transposta tr:last-child td {
@@ -1175,8 +1178,9 @@
   text-transform: uppercase;
   font-size: 0.72rem;
   letter-spacing: 0.5px;
-  min-width: 100px;
-  padding: 0.7rem 1rem;
+  width: 116px;
+  min-width: 0;
+  padding: 0.65rem 0.75rem;
 }
 
 .tabela-transposta .col-tamanho {
@@ -1200,6 +1204,135 @@
 .tabela-transposta .text-success { color: #4CAF50; }
 .tabela-transposta .text-danger { color: #F44336; }
 .tabela-transposta .text-warning { color: #FF9800; }
+
+.comparacao-cards {
+  display: none;
+  flex-direction: column;
+  gap: 0.85rem;
+  margin-top: 1rem;
+}
+
+.comparacao-section.has-many-sizes .tabela-transposta-container {
+  display: none;
+}
+
+.comparacao-section.has-many-sizes .comparacao-cards {
+  display: flex;
+}
+
+.comparacao-total-card,
+.comparacao-card {
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--card-bg);
+  overflow: hidden;
+}
+
+.comparacao-total-card {
+  padding: 0.9rem 1rem;
+  border-left: 4px solid #FF8A65;
+}
+
+.comparacao-card-kicker {
+  display: block;
+  margin-bottom: 0.65rem;
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.comparacao-total-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+
+.comparacao-total-grid div,
+.comparacao-metric-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.comparacao-total-grid div {
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 0.55rem 0.65rem;
+  border-radius: 10px;
+  background: rgba(128, 128, 128, 0.06);
+}
+
+.comparacao-total-grid span,
+.comparacao-metric-row span {
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.comparacao-total-grid strong,
+.comparacao-metric-row strong {
+  color: var(--text-color);
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.comparacao-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.75rem;
+}
+
+.comparacao-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 0.85rem;
+  background: linear-gradient(135deg, rgba(255, 138, 101, 0.16) 0%, rgba(255, 112, 67, 0.08) 100%);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.comparacao-card-header span {
+  color: var(--text-secondary);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.comparacao-card-header strong {
+  color: #FF7043;
+  font-size: 1.25rem;
+}
+
+.comparacao-card-body {
+  display: flex;
+  flex-direction: column;
+  padding: 0.65rem 0.85rem;
+}
+
+.comparacao-metric-row {
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.comparacao-metric-row:last-child {
+  border-bottom: none;
+}
+
+.comparacao-diferenca-row {
+  margin-top: 0.2rem;
+  padding-top: 0.65rem;
+}
+
+.comparacao-cards .text-success { color: #2e7d32; }
+.comparacao-cards .text-danger { color: #c62828; }
+.comparacao-cards .text-warning { color: #ef8f00; }
 
 /* ============================================
    CARDS DE RISCOS MELHORADOS (MODAL)
@@ -1599,9 +1732,225 @@
   background: rgba(255, 255, 255, 0.05);
 }
 
+/* Contraste final do modal de detalhes no modo escuro */
+[data-theme="dark"] .historico-distribuicao {
+  --hist-modal-bg: #171a20;
+  --hist-surface: #22262e;
+  --hist-surface-strong: #2a303a;
+  --hist-border: rgba(226, 232, 240, 0.2);
+  --hist-border-strong: rgba(255, 171, 145, 0.42);
+  --hist-text: #f5f7fa;
+  --hist-text-muted: #c4ccd7;
+  --hist-orange: #ffab91;
+  --hist-orange-strong: #ff8a65;
+  --hist-green: #86efac;
+  --hist-blue: #93c5fd;
+  --hist-yellow: #facc15;
+  --hist-red: #fca5a5;
+}
+
+[data-theme="dark"] .historico-distribuicao .modal-content {
+  background: var(--hist-modal-bg);
+  border: 1px solid rgba(226, 232, 240, 0.12);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+}
+
+[data-theme="dark"] .historico-distribuicao .modal-body {
+  color: var(--hist-text);
+}
+
+[data-theme="dark"] .historico-distribuicao .modal-section h4 {
+  color: var(--hist-orange);
+  border-bottom-color: rgba(255, 171, 145, 0.34);
+}
+
+[data-theme="dark"] .historico-distribuicao .modal-section.destaque {
+  background: linear-gradient(135deg, rgba(42, 48, 58, 0.98) 0%, rgba(32, 36, 44, 0.98) 100%);
+  border-color: var(--hist-border-strong);
+  color: var(--hist-text);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 16px 36px rgba(0, 0, 0, 0.24);
+}
+
+[data-theme="dark"] .historico-distribuicao .modal-section.destaque .modal-section.destaque {
+  background: linear-gradient(135deg, rgba(49, 54, 65, 0.98) 0%, rgba(35, 39, 48, 0.98) 100%);
+}
+
+[data-theme="dark"] .historico-distribuicao .info-item {
+  background: var(--hist-surface);
+  border-color: var(--hist-border);
+  border-left-color: var(--hist-orange);
+}
+
+[data-theme="dark"] .historico-distribuicao .info-label,
+[data-theme="dark"] .historico-distribuicao .metrica-label,
+[data-theme="dark"] .historico-distribuicao .variant-pill-meta,
+[data-theme="dark"] .historico-distribuicao .comparacao-card-kicker,
+[data-theme="dark"] .historico-distribuicao .comparacao-total-grid span,
+[data-theme="dark"] .historico-distribuicao .comparacao-metric-row span {
+  color: var(--hist-text-muted);
+}
+
+[data-theme="dark"] .historico-distribuicao .info-value,
+[data-theme="dark"] .historico-distribuicao .metrica-valor,
+[data-theme="dark"] .historico-distribuicao .variant-pill-title,
+[data-theme="dark"] .historico-distribuicao .comparacao-total-grid strong,
+[data-theme="dark"] .historico-distribuicao .comparacao-metric-row strong {
+  color: var(--hist-text);
+}
+
+[data-theme="dark"] .historico-distribuicao .consumo-barra-labels {
+  color: var(--hist-text-muted);
+  font-weight: 700;
+}
+
+[data-theme="dark"] .historico-distribuicao .consumo-barra {
+  background: #101318;
+  border: 1px solid rgba(226, 232, 240, 0.18);
+}
+
+[data-theme="dark"] .historico-distribuicao .consumo-barra-gasto {
+  background: linear-gradient(135deg, #ff8a65 0%, #ff7043 100%);
+}
+
+[data-theme="dark"] .historico-distribuicao .barra-texto {
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.34);
+}
+
+[data-theme="dark"] .historico-distribuicao .consumo-barra-sobrando {
+  background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+  opacity: 1;
+  box-shadow: inset 2px 0 0 rgba(255, 255, 255, 0.28);
+}
+
+[data-theme="dark"] .historico-distribuicao .metrica-card {
+  background: var(--hist-surface);
+  border-color: var(--hist-border);
+}
+
+[data-theme="dark"] .historico-distribuicao .metrica-card:hover {
+  border-color: rgba(255, 171, 145, 0.35);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
+}
+
+[data-theme="dark"] .historico-distribuicao .metrica-disponivel .metrica-icon,
+[data-theme="dark"] .historico-distribuicao .metrica-disponivel .metrica-valor { color: var(--hist-blue); stroke: var(--hist-blue); }
+[data-theme="dark"] .historico-distribuicao .metrica-perda .metrica-icon,
+[data-theme="dark"] .historico-distribuicao .metrica-perda .metrica-valor { color: var(--hist-yellow); stroke: var(--hist-yellow); }
+[data-theme="dark"] .historico-distribuicao .metrica-gasto .metrica-icon,
+[data-theme="dark"] .historico-distribuicao .metrica-gasto .metrica-valor { color: var(--hist-orange); stroke: var(--hist-orange); }
+[data-theme="dark"] .historico-distribuicao .metrica-sobra .metrica-icon,
+[data-theme="dark"] .historico-distribuicao .metrica-sobra .metrica-valor { color: var(--hist-green); stroke: var(--hist-green); }
+
+[data-theme="dark"] .historico-distribuicao .variant-carousel-nav,
+[data-theme="dark"] .historico-distribuicao .variant-pill,
+[data-theme="dark"] .historico-distribuicao .variant-header-card {
+  background: var(--hist-surface);
+  border-color: var(--hist-border);
+  color: var(--hist-text);
+}
+
+[data-theme="dark"] .historico-distribuicao .variant-pill:hover,
+[data-theme="dark"] .historico-distribuicao .variant-carousel-nav:hover {
+  border-color: rgba(255, 171, 145, 0.45);
+  background: var(--hist-surface-strong);
+}
+
+[data-theme="dark"] .historico-distribuicao .variant-pill.active {
+  background: linear-gradient(135deg, rgba(255, 138, 101, 0.2) 0%, rgba(255, 112, 67, 0.09) 100%);
+  border-color: var(--hist-orange);
+  box-shadow: 0 12px 30px rgba(255, 112, 67, 0.18);
+}
+
+[data-theme="dark"] .historico-distribuicao .variant-header-card h3 {
+  color: var(--hist-text);
+}
+
+[data-theme="dark"] .historico-distribuicao .variant-header-card p {
+  color: var(--hist-text-muted);
+}
+
+.historico-distribuicao .variant-pill:focus-visible,
+.historico-distribuicao .variant-carousel-nav:focus-visible {
+  outline: 3px solid rgba(255, 138, 101, 0.38);
+  outline-offset: 3px;
+}
+
+[data-theme="dark"] .historico-distribuicao .tabela-transposta,
+[data-theme="dark"] .historico-distribuicao .comparacao-total-card,
+[data-theme="dark"] .historico-distribuicao .comparacao-card {
+  background: var(--hist-surface);
+  border-color: var(--hist-border);
+}
+
+[data-theme="dark"] .historico-distribuicao .tabela-transposta td {
+  color: var(--hist-text);
+  border-bottom-color: rgba(226, 232, 240, 0.12);
+}
+
+[data-theme="dark"] .historico-distribuicao .tabela-transposta tr:nth-child(even) td:not(.col-metrica):not(.col-total) {
+  background: rgba(255, 255, 255, 0.045);
+}
+
+[data-theme="dark"] .historico-distribuicao .tabela-transposta .col-tamanho {
+  background: rgba(255, 171, 145, 0.18);
+  color: #ffffff;
+}
+
+[data-theme="dark"] .historico-distribuicao .tabela-transposta .col-total {
+  background: rgba(226, 232, 240, 0.12);
+  border-left-color: rgba(226, 232, 240, 0.18);
+  color: #ffffff;
+}
+
+[data-theme="dark"] .historico-distribuicao .comparacao-total-card {
+  border-left-color: var(--hist-orange);
+}
+
+[data-theme="dark"] .historico-distribuicao .comparacao-total-grid div {
+  background: rgba(255, 255, 255, 0.055);
+}
+
+[data-theme="dark"] .historico-distribuicao .comparacao-card-header {
+  background: linear-gradient(135deg, rgba(255, 138, 101, 0.22) 0%, rgba(255, 112, 67, 0.1) 100%);
+  border-bottom-color: rgba(255, 171, 145, 0.22);
+}
+
+[data-theme="dark"] .historico-distribuicao .comparacao-card-header span {
+  color: var(--hist-text-muted);
+}
+
+[data-theme="dark"] .historico-distribuicao .comparacao-card-header strong {
+  color: var(--hist-orange);
+}
+
+[data-theme="dark"] .historico-distribuicao .comparacao-metric-row {
+  border-bottom-color: rgba(226, 232, 240, 0.12);
+}
+
+[data-theme="dark"] .historico-distribuicao .text-success,
+[data-theme="dark"] .historico-distribuicao .comparacao-cards .text-success,
+[data-theme="dark"] .historico-distribuicao .tabela-transposta .text-success { color: var(--hist-green); }
+[data-theme="dark"] .historico-distribuicao .text-danger,
+[data-theme="dark"] .historico-distribuicao .comparacao-cards .text-danger,
+[data-theme="dark"] .historico-distribuicao .tabela-transposta .text-danger { color: var(--hist-red); }
+[data-theme="dark"] .historico-distribuicao .text-warning,
+[data-theme="dark"] .historico-distribuicao .comparacao-cards .text-warning,
+[data-theme="dark"] .historico-distribuicao .tabela-transposta .text-warning { color: var(--hist-yellow); }
+
 /* ============================================
    RESPONSIVIDADE
    ============================================ */
+
+@media (max-width: 1100px) {
+  .comparacao-section .tabela-transposta-container {
+    display: none;
+  }
+
+  .comparacao-section .comparacao-cards {
+    display: flex;
+  }
+}
 
 @media (max-width: 1000px) {
   .consumo-metricas {
@@ -1610,6 +1959,26 @@
 }
 
 @media (max-width: 768px) {
+  .modal-overlay {
+    padding: 0.75rem;
+  }
+
+  .modal-body {
+    padding: 1rem;
+  }
+
+  .modal-section.destaque {
+    padding: 1rem;
+  }
+
+  .comparacao-total-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .comparacao-card-grid {
+    grid-template-columns: 1fr;
+  }
+
   .consumo-metricas {
     grid-template-columns: 1fr;
   }
