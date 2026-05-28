@@ -25,11 +25,17 @@ interface BackendParsedData {
 }
 
 interface BackendUploadResponse {
+  error?: string
   filename: string
   page_count: number
+  total_paginas_original?: number
+  paginas_excluidas?: number[]
+  paginas_originais_mantidas?: number[]
+  pdf_base64_efetivo?: string
   arrays?: {
     codigo: Array<{
       page_number: number
+      page_number_original?: number
       text: string
       has_content: boolean
       used_fallback: boolean
@@ -42,14 +48,25 @@ interface BackendUploadResponse {
 interface UsePdfUploadReturn {
   selectedFile: File | null
   isUploading: boolean
+  isInspectingPdf: boolean
   pdfBase64: string | null
   isDragging: boolean
+  pageCount: number
+  totalPaginasOriginal: number
+  paginasExcluidas: number[]
+  paginasOriginaisMantidas: number[]
+  hasLoadedPageMetadata: boolean
+  hasProcessedPdf: boolean
+  isPageSelectionDirty: boolean
   handleFileChange: (event: React.ChangeEvent<HTMLInputElement>) => void
   handleDragOver: (event: React.DragEvent<HTMLDivElement>) => void
   handleDragLeave: (event: React.DragEvent<HTMLDivElement>) => void
   handleDrop: (event: React.DragEvent<HTMLDivElement>) => void
   handleRemoveFile: () => void
-  handleUploadPdf: () => Promise<void>
+  handleUploadPdf: (advanceAfterProcess?: boolean) => Promise<void>
+  handleTogglePageExclusion: (pageNumber: number) => void
+  handleRestoreAllPages: () => void
+  handleConfirmPages: () => Promise<void>
   resetUploadState: () => void
 }
 
@@ -70,8 +87,75 @@ export function usePdfUpload(
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [isUploading, setIsUploading] = useState(false)
+  const [isInspectingPdf, setIsInspectingPdf] = useState(false)
   const [pdfBase64, setPdfBase64] = useState<string | null>(null)
   const [isDragging, setIsDragging] = useState(false)
+  const [pageCount, setPageCount] = useState(0)
+  const [totalPaginasOriginal, setTotalPaginasOriginal] = useState(0)
+  const [paginasExcluidas, setPaginasExcluidas] = useState<number[]>([])
+  const [paginasOriginaisMantidas, setPaginasOriginaisMantidas] = useState<number[]>([])
+  const [hasLoadedPageMetadata, setHasLoadedPageMetadata] = useState(false)
+  const [hasProcessedPdf, setHasProcessedPdf] = useState(false)
+  const [isPageSelectionDirty, setIsPageSelectionDirty] = useState(false)
+
+  const clearProcessedData = useCallback((): void => {
+    setPageCount(0)
+    setTotalPaginasOriginal(0)
+    setPaginasExcluidas([])
+    setPaginasOriginaisMantidas([])
+    setHasLoadedPageMetadata(false)
+    setHasProcessedPdf(false)
+    setIsPageSelectionDirty(false)
+    setNomeArquivo('')
+    setMedidasPorPagina([])
+    setDistribuicaoTamanhos([])
+    setModelosInfo(null)
+    setModelosAgrupados([])
+    setModeloAtivo(null)
+  }, [
+    setNomeArquivo,
+    setMedidasPorPagina,
+    setDistribuicaoTamanhos,
+    setModelosInfo,
+    setModelosAgrupados,
+    setModeloAtivo
+  ])
+
+  const loadPdfPageMetadata = useCallback(async (file: File): Promise<void> => {
+    setIsInspectingPdf(true)
+
+    const formData = new FormData()
+    formData.append('file', file)
+    formData.append('apenas_contar_paginas', 'true')
+
+    try {
+      const response = await api.post<BackendUploadResponse>('/upload-pdf/', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      })
+
+      const data = response.data
+
+      if (data.error) {
+        setErrorMessage(data.error)
+        return
+      }
+
+      setPageCount(data.page_count)
+      setTotalPaginasOriginal(data.total_paginas_original ?? data.page_count)
+      setPaginasOriginaisMantidas(data.paginas_originais_mantidas ?? [])
+      setHasLoadedPageMetadata(true)
+    } catch (error) {
+      console.error('❌ [PDF] Erro ao ler páginas:', error)
+      if (isAxiosError(error)) {
+        const errorMsg = error.response?.data?.error || error.message || 'Erro ao ler as páginas do PDF'
+        setErrorMessage(errorMsg)
+      } else {
+        setErrorMessage('Erro desconhecido ao ler as páginas do PDF')
+      }
+    } finally {
+      setIsInspectingPdf(false)
+    }
+  }, [setErrorMessage])
 
   const processFile = useCallback((file: File): void => {
     if (file.type !== 'application/pdf') {
@@ -80,6 +164,8 @@ export function usePdfUpload(
     }
     setSelectedFile(file)
     setErrorMessage('')
+    clearProcessedData()
+    void loadPdfPageMetadata(file)
 
     const reader = new FileReader()
     reader.onload = () => {
@@ -92,7 +178,7 @@ export function usePdfUpload(
       setPdfBase64(null)
     }
     reader.readAsDataURL(file)
-  }, [setErrorMessage])
+  }, [setErrorMessage, clearProcessedData, loadPdfPageMetadata])
 
   const handleFileChange = useCallback((event: React.ChangeEvent<HTMLInputElement>): void => {
     if (event.target.files && event.target.files[0]) {
@@ -129,9 +215,36 @@ export function usePdfUpload(
     setErrorMessage('')
     setGramaturaMode('same')
     setGramaturasPorModelo({})
-  }, [setErrorMessage, setGramaturaMode, setGramaturasPorModelo])
+    clearProcessedData()
+  }, [setErrorMessage, setGramaturaMode, setGramaturasPorModelo, clearProcessedData])
 
-  const handleUploadPdf = useCallback(async (): Promise<void> => {
+  const handleTogglePageExclusion = useCallback((pageNumber: number): void => {
+    if (!hasLoadedPageMetadata || pageNumber < 1 || pageNumber > totalPaginasOriginal) return
+
+    setPaginasExcluidas(prev => {
+      const next = prev.includes(pageNumber)
+        ? prev.filter(pagina => pagina !== pageNumber)
+        : [...prev, pageNumber].sort((a, b) => a - b)
+
+      if (next.length >= totalPaginasOriginal) {
+        setErrorMessage('Ao menos uma página precisa permanecer no PDF')
+        return prev
+      }
+
+      setErrorMessage('')
+      setIsPageSelectionDirty(true)
+      return next
+    })
+  }, [hasLoadedPageMetadata, totalPaginasOriginal, setErrorMessage])
+
+  const handleRestoreAllPages = useCallback((): void => {
+    if (!hasLoadedPageMetadata) return
+    setPaginasExcluidas([])
+    setErrorMessage('')
+    setIsPageSelectionDirty(true)
+  }, [hasLoadedPageMetadata, setErrorMessage])
+
+  const handleUploadPdf = useCallback(async (advanceAfterProcess = false): Promise<void> => {
     if (!selectedFile) {
       setErrorMessage('Selecione um arquivo PDF')
       return
@@ -142,6 +255,7 @@ export function usePdfUpload(
 
     const formData = new FormData()
     formData.append('file', selectedFile)
+    formData.append('paginas_excluidas_json', JSON.stringify(paginasExcluidas))
 
     try {
       const response = await api.post<BackendUploadResponse>('/upload-pdf/', formData, {
@@ -151,6 +265,12 @@ export function usePdfUpload(
       const data = response.data
 
       console.log('📄 [PDF] Resposta do backend:', data)
+
+      if (data.error) {
+        setErrorMessage(data.error)
+        setIsUploading(false)
+        return
+      }
 
       if (!data.arrays?.codigo || data.arrays.codigo.length === 0) {
         setErrorMessage('Nenhum dado válido encontrado no PDF')
@@ -189,6 +309,7 @@ export function usePdfUpload(
 
             const medida: MedidaPagina = {
               pagina: item.page_number,
+              pagina_original: item.page_number_original,
               M: parsed.M,
               modelo_base: parsed.modelo_base || parsed.M?.split('.')[0] || parsed.M,
               COMPRIMENTO: parseFloat(parsed.COMPRIMENTO),
@@ -236,6 +357,14 @@ export function usePdfUpload(
       setNomeArquivo(selectedFile.name)
       setMedidasPorPagina(medidas)
       setDistribuicaoTamanhos(distribuicao)
+      setPageCount(data.page_count)
+      setTotalPaginasOriginal(data.total_paginas_original ?? data.page_count)
+      setPaginasExcluidas(data.paginas_excluidas ?? [])
+      setPaginasOriginaisMantidas(data.paginas_originais_mantidas ?? [])
+      setPdfBase64(data.pdf_base64_efetivo ?? pdfBase64)
+      setHasLoadedPageMetadata(true)
+      setHasProcessedPdf(true)
+      setIsPageSelectionDirty(false)
 
       if (data.modelos_info) {
         setModelosInfo(data.modelos_info)
@@ -249,11 +378,17 @@ export function usePdfUpload(
           }
           console.log('📊 [PDF] Múltiplos modelos detectados:', grupos)
         }
+      } else {
+        setModelosInfo(null)
+        setModelosAgrupados([])
+        setModeloAtivo(null)
       }
 
-      console.log('✅ [PDF] Dados salvos no contexto, avançando para gramatura')
+      console.log('✅ [PDF] Dados salvos no contexto')
 
-      setCurrentStep('gramatura')
+      if (advanceAfterProcess) {
+        setCurrentStep('gramatura')
+      }
 
     } catch (error) {
       console.error('❌ [PDF] Erro ao processar:', error)
@@ -267,26 +402,64 @@ export function usePdfUpload(
     } finally {
       setIsUploading(false)
     }
-  }, [selectedFile, setErrorMessage, setCurrentStep, setNomeArquivo, setMedidasPorPagina, setDistribuicaoTamanhos, setModelosInfo, setModelosAgrupados, setModeloAtivo])
+  }, [
+    selectedFile,
+    paginasExcluidas,
+    pdfBase64,
+    setErrorMessage,
+    setCurrentStep,
+    setNomeArquivo,
+    setMedidasPorPagina,
+    setDistribuicaoTamanhos,
+    setModelosInfo,
+    setModelosAgrupados,
+    setModeloAtivo
+  ])
+
+  const handleConfirmPages = useCallback(async (): Promise<void> => {
+    if (!hasLoadedPageMetadata) {
+      setErrorMessage('Aguarde a leitura das páginas do PDF')
+      return
+    }
+
+    if (!hasProcessedPdf || isPageSelectionDirty) {
+      await handleUploadPdf(true)
+      return
+    }
+
+    setCurrentStep('gramatura')
+  }, [hasLoadedPageMetadata, hasProcessedPdf, isPageSelectionDirty, handleUploadPdf, setCurrentStep, setErrorMessage])
 
   const resetUploadState = useCallback((): void => {
     setSelectedFile(null)
     setPdfBase64(null)
     setGramaturaMode('same')
     setGramaturasPorModelo({})
-  }, [setGramaturaMode, setGramaturasPorModelo])
+    clearProcessedData()
+  }, [setGramaturaMode, setGramaturasPorModelo, clearProcessedData])
 
   return {
     selectedFile,
     isUploading,
+    isInspectingPdf,
     pdfBase64,
     isDragging,
+    pageCount,
+    totalPaginasOriginal,
+    paginasExcluidas,
+    paginasOriginaisMantidas,
+    hasLoadedPageMetadata,
+    hasProcessedPdf,
+    isPageSelectionDirty,
     handleFileChange,
     handleDragOver,
     handleDragLeave,
     handleDrop,
     handleRemoveFile,
     handleUploadPdf,
+    handleTogglePageExclusion,
+    handleRestoreAllPages,
+    handleConfirmPages,
     resetUploadState
   }
 }

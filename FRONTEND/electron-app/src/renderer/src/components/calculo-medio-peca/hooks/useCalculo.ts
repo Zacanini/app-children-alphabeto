@@ -20,6 +20,12 @@ interface UseCalculoReturn {
   handleDescartarResultado: () => Promise<void>
 }
 
+interface PdfAuditMetadata {
+  paginasExcluidas: number[]
+  paginasOriginaisMantidas: number[]
+  totalPaginasOriginal: number
+}
+
 /**
  * Hook responsável por orquestrar o cálculo dos blocos (uma "média" por cor).
  *
@@ -46,7 +52,8 @@ export function useCalculo(
   setErrorMessage: (msg: string) => void,
   setSuccessMessage: (msg: string) => void,
   resetUploadState: () => void,
-  resetGramaturaState: () => void
+  resetGramaturaState: () => void,
+  pdfAuditMetadata: PdfAuditMetadata
 ): UseCalculoReturn {
   const {
     nomeArquivo,
@@ -91,6 +98,12 @@ export function useCalculo(
       comprimento_vies_peca_m: comprimentoViesPeca
     }
   }, [])
+
+  const montarAuditoriaPdfPayload = useCallback(() => ({
+    paginas_excluidas_lista: pdfAuditMetadata.paginasExcluidas,
+    paginas_originais_mantidas: pdfAuditMetadata.paginasOriginaisMantidas,
+    total_paginas_original: pdfAuditMetadata.totalPaginasOriginal || null
+  }), [pdfAuditMetadata])
 
   const calcularBloco = useCallback(
     async (bloco: BlocoGramatura): Promise<ResultadoBloco> => {
@@ -137,7 +150,8 @@ export function useCalculo(
           nome_arquivo: nomeFinal,
           gramatura_metro: gramaturaPrincipal,
           modelos: gruposComLargura,
-          pdf_base64: pdfBase64
+          pdf_base64: pdfBase64,
+          ...montarAuditoriaPdfPayload()
         }
 
         if (debrumIntegrado) {
@@ -173,7 +187,8 @@ export function useCalculo(
         nome_arquivo: nomeFinal,
         gramatura_metro: num,
         medidas_por_pagina: medidasComComprimentoArredondado,
-        pdf_base64: pdfBase64
+        pdf_base64: pdfBase64,
+        ...montarAuditoriaPdfPayload()
       }
 
       if (debrumIntegrado) {
@@ -192,7 +207,8 @@ export function useCalculo(
       modelosAgrupados,
       medidasPorPagina,
       pdfBase64,
-      montarDebrumIntegradoPayload
+      montarDebrumIntegradoPayload,
+      montarAuditoriaPdfPayload
     ]
   )
 

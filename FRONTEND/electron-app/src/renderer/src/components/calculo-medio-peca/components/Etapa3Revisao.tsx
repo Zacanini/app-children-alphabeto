@@ -1,14 +1,15 @@
 import React from 'react'
 import { useRiscoCorte } from '../../../contexts/RiscoCorteContext'
-import { useGramatura, useCalculo } from '../hooks'
+import { useGramatura, useCalculo, usePdfUpload } from '../hooks'
 import { calcularTotalPecas } from '../utils'
 
 interface Etapa3RevisaoProps {
   gramaturaHook: ReturnType<typeof useGramatura>
   calculoHook: ReturnType<typeof useCalculo>
+  pdfUpload: ReturnType<typeof usePdfUpload>
 }
 
-export function Etapa3Revisao({ gramaturaHook, calculoHook }: Etapa3RevisaoProps): React.JSX.Element {
+export function Etapa3Revisao({ gramaturaHook, calculoHook, pdfUpload }: Etapa3RevisaoProps): React.JSX.Element {
   const {
     gramatura,
     goToPreviousStep,
@@ -28,6 +29,7 @@ export function Etapa3Revisao({ gramaturaHook, calculoHook }: Etapa3RevisaoProps
   } = gramaturaHook
 
   const { isCalculating, handleConfirmarRevisao } = calculoHook
+  const { totalPaginasOriginal, paginasExcluidas, paginasOriginaisMantidas } = pdfUpload
 
   return (
     <div className="step-content">
@@ -60,6 +62,14 @@ export function Etapa3Revisao({ gramaturaHook, calculoHook }: Etapa3RevisaoProps
             <p><strong>Gramatura:</strong> {gramatura} g/m</p>
           )}
           <p><strong>Páginas:</strong> {medidasPorPagina.length}</p>
+          {totalPaginasOriginal > 0 && (
+            <p>
+              <strong>PDF salvo:</strong> {paginasOriginaisMantidas.length || medidasPorPagina.length} de {totalPaginasOriginal} páginas
+            </p>
+          )}
+          {paginasExcluidas.length > 0 && (
+            <p><strong>Páginas removidas:</strong> {paginasExcluidas.join(', ')}</p>
+          )}
           <p><strong>Total de peças:</strong> {calcularTotalPecas(medidasPorPagina)}</p>
         </div>
 

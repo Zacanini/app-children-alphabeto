@@ -22,7 +22,12 @@ function CalculoMedioPeca(): React.JSX.Element {
     setErrorMessage,
     setSuccessMessage,
     pdfUpload.resetUploadState,
-    gramaturaHook.resetGramaturaState
+    gramaturaHook.resetGramaturaState,
+    {
+      paginasExcluidas: pdfUpload.paginasExcluidas,
+      paginasOriginaisMantidas: pdfUpload.paginasOriginaisMantidas,
+      totalPaginasOriginal: pdfUpload.totalPaginasOriginal
+    }
   )
 
   useEffect(() => {
@@ -45,7 +50,7 @@ function CalculoMedioPeca(): React.JSX.Element {
 
         {currentStep === 'upload' && <Etapa1Upload pdfUpload={pdfUpload} />}
         {currentStep === 'gramatura' && <Etapa2Gramatura gramaturaHook={gramaturaHook} />}
-        {currentStep === 'revisao' && <Etapa3Revisao gramaturaHook={gramaturaHook} calculoHook={calculoHook} />}
+        {currentStep === 'revisao' && <Etapa3Revisao gramaturaHook={gramaturaHook} calculoHook={calculoHook} pdfUpload={pdfUpload} />}
         {currentStep === 'resultado' && <Etapa4Resultado gramaturaHook={gramaturaHook} calculoHook={calculoHook} />}
       </div>
     </div>

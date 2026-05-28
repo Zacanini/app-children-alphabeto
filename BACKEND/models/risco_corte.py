@@ -202,6 +202,18 @@ class CalculoIntermediario(BaseModel):
         default=None,
         description="Detalhes operacionais do debrum integrado quando o cálculo usa o mesmo tecido"
     )
+    paginas_excluidas_lista: List[int] = Field(
+        default_factory=list,
+        description="Páginas originais removidas pelo usuário antes do cálculo"
+    )
+    paginas_originais_mantidas: List[int] = Field(
+        default_factory=list,
+        description="Páginas originais mantidas no PDF efetivo salvo"
+    )
+    total_paginas_original: Optional[int] = Field(
+        default=None,
+        description="Total de páginas do PDF antes da remoção"
+    )
 
 
 class RiscoCorteCreate(BaseModel):

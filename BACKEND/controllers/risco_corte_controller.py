@@ -38,6 +38,19 @@ class CalcularPesoMedioRequest(BaseModel):
         default=None,
         description="Configuração do debrum integrado para mesmo tecido"
     )
+    paginas_excluidas_lista: List[int] = Field(
+        default_factory=list,
+        description="Páginas originais removidas antes do cálculo"
+    )
+    paginas_originais_mantidas: List[int] = Field(
+        default_factory=list,
+        description="Páginas originais mantidas no PDF efetivo"
+    )
+    total_paginas_original: Optional[int] = Field(
+        default=None,
+        ge=1,
+        description="Total de páginas do PDF original"
+    )
 
 
 class CalcularPesoMedioMultiplosRequest(BaseModel):
@@ -60,6 +73,19 @@ class CalcularPesoMedioMultiplosRequest(BaseModel):
     debrum_integrado: Optional[DebrumIntegradoConfig] = Field(
         default=None,
         description="Configuração do debrum integrado para mesmo tecido"
+    )
+    paginas_excluidas_lista: List[int] = Field(
+        default_factory=list,
+        description="Páginas originais removidas antes do cálculo"
+    )
+    paginas_originais_mantidas: List[int] = Field(
+        default_factory=list,
+        description="Páginas originais mantidas no PDF efetivo"
+    )
+    total_paginas_original: Optional[int] = Field(
+        default=None,
+        ge=1,
+        description="Total de páginas do PDF original"
     )
 
 
@@ -101,7 +127,10 @@ async def calcular_peso_medio(
             medidas_por_pagina=request.medidas_por_pagina,
             pdf_base64=request.pdf_base64,
             debrum_integrado=request.debrum_integrado,
-            gramatura_adicional_g_peca=request.gramatura_adicional_g_peca or 0.0
+            gramatura_adicional_g_peca=request.gramatura_adicional_g_peca or 0.0,
+            paginas_excluidas_lista=request.paginas_excluidas_lista,
+            paginas_originais_mantidas=request.paginas_originais_mantidas,
+            total_paginas_original=request.total_paginas_original
         )
         return resultado
     
@@ -152,7 +181,10 @@ async def calcular_peso_medio_multiplos_modelos(
             pdf_base64=request.pdf_base64,
             gramaturas_por_modelo=request.gramaturas_por_modelo,
             debrum_integrado=request.debrum_integrado,
-            gramatura_adicional_g_peca=request.gramatura_adicional_g_peca or 0.0
+            gramatura_adicional_g_peca=request.gramatura_adicional_g_peca or 0.0,
+            paginas_excluidas_lista=request.paginas_excluidas_lista,
+            paginas_originais_mantidas=request.paginas_originais_mantidas,
+            total_paginas_original=request.total_paginas_original
         )
         return resultado
     

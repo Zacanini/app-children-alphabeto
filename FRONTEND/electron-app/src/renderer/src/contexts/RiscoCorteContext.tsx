@@ -21,6 +21,7 @@ export interface GradeItem {
 
 export interface MedidaPagina {
   pagina: number
+  pagina_original?: number
   M: string
   modelo_base?: string
   COMPRIMENTO: number
@@ -78,6 +79,9 @@ export interface CalculoIntermediario {
   peso_medio_final: number
   gramatura_por_tamanho?: Record<string, number>  // {tamanho: g/peça}
   debrum_integrado?: DebrumIntegradoCalculo | null
+  paginas_excluidas_lista?: number[]
+  paginas_originais_mantidas?: number[]
+  total_paginas_original?: number | null
 }
 
 export interface RiscoCorteResponse {
@@ -120,6 +124,7 @@ export interface ModelosInfo {
   tem_multiplos_modelos: boolean
   quantidade_modelos: number
   paginas_por_modelo: Record<string, number[]>
+  paginas_originais_por_modelo?: Record<string, number[]>
 }
 
 export interface RiscoCorteMultiplosItem {

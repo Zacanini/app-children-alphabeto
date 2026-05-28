@@ -206,7 +206,10 @@ class RiscoCorteService:
         medidas_por_pagina: List[MedidaPagina],
         pdf_base64: Optional[str] = None,
         debrum_integrado: Optional[DebrumIntegradoConfig] = None,
-        gramatura_adicional_g_peca: float = 0.0
+        gramatura_adicional_g_peca: float = 0.0,
+        paginas_excluidas_lista: Optional[List[int]] = None,
+        paginas_originais_mantidas: Optional[List[int]] = None,
+        total_paginas_original: Optional[int] = None,
     ) -> RiscoCorteResponse:
         """
         Calcula o peso médio por peça a partir das medidas extraídas do PDF.
@@ -333,7 +336,10 @@ class RiscoCorteService:
             peso_roupa_g_peca=peso_roupa_g_peca,
             peso_debrum_g_peca=peso_debrum_g_peca,
             debrum_integrado=debrum_calculado,
-            peso_medio_final=peso_medio_final
+            peso_medio_final=peso_medio_final,
+            paginas_excluidas_lista=paginas_excluidas_lista or [],
+            paginas_originais_mantidas=paginas_originais_mantidas or [],
+            total_paginas_original=total_paginas_original,
         )
         
         # 8. Criar objeto de request
@@ -536,7 +542,10 @@ class RiscoCorteService:
         pdf_base64: Optional[str] = None,
         gramaturas_por_modelo: Optional[Dict[str, float]] = None,
         debrum_integrado: Optional[DebrumIntegradoConfig] = None,
-        gramatura_adicional_g_peca: float = 0.0
+        gramatura_adicional_g_peca: float = 0.0,
+        paginas_excluidas_lista: Optional[List[int]] = None,
+        paginas_originais_mantidas: Optional[List[int]] = None,
+        total_paginas_original: Optional[int] = None,
     ) -> RiscoCorteMultiplosResponse:
         """
         Calcula o peso médio por peça para múltiplos modelos em um único PDF.
@@ -631,7 +640,10 @@ class RiscoCorteService:
                     medidas_por_pagina=medidas_para_salvar,
                     pdf_base64=pdf_modelo,
                     debrum_integrado=debrum_integrado,
-                    gramatura_adicional_g_peca=gramatura_adicional_g_peca
+                    gramatura_adicional_g_peca=gramatura_adicional_g_peca,
+                    paginas_excluidas_lista=paginas_excluidas_lista,
+                    paginas_originais_mantidas=paginas_originais_mantidas,
+                    total_paginas_original=total_paginas_original,
                 )
 
                 # Criar item de resultado

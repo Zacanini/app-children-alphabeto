@@ -1,6 +1,8 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, UploadFile, File, Depends
+import json
+
+from fastapi import FastAPI, UploadFile, File, Depends, Form
 from fastapi.middleware.cors import CORSMiddleware
 import sys
 
@@ -68,6 +70,8 @@ def healthcheck():
 @app.post("/upload-pdf/")
 async def create_upload_file(
     file: UploadFile = File(...),
+    paginas_excluidas_json: str | None = Form(None),
+    apenas_contar_paginas: bool = Form(False),
     current_user: TokenData = Depends(get_current_user),
     pdf_service: PdfExtractionService = Depends(get_pdf_extraction_service)
 ):
@@ -77,11 +81,29 @@ async def create_upload_file(
     """
     try:
         file_bytes = await file.read()
+
+        if apenas_contar_paginas:
+            return pdf_service.contar_paginas(
+                file_bytes=file_bytes,
+                filename=file.filename
+            )
+
+        paginas_excluidas = []
+
+        if paginas_excluidas_json:
+            try:
+                paginas_excluidas = json.loads(paginas_excluidas_json)
+            except json.JSONDecodeError as exc:
+                return {"error": f"Lista de páginas excluídas inválida: {str(exc)}"}
+
+            if not isinstance(paginas_excluidas, list):
+                return {"error": "Lista de páginas excluídas deve ser um array"}
         
         resultado = pdf_service.processar_e_salvar(
             file_bytes=file_bytes,
             filename=file.filename,
-            user_id=current_user.user_id
+            user_id=current_user.user_id,
+            paginas_excluidas=paginas_excluidas
         )
         
         return resultado
