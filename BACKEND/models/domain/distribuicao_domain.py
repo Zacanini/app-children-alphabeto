@@ -8,8 +8,34 @@ Princípios SOLID aplicados:
 """
 
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Union
 from enum import Enum
+
+
+Tamanho = Union[int, str]
+
+
+def tamanho_para_ordem(tamanho: Tamanho) -> int:
+    """Converte tamanho para ordenação pela hierarquia física da grade."""
+    valor = str(tamanho).strip().upper()
+
+    if valor.isdigit():
+        return int(valor)
+
+    mapa_alfabetico = {
+        'PP': 50,
+        'P': 100,
+        'M': 200,
+        'G': 300,
+        'GG': 400,
+        'EX': 500,
+        'XG': 500,
+        'XGG': 600,
+        'EG': 700,
+        'EGG': 800,
+        'EXG': 900,
+    }
+    return mapa_alfabetico.get(valor, 0)
 
 
 class TipoPagina(Enum):
@@ -28,8 +54,8 @@ class SaldoTamanhos:
     Saldo zero = quota atingida
     Saldo negativo = excesso (pode ser absorvido)
     """
-    _saldos: Dict[int, int] = field(default_factory=dict)
-    _excessos: Dict[int, int] = field(default_factory=dict)  # Excesso produzido por tamanho
+    _saldos: Dict[Tamanho, int] = field(default_factory=dict)
+    _excessos: Dict[Tamanho, int] = field(default_factory=dict)  # Excesso produzido por tamanho
     
     def __post_init__(self):
         """Inicializa estruturas se necessário."""
@@ -39,35 +65,35 @@ class SaldoTamanhos:
             self._excessos = {}
     
     @classmethod
-    def from_quotas(cls, quotas: Dict[int, int]) -> 'SaldoTamanhos':
+    def from_quotas(cls, quotas: Dict[Tamanho, int]) -> 'SaldoTamanhos':
         """Cria SaldoTamanhos a partir das quotas iniciais."""
         return cls(_saldos=quotas.copy(), _excessos={t: 0 for t in quotas.keys()})
     
-    def get_saldo(self, tamanho: int) -> int:
+    def get_saldo(self, tamanho: Tamanho) -> int:
         """Retorna o saldo atual para um tamanho."""
         return self._saldos.get(tamanho, 0)
     
-    def get_excesso(self, tamanho: int) -> int:
+    def get_excesso(self, tamanho: Tamanho) -> int:
         """Retorna o excesso acumulado para um tamanho."""
         return self._excessos.get(tamanho, 0)
     
-    def get_todos_saldos(self) -> Dict[int, int]:
+    def get_todos_saldos(self) -> Dict[Tamanho, int]:
         """Retorna cópia de todos os saldos."""
         return self._saldos.copy()
     
-    def get_todos_excessos(self) -> Dict[int, int]:
+    def get_todos_excessos(self) -> Dict[Tamanho, int]:
         """Retorna cópia de todos os excessos."""
         return self._excessos.copy()
     
-    def tem_saldo(self, tamanho: int) -> bool:
+    def tem_saldo(self, tamanho: Tamanho) -> bool:
         """Verifica se há saldo positivo para um tamanho."""
         return self.get_saldo(tamanho) > 0
     
-    def tem_algum_saldo(self, tamanhos: List[int]) -> bool:
+    def tem_algum_saldo(self, tamanhos: List[Tamanho]) -> bool:
         """Verifica se há saldo em pelo menos um dos tamanhos."""
         return any(self.tem_saldo(t) for t in tamanhos)
     
-    def consumir(self, tamanho: int, quantidade: int) -> int:
+    def consumir(self, tamanho: Tamanho, quantidade: int) -> int:
         """
         Consome saldo de um tamanho.
         
@@ -87,12 +113,12 @@ class SaldoTamanhos:
             self._excessos[tamanho] = self._excessos.get(tamanho, 0) + excesso
             return quantidade  # Retorna total produzido (incluindo excesso)
     
-    def pode_absorver_excesso(self, tamanho: int) -> int:
+    def pode_absorver_excesso(self, tamanho: Tamanho) -> int:
         """Retorna quanto excesso de outro tamanho poderia ser absorvido aqui."""
         # Se este tamanho tem saldo positivo, pode absorver até esse valor
         return max(0, self.get_saldo(tamanho))
     
-    def absorver_excesso(self, tamanho: int, quantidade: int) -> int:
+    def absorver_excesso(self, tamanho: Tamanho, quantidade: int) -> int:
         """
         Tenta absorver excesso em um tamanho que ainda tem saldo.
         
@@ -123,13 +149,13 @@ class PaginaRisco:
     Responsabilidade: Encapsular informações de uma página (simples ou dupla).
     """
     numero: int
-    tamanhos_pecas_por_chapa: Dict[int, int]  # {tamanho: pecas_por_chapa}
+    tamanhos_pecas_por_chapa: Dict[Tamanho, int]  # {tamanho: pecas_por_chapa}
     tipo: TipoPagina
     largura: Optional[float] = None
     comprimento: Optional[float] = None
     
     @property
-    def tamanhos(self) -> List[int]:
+    def tamanhos(self) -> List[Tamanho]:
         """Lista de tamanhos nesta página."""
         return list(self.tamanhos_pecas_por_chapa.keys())
     
@@ -138,14 +164,13 @@ class PaginaRisco:
         """Verifica se é página dupla."""
         return self.tipo == TipoPagina.DUPLA
     
-    def pecas_por_chapa(self, tamanho: int) -> int:
+    def pecas_por_chapa(self, tamanho: Tamanho) -> int:
         """Retorna quantas peças de um tamanho são produzidas por chapa."""
         return self.tamanhos_pecas_por_chapa.get(tamanho, 0)
     
     def maior_tamanho_ordem(self) -> int:
         """Retorna a ordem do maior tamanho (para ordenação)."""
-        mapeamento = {'2': 1, '4': 2, '6': 3, '8': 4, '10': 5, '12': 6, '14': 7}
-        return max(mapeamento.get(str(t), 0) for t in self.tamanhos)
+        return max(tamanho_para_ordem(tamanho) for tamanho in self.tamanhos)
 
 
 @dataclass
@@ -158,12 +183,12 @@ class ResultadoAlocacao:
     numero_pagina: int
     tipo_pagina: TipoPagina
     chapas_alocadas: int
-    producao_por_tamanho: Dict[int, int]  # {tamanho: pecas_produzidas}
+    producao_por_tamanho: Dict[Tamanho, int]  # {tamanho: pecas_produzidas}
     kg_utilizado: float
-    tamanhos_na_pagina: Dict[int, int]
+    tamanhos_na_pagina: Dict[Tamanho, int]
     largura: Optional[float] = None
     comprimento: Optional[float] = None
-    excesso_produzido: Dict[int, int] = field(default_factory=dict)  # Excesso por tamanho
+    excesso_produzido: Dict[Tamanho, int] = field(default_factory=dict)  # Excesso por tamanho
     
     @property
     def total_pecas(self) -> int:

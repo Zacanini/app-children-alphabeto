@@ -40,7 +40,8 @@ from repository.risk_cut_repository import RiskCutRepository, get_risk_cut_repos
 # Motor de alocação inteligente (SOLID)
 from models.domain.distribuicao_domain import (
     PaginaRisco,
-    TipoPagina
+    TipoPagina,
+    tamanho_para_ordem as tamanho_para_ordem_grade
 )
 from services.alocador_riscos import (
     AlocadorRiscos,
@@ -68,16 +69,7 @@ def tamanho_para_ordem(tamanho: str) -> int:
     Returns:
         Valor numérico para ordenação
     """
-    if tamanho.isdigit():
-        return int(tamanho)
-    
-    # Mapeamento de tamanhos alfabéticos (ordem crescente de tamanho físico)
-    mapa_alfabetico = {
-        'PP': 50, 'P': 100, 'M': 200, 'G': 300, 
-        'GG': 400, 'XG': 500, 'XGG': 600, 'EG': 700,
-        'EGG': 800, 'EXG': 900
-    }
-    return mapa_alfabetico.get(tamanho.upper(), 0)
+    return tamanho_para_ordem_grade(tamanho)
 
 
 class DistribuicaoService:

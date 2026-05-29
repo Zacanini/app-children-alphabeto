@@ -13,7 +13,8 @@ from models.domain.distribuicao_domain import (
     PaginaRisco,
     ResultadoAlocacao,
     PlanoCorte,
-    TipoPagina
+    TipoPagina,
+    tamanho_para_ordem
 )
 from services.alocador_riscos import (
     AlocadorRiscos,
@@ -153,6 +154,29 @@ class TestPaginaRisco:
         
         assert pagina_12.maior_tamanho_ordem() > pagina_10.maior_tamanho_ordem()
 
+    def test_tamanho_para_ordem_grade_alfabetica(self):
+        """Garante a hierarquia física da grade alfabética."""
+        assert tamanho_para_ordem('P') < tamanho_para_ordem('M')
+        assert tamanho_para_ordem('M') < tamanho_para_ordem('G')
+        assert tamanho_para_ordem('G') < tamanho_para_ordem('GG')
+        assert tamanho_para_ordem('GG') < tamanho_para_ordem('EX')
+
+    def test_maior_tamanho_ordem_alfabetico(self):
+        """Testa ordenação por maior tamanho em grade alfabética."""
+        pagina_gg = PaginaRisco(
+            numero=3,
+            tamanhos_pecas_por_chapa={'M': 1, 'GG': 4},
+            tipo=TipoPagina.DUPLA
+        )
+
+        pagina_g = PaginaRisco(
+            numero=2,
+            tamanhos_pecas_por_chapa={'P': 1, 'G': 4},
+            tipo=TipoPagina.DUPLA
+        )
+
+        assert pagina_gg.maior_tamanho_ordem() > pagina_g.maior_tamanho_ordem()
+
 
 class TestCriarPaginasDoRisco:
     """Testes para a função utilitária de montagem de páginas."""
@@ -281,6 +305,32 @@ class TestAlocadorRiscos:
         assert plano.alocacoes[0].chapas_alocadas == 3
         assert plano.alocacoes[0].producao_por_tamanho[2] == 3
         assert plano.alocacoes[0].producao_por_tamanho[12] == 9
+
+    def test_alocar_pagina_dupla_alfabetica_usa_maior_grade(self):
+        """Garante que GG seja principal quando aparece junto com M."""
+        alocador = AlocadorRiscos(self.gramatura_peca, kg_disponivel=200.0)
+        quotas = {'M': 110, 'GG': 140}
+
+        paginas = [
+            PaginaRisco(
+                numero=3,
+                tamanhos_pecas_por_chapa={'M': 1, 'GG': 4},
+                tipo=TipoPagina.DUPLA
+            ),
+            PaginaRisco(
+                numero=1,
+                tamanhos_pecas_por_chapa={'M': 5},
+                tipo=TipoPagina.SIMPLES
+            )
+        ]
+
+        plano = alocador.alocar(paginas, quotas)
+
+        assert plano.alocacoes[0].numero_pagina == 3
+        assert plano.alocacoes[0].chapas_alocadas == 35
+        assert plano.alocacoes[0].producao_por_tamanho == {'M': 35, 'GG': 140}
+        assert plano.producao_real == {'M': 110, 'GG': 140}
+        assert plano.saldo_nao_alocado == {}
     
     def test_alocar_combinado_dupla_simples(self):
         """Testa alocação combinada de página dupla + simples."""
@@ -338,6 +388,29 @@ class TestAlocadorRiscos:
         # Página 6 (tem 12) deve ser processada primeiro
         assert plano.alocacoes[0].numero_pagina == 6
         assert plano.alocacoes[1].numero_pagina == 5
+
+    def test_alocar_ordem_duplas_alfabeticas_maior_primeiro(self):
+        """Testa que páginas duplas alfabéticas respeitam a hierarquia da grade."""
+        alocador = AlocadorRiscos(self.gramatura_peca, kg_disponivel=200.0)
+        quotas = {'M': 50, 'GG': 40, 'EX': 60}
+
+        paginas = [
+            PaginaRisco(
+                numero=3,
+                tamanhos_pecas_por_chapa={'M': 1, 'GG': 4},
+                tipo=TipoPagina.DUPLA
+            ),
+            PaginaRisco(
+                numero=4,
+                tamanhos_pecas_por_chapa={'M': 1, 'EX': 4},
+                tipo=TipoPagina.DUPLA
+            )
+        ]
+
+        plano = alocador.alocar(paginas, quotas)
+
+        assert plano.alocacoes[0].numero_pagina == 4
+        assert plano.alocacoes[1].numero_pagina == 3
     
     def test_alocar_saldo_zero(self):
         """Testa comportamento com saldo zero."""

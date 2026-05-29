@@ -34,7 +34,8 @@ from models.domain.distribuicao_domain import (
     SaldoTamanhos,
     PaginaRisco,
     ResultadoAlocacao,
-    PlanoCorte
+    PlanoCorte,
+    tamanho_para_ordem
 )
 
 
@@ -122,8 +123,19 @@ class AlocadorRiscos:
             gram = self.gramatura_por_tamanho.get(tamanho, None)
             if gram is None:
                 # Fallback: tentar tipo alternativo (str↔int)
-                alt_key = int(tamanho) if isinstance(tamanho, str) else str(tamanho)
-                gram = self.gramatura_por_tamanho.get(alt_key, self.gramatura_peca)
+                chaves_alternativas = []
+                if isinstance(tamanho, str) and tamanho.isdigit():
+                    chaves_alternativas.append(int(tamanho))
+                elif not isinstance(tamanho, str):
+                    chaves_alternativas.append(str(tamanho))
+
+                for chave_alternativa in chaves_alternativas:
+                    gram = self.gramatura_por_tamanho.get(chave_alternativa, None)
+                    if gram is not None:
+                        break
+
+                if gram is None:
+                    gram = self.gramatura_peca
             total_gramas += qtd * gram
         return total_gramas / 1000
     
@@ -182,10 +194,10 @@ class AlocadorRiscos:
         saldos: SaldoTamanhos
     ) -> Optional[ResultadoAlocacao]:
         """
-        Aloca chapas para uma página dupla sempre pelo maior tamanho numericamente.
+        Aloca chapas para uma página dupla sempre pelo maior tamanho da grade.
         O menor tamanho vem de quebra como consequência física do corte.
 
-        Regra de negócio invariável: na dupla, o maior tamanho é o principal.
+        Regra de negócio invariável: na dupla, o maior tamanho físico é o principal.
         As chapas são calculadas exclusivamente com base no saldo do maior tamanho.
         O menor tamanho é produzido na mesma quantidade (chapas × pecas/chapa)
         independentemente do seu próprio saldo.
@@ -202,11 +214,10 @@ class AlocadorRiscos:
         Returns:
             ResultadoAlocacao ou None se não há o que alocar
         """
-        # Identificar o maior tamanho numericamente — sempre é o tamanho principal
-        mapeamento_ordem = {'2': 1, '4': 2, '6': 3, '8': 4, '10': 5, '12': 6, '14': 7}
+        # Identificar o maior tamanho da grade — sempre é o tamanho principal
         tamanho_principal = max(
             pagina.tamanhos,
-            key=lambda t: mapeamento_ordem.get(str(t), 0)
+            key=tamanho_para_ordem
         )
 
         saldo_principal = saldos.get_saldo(tamanho_principal)
