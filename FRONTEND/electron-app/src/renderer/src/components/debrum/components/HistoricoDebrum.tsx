@@ -102,6 +102,18 @@ function obterOrigemVisual(sourceContext: string | null | undefined): DebrumOrig
   }
 }
 
+function formatarDistribuicaoHistorico(item: DistribuicaoHistoricoListItem): string {
+  const base = item.color_name?.trim()
+    ? item.color_name.trim()
+    : `#${item.id}`
+
+  if (!item.fabric_name?.trim()) {
+    return base
+  }
+
+  return `${base} • ${item.fabric_name.trim()}`
+}
+
 export function HistoricoDebrum({
   historico,
   isLoading,
@@ -134,6 +146,9 @@ export function HistoricoDebrum({
       : null
     const distribuicaoNome = distribuicao?.color_name?.trim() ||
       (distributionRunId ? `#${distributionRunId}` : null)
+    const distribuicaoComTecido = distribuicao
+      ? formatarDistribuicaoHistorico(distribuicao)
+      : null
 
     return {
       titulo: riscoResumo?.arquivo ?? 'Debrum / Viés',
@@ -146,7 +161,7 @@ export function HistoricoDebrum({
         : null,
       distribuicaoLabel: distributionRunId
         ? distribuicao
-          ? `Distribuição: ${distribuicao.color_name?.trim() || `#${distribuicao.id}`}`
+          ? `Distribuição: ${distribuicaoComTecido}`
           : `Distribuição #${distributionRunId}`
         : null,
       referenciaLabel: distribuicaoResumo?.referencia ?? null
@@ -295,7 +310,7 @@ export function HistoricoDebrum({
               <option value="">Todas as distribuições</option>
               {distribuicoesFiltradas.map((item) => (
                 <option key={item.id} value={String(item.id)}>
-                  {item.color_name || `Distribuição #${item.id}`}
+                  {formatarDistribuicaoHistorico(item)}
                 </option>
               ))}
             </select>
@@ -426,8 +441,8 @@ export function HistoricoDebrum({
                       <div className="debrum-history-cell-stack">
                         <strong>{contexto.riscoNome ?? 'Sem risco'}</strong>
                         <span>
-                          {contexto.distribuicaoNome
-                            ? `Distribuição ${contexto.distribuicaoNome}`
+                          {contexto.distribuicaoLabel
+                            ? contexto.distribuicaoLabel
                             : fechamentoSemVinculo
                               ? 'Fechamento sem vínculo'
                               : aguardandoDistribuicao

@@ -172,6 +172,7 @@ export function useDistribuicaoCalculo() {
 
       for (const bloco of blocosComResultado) {
         const colorName = bloco.nome.trim()
+        const fabricName = bloco.nomeTecido.trim()
         const resultado = resultadosDistribuicaoPorBloco[bloco.id]
         const percentualUtilizado = distribuicaoService.calcularPercentualViabilidade(
           resultado.kg_gasto,
@@ -218,6 +219,7 @@ export function useDistribuicaoCalculo() {
           variantes: obterVariantesResultado(resultado),
           consolidado_final: resultado.consolidado_final ?? null,
           color_name: colorName,
+          fabric_name: fabricName,
           group_id: groupId,
         }
 

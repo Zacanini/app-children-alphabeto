@@ -149,6 +149,7 @@ export interface RiscoCorteOption {
 export interface BlocoDistribuicao {
   id: string
   nome: string
+  nomeTecido: string
   kgDisponivel: string
   rollQuantity: string
   demandaTamanhos: Record<string, string>
@@ -227,6 +228,7 @@ export interface DistribuicaoHistoricoCreate {
   variantes?: DistribuicaoVariante[]
   consolidado_final?: DistribuicaoResumoConsolidado | null
   color_name?: string
+  fabric_name?: string
   group_id?: string
 }
 
@@ -255,6 +257,7 @@ export interface DistribuicaoHistoricoResponse {
   variantes?: DistribuicaoVariante[]
   consolidado_final?: DistribuicaoResumoConsolidado | null
   color_name?: string
+  fabric_name?: string
   group_id?: string
   data_criacao: string
 }
@@ -272,6 +275,7 @@ export interface DistribuicaoHistoricoListItem {
   selected_strategy?: 'base_only' | 'base_plus_surplus'
   has_surplus_variant?: boolean
   color_name?: string
+  fabric_name?: string
   group_id?: string
   data_criacao: string
 }
@@ -295,6 +299,7 @@ export function criarBlocoDistribuicaoVazio(tamanhos: string[] = []): BlocoDistr
   return {
     id: gerarIdDistribuicaoLocal(),
     nome: '',
+    nomeTecido: '',
     kgDisponivel: '',
     rollQuantity: '1',
     demandaTamanhos: criarDemandaTamanhosVazia(tamanhos)

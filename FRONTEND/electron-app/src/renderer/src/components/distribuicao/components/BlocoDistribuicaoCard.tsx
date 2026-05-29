@@ -89,6 +89,19 @@ export function BlocoDistribuicaoCard({
         </div>
 
         <div className="form-group bloco-distribuicao-field">
+          <label htmlFor={`bloco-tecido-${bloco.id}`}>Nome do tecido</label>
+          <input
+            id={`bloco-tecido-${bloco.id}`}
+            type="text"
+            value={bloco.nomeTecido}
+            onChange={(event) => onUpdate({ nomeTecido: event.target.value })}
+            placeholder="Ex: Suplex Premium"
+            className="form-control"
+          />
+          <small className="form-hint">Usado no dashboard e nos históricos para agrupar consumo por tecido.</small>
+        </div>
+
+        <div className="form-group bloco-distribuicao-field">
           <label htmlFor={`bloco-kg-${bloco.id}`} className="form-label-required">Kg disponível</label>
           <input
             id={`bloco-kg-${bloco.id}`}

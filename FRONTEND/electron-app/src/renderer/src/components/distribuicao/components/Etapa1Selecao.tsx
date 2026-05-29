@@ -63,8 +63,8 @@ export function Etapa1Selecao(): React.JSX.Element {
           <div className="form-group">
             <div className="etapa-inline-header">
               <div>
-                <label className="form-label-required">Distribuições por cor</label>
-                <small className="form-hint">Cada bloco abaixo vira uma distribuição independente com nome, kg e rolos próprios.</small>
+                <label className="form-label-required">Distribuições por cor e tecido</label>
+                <small className="form-hint">Cada bloco abaixo vira uma distribuição independente com nome, tecido, kg e rolos próprios.</small>
               </div>
             </div>
 

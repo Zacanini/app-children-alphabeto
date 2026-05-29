@@ -56,6 +56,42 @@ const parseTamanhosStr = (texto: string): Record<string, number> => {
   return resultado
 }
 
+const extrairRotulosUnicos = (valores: Array<string | null | undefined>): string[] => {
+  const vistos = new Set<string>()
+  const resultado: string[] = []
+
+  valores.forEach((valor) => {
+    const limpo = valor?.trim()
+    if (!limpo) return
+
+    const chave = limpo.toLocaleLowerCase('pt-BR')
+    if (vistos.has(chave)) return
+
+    vistos.add(chave)
+    resultado.push(limpo)
+  })
+
+  return resultado
+}
+
+const renderBadgesDistribuicao = (
+  item: Pick<DistribuicaoHistoricoListItem, 'color_name' | 'fabric_name'>
+): React.JSX.Element | null => {
+  const colorName = item.color_name?.trim()
+  const fabricName = item.fabric_name?.trim()
+
+  if (!colorName && !fabricName) {
+    return null
+  }
+
+  return (
+    <span className="arquivo-cell-badges">
+      {colorName ? <span className="badge badge-secondary">{colorName}</span> : null}
+      {fabricName ? <span className="badge badge-info">{fabricName}</span> : null}
+    </span>
+  )
+}
+
 const criarVarianteHistoricoBase = (
   item: DistribuicaoHistoricoResponse
 ): DistribuicaoVariante => ({
@@ -390,6 +426,8 @@ function HistoricoDistribuicao(): React.JSX.Element {
                   const groupSelectedIds = groupItems.filter(i => selectedIds.has(i.id)).map(i => i.id)
                   const allSelected = groupItems.every(i => selectedIds.has(i.id))
                   const someSelected = groupItems.some(i => selectedIds.has(i.id))
+                  const groupColorNames = extrairRotulosUnicos(groupItems.map((item) => item.color_name))
+                  const groupFabricNames = extrairRotulosUnicos(groupItems.map((item) => item.fabric_name))
 
                   return (
                     <React.Fragment key={`group-${gid}`}>
@@ -403,10 +441,17 @@ function HistoricoDistribuicao(): React.JSX.Element {
                               <strong className="group-risco-nome">{groupItems[0].nome_arquivo_risco}</strong>
                               <span className="group-data-text">{formatarData(groupItems[0].data_criacao)}</span>
                               <span className="group-cor-badges">
-                                {groupItems.map((i, idx) => i.color_name ? (
-                                  <span key={idx} className="badge badge-secondary group-cor-badge">{i.color_name}</span>
-                                ) : null)}
+                                {groupColorNames.map((colorName) => (
+                                  <span key={colorName} className="badge badge-secondary group-cor-badge">{colorName}</span>
+                                ))}
                               </span>
+                              {groupFabricNames.length > 0 && (
+                                <span className="group-fabric-badges">
+                                  {groupFabricNames.map((fabricName) => (
+                                    <span key={fabricName} className="badge badge-info group-fabric-badge">{fabricName}</span>
+                                  ))}
+                                </span>
+                              )}
                               <span className="group-count-label">{groupItems.length} cores</span>
                             </div>
                             {/* Lado direito: ações (stopPropagation para não colapsar) */}
@@ -456,11 +501,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
                             </div>
                           </td>
                           <td className="arquivo-cell">
-                            {item.color_name && (
-                              <span className="badge badge-secondary" style={{ marginRight: 6, fontSize: '0.7em', verticalAlign: 'middle' }}>
-                                {item.color_name}
-                              </span>
-                            )}
+                            {renderBadgesDistribuicao(item)}
                             {item.nome_arquivo_risco}
                           </td>
                           <td>{formatarData(item.data_criacao)}</td>
@@ -530,12 +571,8 @@ function HistoricoDistribuicao(): React.JSX.Element {
                   <tr key={item.id}>
                     <td>{item.id}</td>
                     <td className="arquivo-cell">
+                      {renderBadgesDistribuicao(item)}
                       {item.nome_arquivo_risco}
-                      {item.color_name && (
-                        <span className="badge badge-secondary" style={{ marginLeft: 6, fontSize: '0.7em', verticalAlign: 'middle' }}>
-                          {item.color_name}
-                        </span>
-                      )}
                     </td>
                     <td>{formatarData(item.data_criacao)}</td>
                     <td>{formatKg(item.kg_disponivel_inicial)}</td>

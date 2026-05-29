@@ -67,6 +67,7 @@ class DistribuicaoHistoricoCreate(BaseModel):
         description="Resumo consolidado final quando a sobra foi aplicada"
     )
     color_name: Optional[str] = Field(None, description="Nome da cor distribuída (ex: 'branco', 'azul')")
+    fabric_name: Optional[str] = Field(None, description="Nome do tecido informado para a distribuição")
     group_id: Optional[str] = Field(None, description="UUID da sessão de salvar, igual para todas as cores do mesmo lote")
 
 
@@ -102,6 +103,7 @@ class DistribuicaoHistoricoResponse(BaseModel):
     variantes: list[DistribuicaoVariante] = Field(default_factory=list)
     consolidado_final: Optional[DistribuicaoResumoConsolidado] = None
     color_name: Optional[str] = None
+    fabric_name: Optional[str] = None
     group_id: Optional[str] = None
 
     # Metadata
@@ -122,5 +124,6 @@ class DistribuicaoHistoricoListItem(BaseModel):
     selected_strategy: Literal['base_only', 'base_plus_surplus'] = 'base_only'
     has_surplus_variant: bool = False
     color_name: Optional[str] = None
+    fabric_name: Optional[str] = None
     group_id: Optional[str] = None
     data_criacao: datetime

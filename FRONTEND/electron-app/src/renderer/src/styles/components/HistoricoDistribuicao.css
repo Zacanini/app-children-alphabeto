@@ -68,9 +68,33 @@
   flex-shrink: 0;
 }
 
+.group-fabric-badges {
+  display: flex;
+  gap: 4px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+
 .group-cor-badge {
   font-size: 0.68rem !important;
   padding: 0.15rem 0.4rem !important;
+}
+
+.group-fabric-badge {
+  font-size: 0.68rem !important;
+  padding: 0.15rem 0.4rem !important;
+}
+
+.arquivo-cell-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.arquivo-cell-badges .badge {
+  font-size: 0.7em;
 }
 
 .group-count-label {

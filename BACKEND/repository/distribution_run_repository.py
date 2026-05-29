@@ -1,6 +1,7 @@
 """Repositório relacional do histórico de distribuições."""
 
 import sqlite3
+from unicodedata import normalize as unicode_normalize
 from datetime import datetime
 from typing import Dict, Iterable, List, Optional, Literal, cast
 
@@ -138,6 +139,14 @@ class DistributionRunRepository:
                 conn.execute(
                     "ALTER TABLE distribution_run ADD COLUMN color_name TEXT"
                 )
+            if "fabric_name" not in existing_columns:
+                conn.execute(
+                    "ALTER TABLE distribution_run ADD COLUMN fabric_name TEXT"
+                )
+            if "fabric_name_normalized" not in existing_columns:
+                conn.execute(
+                    "ALTER TABLE distribution_run ADD COLUMN fabric_name_normalized TEXT"
+                )
             if "group_id" not in existing_columns:
                 conn.execute(
                     "ALTER TABLE distribution_run ADD COLUMN group_id TEXT"
@@ -146,8 +155,38 @@ class DistributionRunRepository:
                     "CREATE INDEX IF NOT EXISTS idx_distribution_run_group_id ON distribution_run(group_id)"
                 )
 
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_distribution_run_fabric_name_normalized ON distribution_run(fabric_name_normalized)"
+            )
+            conn.execute(
+                "UPDATE distribution_run SET fabric_name = TRIM(fabric_name) WHERE fabric_name IS NOT NULL"
+            )
+            conn.execute(
+                "UPDATE distribution_run SET fabric_name = NULL WHERE fabric_name = ''"
+            )
+            conn.execute(
+                "UPDATE distribution_run SET fabric_name_normalized = LOWER(fabric_name) "
+                "WHERE fabric_name IS NOT NULL AND (fabric_name_normalized IS NULL OR fabric_name_normalized = '')"
+            )
+
             conn.executescript(VARIANT_SCHEMA_SQL)
             conn.commit()
+
+    @staticmethod
+    def _sanitize_fabric_name(value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+
+        sanitized = value.strip()
+        return sanitized or None
+
+    @classmethod
+    def _normalize_fabric_name(cls, value: Optional[str]) -> Optional[str]:
+        sanitized = cls._sanitize_fabric_name(value)
+        if sanitized is None:
+            return None
+
+        return unicode_normalize('NFKC', sanitized).casefold()
 
     def criar_a_partir_de_response(
         self,
@@ -193,6 +232,8 @@ class DistributionRunRepository:
             dados.tem_pagina_dupla,
             dados.riscos_detalhados,
         )
+        fabric_name = self._sanitize_fabric_name(dados.fabric_name)
+        fabric_name_normalized = self._normalize_fabric_name(dados.fabric_name)
         page_id_map = self._buscar_page_id_map(dados.risco_corte_id)
         variantes = self._normalizar_variantes_create(dados)
 
@@ -203,8 +244,8 @@ class DistributionRunRepository:
                     loss_kg, adjusted_kg, used_kg, remaining_kg,
                     total_sheets, is_feasible, utilization_percent,
                     adjustment_type, calculation_mode, selected_strategy,
-                    has_surplus_variant, color_name, group_id, created_at
-                ) VALUES (?, ?, NULL, 1.0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    has_surplus_variant, color_name, fabric_name, fabric_name_normalized, group_id, created_at
+                ) VALUES (?, ?, NULL, 1.0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     dados.risco_corte_id,
                     dados.kg_disponivel_inicial,
@@ -220,6 +261,8 @@ class DistributionRunRepository:
                     dados.selected_strategy,
                     1 if dados.has_surplus_variant else 0,
                     dados.color_name,
+                    fabric_name,
+                    fabric_name_normalized,
                     dados.group_id,
                     agora,
                 ),
@@ -680,6 +723,7 @@ class DistributionRunRepository:
             selected_strategy=row['selected_strategy'] or 'base_only',
             has_surplus_variant=bool(row['has_surplus_variant']),
             color_name=row['color_name'] if 'color_name' in row.keys() else None,
+            fabric_name=row['fabric_name'] if 'fabric_name' in row.keys() else None,
             group_id=row['group_id'] if 'group_id' in row.keys() else None,
             data_criacao=datetime.fromisoformat(row['created_at']),
         )
@@ -764,6 +808,7 @@ class DistributionRunRepository:
             variantes=variantes,
             consolidado_final=consolidado_final,
             color_name=row['color_name'] if 'color_name' in row.keys() else None,
+            fabric_name=row['fabric_name'] if 'fabric_name' in row.keys() else None,
             group_id=row['group_id'] if 'group_id' in row.keys() else None,
             data_criacao=datetime.fromisoformat(row['created_at']),
         )
@@ -1049,6 +1094,7 @@ class DistributionRunRepository:
             variantes=[variante_base],
             consolidado_final=None,
             color_name=row['color_name'] if 'color_name' in row.keys() else None,
+            fabric_name=row['fabric_name'] if 'fabric_name' in row.keys() else None,
             group_id=row['group_id'] if 'group_id' in row.keys() else None,
             data_criacao=datetime.fromisoformat(row['created_at']),
         )

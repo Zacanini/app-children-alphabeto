@@ -423,6 +423,7 @@ export function useDebrumCalculo(): UseDebrumCalculoReturn {
       const campos = [
         item.nome_arquivo_risco,
         item.color_name ?? '',
+        item.fabric_name ?? '',
         `${item.kg_disponivel_inicial}`,
         `${item.kg_gasto}`,
         `${item.total_chapas}`,

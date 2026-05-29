@@ -177,6 +177,8 @@ CREATE TABLE IF NOT EXISTS distribution_run (
     selected_strategy    TEXT NOT NULL DEFAULT 'base_only', -- 'base_only' | 'base_plus_surplus'
     has_surplus_variant  INTEGER NOT NULL DEFAULT 0,
     color_name           TEXT,                              -- nome da cor (ex: 'branco', 'azul')
+    fabric_name          TEXT,                              -- nome exibivel do tecido informado pelo operador
+    fabric_name_normalized TEXT,                            -- chave normalizada para agrupamento case-insensitive
     group_id             TEXT,                              -- UUID da sessao de salvar, igual para todas as cores do mesmo lote
     created_at           TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (risk_cut_id) REFERENCES risk_cut(id)
@@ -338,3 +340,6 @@ CREATE INDEX IF NOT EXISTS idx_distribution_run_page_alloc_run
 
 CREATE INDEX IF NOT EXISTS idx_distribution_run_page_alloc_page
     ON distribution_run_page_allocation(risk_cut_page_id);
+
+CREATE INDEX IF NOT EXISTS idx_distribution_run_fabric_name_normalized
+    ON distribution_run(fabric_name_normalized);

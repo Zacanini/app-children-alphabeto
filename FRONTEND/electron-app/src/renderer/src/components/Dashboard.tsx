@@ -7,6 +7,7 @@ import HistoricoRiscos from './HistoricoRiscos'
 import HistoricoDistribuicao from './HistoricoDistribuicao'
 import Distribuicao from './Distribuicao'
 import Debrum from './debrum/Debrum'
+import DashboardHome from './dashboard/DashboardHome'
 import ThemeToggle from './ThemeToggle'
 import logoSvg from '../assets/logo.svg'
 import '../styles/components/Dashboard.css'
@@ -189,80 +190,7 @@ function Dashboard(): React.JSX.Element {
           <div className="content-scroll">
             {/* View: Dashboard */}
             {activeView === 'dashboard' && (
-              <>
-                <div className="dashboard-grid">
-                  <div className="card">
-                    <div className="card-header">
-                      <h3 className="card-title">Bem-vindo!</h3>
-                      <span className="status-badge info">Ativo</span>
-                    </div>
-                    <div className="card-body">
-                      <p>
-                        Olá, <strong>{user?.username}</strong>! 👋
-                      </p>
-                      <p style={{ marginTop: 'var(--spacing-sm)', fontSize: 'var(--font-size-xs)' }}>
-                        ID: {user?.id}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="card">
-                    <div className="card-header">
-                      <h3 className="card-title">Status do Sistema</h3>
-                    </div>
-                    <div className="card-body">
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--spacing-sm)' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span>Autenticação:</span>
-                          <span className="status-badge success">✓ Ativa</span>
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span>Backend:</span>
-                          <span className="status-badge success">✓ Conectado</span>
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span>Sessão:</span>
-                          <span className="status-badge success">✓ Válida</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="card">
-                    <div className="card-header">
-                      <h3 className="card-title">Recursos</h3>
-                    </div>
-                    <div className="card-body">
-                      <ul style={{ listStyle: 'none', padding: 0, lineHeight: 1.8 }}>
-                        <li>✅ Sistema JWT</li>
-                        <li>✅ Tema Dark/Light</li>
-                        <li>✅ Cálculo Peso Médio</li>
-                        <li>✅ Distribuição de Tecido</li>
-                        <li>✅ Layout Desktop</li>
-                      </ul>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="card">
-                  <div className="card-header">
-                    <h3 className="card-title">Atalhos Rápidos</h3>
-                  </div>
-                  <div className="card-body">
-                    <div style={{ display: 'flex', gap: 'var(--spacing-sm)', flexWrap: 'wrap' }}>
-                      <button className="btn btn-primary" onClick={() => setActiveView('calculo-medio')}>
-                        📊 Calcular Peso Médio
-                      </button>
-                      <button className="btn btn-secondary" onClick={() => setActiveView('historico')}>
-                        📋 Ver Histórico
-                      </button>
-                      <button className="btn btn-secondary" onClick={() => setActiveView('distribuicao')}>
-                        📦 Distribuição
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </>
+              <DashboardHome onNavigate={setActiveView} />
             )}
 
             {/* View: Cálculo Médio por Peça */}

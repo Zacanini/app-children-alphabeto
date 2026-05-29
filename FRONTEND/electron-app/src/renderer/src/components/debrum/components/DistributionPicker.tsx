@@ -23,6 +23,16 @@ function formatarDataCurta(iso: string): string {
   })
 }
 
+function formatarTituloDistribuicao(item: DistribuicaoHistoricoListItem): string {
+  return item.color_name?.trim()
+    ? `${item.color_name} • Distribuição #${item.id}`
+    : `Distribuição #${item.id}`
+}
+
+function formatarResumoTecido(item: DistribuicaoHistoricoListItem): string | null {
+  return item.fabric_name?.trim() ? `Tecido: ${item.fabric_name.trim()}` : null
+}
+
 export function DistributionPicker({
   distribuicoesDisponiveis,
   distribuicaoSelecionada,
@@ -75,16 +85,15 @@ export function DistributionPicker({
             {distribuicaoSelecionada && identificacaoRisco ? (
               <>
                 <span className="risk-picker-kicker">Distribuição vinculada</span>
-                <strong className="risk-picker-title">
-                  {distribuicaoSelecionada.color_name?.trim()
-                    ? `${distribuicaoSelecionada.color_name} • #${distribuicaoSelecionada.id}`
-                    : `Distribuição #${distribuicaoSelecionada.id}`}
-                </strong>
+                <strong className="risk-picker-title">{formatarTituloDistribuicao(distribuicaoSelecionada)}</strong>
                 <span className="risk-picker-subtitle">
                   {identificacaoRisco.arquivo}
                   {identificacaoRisco.referencia ? ` • ${identificacaoRisco.referencia}` : ''}
                 </span>
                 <div className="risk-picker-meta">
+                  {formatarResumoTecido(distribuicaoSelecionada) ? (
+                    <span className="risk-chip">{formatarResumoTecido(distribuicaoSelecionada)}</span>
+                  ) : null}
                   <span className="risk-chip">{distribuicaoSelecionada.kg_disponivel_inicial} kg</span>
                   <span className="risk-chip">{distribuicaoSelecionada.total_chapas} chapas</span>
                   <span
@@ -123,7 +132,7 @@ export function DistributionPicker({
                 type="text"
                 value={distributionSearch}
                 onChange={event => setDistributionSearch(event.target.value)}
-                placeholder="Buscar por cor, risco, chapas, kg ou status"
+                placeholder="Buscar por cor, tecido, risco, chapas, kg ou status"
                 className="form-control risk-picker-search"
                 autoFocus
               />
@@ -157,11 +166,7 @@ export function DistributionPicker({
                     >
                       <div className="risk-option-main">
                         <div className="risk-option-header">
-                          <strong className="risk-option-title">
-                            {item.color_name?.trim()
-                              ? `${item.color_name} • Distribuição #${item.id}`
-                              : `Distribuição #${item.id}`}
-                          </strong>
+                          <strong className="risk-option-title">{formatarTituloDistribuicao(item)}</strong>
                           {isSelected && <span className="risk-option-badge">Selecionada</span>}
                         </div>
                         <span className="risk-option-subtitle">
@@ -169,6 +174,9 @@ export function DistributionPicker({
                           {identificacao.referencia ? ` • ${identificacao.referencia}` : ''}
                         </span>
                         <div className="risk-option-meta">
+                          {formatarResumoTecido(item) ? (
+                            <span className="risk-chip">{formatarResumoTecido(item)}</span>
+                          ) : null}
                           <span className="risk-chip">{item.kg_disponivel_inicial} kg</span>
                           <span className="risk-chip">{item.total_chapas} chapas</span>
                           <span className="risk-chip muted">{formatarDataCurta(item.data_criacao)}</span>

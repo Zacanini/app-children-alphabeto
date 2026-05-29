@@ -34,6 +34,7 @@ export function DemandaBlocoCard({
           <span className="bloco-distribuicao-kicker">Demanda {index}</span>
           <h3>{bloco.nome.trim() || `Cor ${index}`}</h3>
           <p>{montarNomeFinal(bloco.nome, nomeRisco)}</p>
+          {bloco.nomeTecido.trim() ? <p>Tecido: {bloco.nomeTecido.trim()}</p> : null}
         </div>
 
         <div className="demanda-bloco-resumo">
