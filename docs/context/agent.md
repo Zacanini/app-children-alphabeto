@@ -1,187 +1,129 @@
-IDEIAS ALPHABETO
-Antes >> Hoje em dia o Paulo tem que pegar pagina por pagina e fazer o calculo de cada uma , uma por uma , e ir vendo aos poucos quantas peças ele vai conseguir fazer com o tecido disponivel . 
-Agora 
- Depois >>  Agora , seria mais eficiente e MUITO mais rapido. Ele teria apenas que imputar o pdf com todos os cortes , o sistema leria as informaçoes necessaria , faria todo calculo e retornaria pra ele a informaçao de quantas peças ele teria naquele corte de todas as paginas , depois ele só iria  informar quanto de tecido ele tem , e quantas peças de tamanho X ele precisa , e entao o sistema termina de calcular.
+# Contexto do Agente — Alphabeto SGRC
 
-Linguagens e Bibliotecas:
--O projeto será feito em Python , por sua alta eficiência em calculos e suas bibliotecas especialisats em ler pdfs;
--A biblioteca que sera usada para ler os pdfs , ou sera a PyMuPDF ou pdfplumber
-•	A logica sera semehante a essa:
+> Atualizado em 2026-06-11 com base no código atual e na documentação em `docs/`.
+> Nome do produto: **Alphabeto SGRC** — Sistema de Gestão de Risco, Corte e Distribuição.
+> Obs.: o nome do repositório ("app-children-alphabeto") e o título da API ("alfabetização infantil") são legados — o sistema é de **produção têxtil** (marca de roupa infantil Alphabeto).
 
-1.	Definir uma "caixa" (bounding box) usando coordenadas (ex: "quero tudo que está entre o X=100, Y=200 e o X=150, Y=210").
-2.	Instruir a biblioteca a ler apenas o texto dentro dessa caixa em cada página.
-3.	Uma ressalva importante: Isso funciona perfeitamente se os PDFs forem baseados em texto (ou seja, o texto pode ser selecionado com o mouse).
-•	E se o PDF for uma imagem (escaneado)? Nesse caso, você ainda pode usar Python, mas precisará de um passo a mais: OCR (Reconhecimento Óptico de Caracteres). A biblioteca mais comum para isso é a pytesseract (que usa a ferramenta Tesseract do Google). Ela "lê" a imagem da página e a transforma em texto, que você pode então processar.
+## 1. Arquitetura geral
 
-Após extrair os dados do pdf , para telos como valores manipulaveis e pra poder salva-los em um bd , o passo será mais ou menos esse:
+Aplicação desktop offline composta por dois processos:
 
-1.	Extração: O dado extraído do PDF virá sempre como uma string (texto). Por exemplo: "R$ 1.234,50".
-2.	Limpeza: Você usará funções de string do Python para limpar esse dado (remover "R$", espaços, trocar a vírgula por ponto). Ex: .replace("R$ ", "").replace(".", "").replace(",", "."). O resultado seria "1234.50".
-3.	Conversão: Você converterá a string limpa para um número (int para inteiros ou, mais provavelmente, float para números com decimais). Ex: valor = float("1234.50").
-4.	Cálculo: Agora que valor é um número, você pode fazer qualquer conta matemática com ele (somar, subtrair, multiplicar, etc.).
+```
+FRONTEND/electron-app (Electron + React + TypeScript + Vite)
+        │  HTTP (axios, baseURL http://localhost:8000, JWT Bearer)
+        ▼
+BACKEND (Python + FastAPI + Uvicorn, porta 8000)
+        │  sqlite3 (sem ORM)
+        ▼
+SQLite local (schema v2 normalizado em BACKEND/database/schema.sql)
+```
 
-1. Back-end (O Cérebro em Python)
-O trabalho dele é rodar em localhost, receber um PDF, processá-lo e falar com o banco na nuvem.
-•	Framework de API: FastAPI
-o	Por quê? É extremamente rápido, moderno, fácil de aprender (usa type hints do Python) e cria automaticamente uma documentação da sua API (o que ajuda você mesmo a testar o back-end antes de ligar o front).
-•	Servidor da API: Uvicorn
-o	Por quê? É o servidor ASGI (assíncrono) padrão para rodar o FastAPI. Você vai rodar com um comando como uvicorn main:app --reload.
-•	Leitura do PDF: PyMuPDF (fitz)
-o	Por quê? É a biblioteca mais performática para extração de dados, especialmente se você sabe a posição exata ("bounding box") dos dados na página. Se você achar complicado, uma alternativa excelente e mais "alto nível" é a pdfplumber.
-•	Conexão com PostgreSQL: SQLAlchemy
-o	Por quê? É o ORM (Object-Relational Mapper) mais completo e robusto do Python. Ele facilita a criação de tabelas (models) e a comunicação com o banco de forma segura, sem você precisar escrever SQL puro (embora você possa, se quiser).
-•	CORS: fastapi.middleware.cors
-o	Por quê? Essencial. Seu React (ex: localhost:3000) estará em uma porta diferente do seu Python (ex: localhost:8000). O navegador bloquearia as requisições por segurança (CORS). Essa lib do FastAPI permite que você libere a comunicação entre eles.
-2. Front-end (A Interface em React)
-O trabalho dele é ser a interface (GUI), rodar dentro do Electron e fazer requisições HTTP para o seu back-end Python local.
-•	Build Tool: Vite
-o	Por quê? É o sucessor espiritual do create-react-app. É incrivelmente mais rápido para iniciar e para atualizar (Hot Reloading). Use npm create vite@latest my-app --template react.
-•	Comunicação HTTP: Axios
-o	Por quê? É mais robusto e fácil de usar do que o fetch nativo para lidar com requisições de API, tratar erros, definir headers, etc.
-•	Biblioteca de UI: MUI (Material-UI) ou TailwindCSS
-o	Por quê? Você quer uma interface "bonita" e rápida.
-	MUI: Te dá componentes prontos (botões, tabelas, inputs) com um design excelente. Ótimo para apps de "dashboard" e formulários.
-	Tailwind: Te dá "classes utilitárias" para você construir seu próprio design. É mais flexível, mas dá um pouco mais de trabalho inicial.
-3. Empacotador Desktop (A "Cola")
-O trabalho dele é juntar tudo: iniciar o servidor Python, abrir uma janela e carregar seu app React nela.
-•	Wrapper Desktop: Electron
-o	Por quê? É a solução mais madura e que você já conhece (baseada em Node.js/Chromium) para empacotar uma aplicação web (seu React).
-•	Empacotador Python: PyInstaller
-o	Por quê? Você não pode pedir ao seu cliente para instalar o Python, FastAPI, PyMuPDF, etc. O PyInstaller pega todo o seu back-end Python e "compila" em um único arquivo executável (.exe no Windows, por exemplo).
-•	Iniciador de Processo (do Electron): child_process (módulo nativo do Node.js)
-o	Por quê? Esse é o "pulo do gato". O seu processo principal do Electron (main.js) usará a função spawn do child_process para iniciar o seu executável Python (feito com o PyInstaller) em segundo plano assim que o app abrir.
-4. Banco de Dados (Nuvem)
-•	Provedor: Supabase
-o	Por quê? Como já conversamos, ele te dá um banco PostgreSQL hospedado, tem um plano gratuito generoso e você já tem familiaridade com ele. Perfeito para este caso.
-________________________________________
-Resumo do Fluxo de Trabalho (em Produção)
-1.	O usuário dá dois cliques no seu aplicativo (instalador feito com Electron).
-2.	O processo principal do Electron (main.js) é iniciado.
-3.	O Electron usa o child_process para executar o backend.exe (seu app FastAPI/PyMuPDF compilado com PyInstaller) silenciosamente.
-4.	O backend.exe sobe um servidor em, digamos, localhost:8000.
-5.	O Electron abre a janela principal e carrega seu app React (o index.html do build do Vite).
-6.	O usuário clica em "Processar PDF" no seu app React.
-7.	O React (via Axios) faz um POST para http://localhost:8000/processar com o arquivo.
-8.	O back-end Python (FastAPI) recebe, usa o PyMuPDF para extrair os dados, faz os cálculos, e salva os resultados no Supabase (via SQLAlchemy).
-9.	O back-end responde ao React com {"status": "sucesso"}.
-10.	O React exibe uma mensagem de sucesso. Em outra tela, ele pode fazer um GET no back-end para buscar e exibir os dados processados que agora estão no Supabase.
- 
-Como ligar o front e back end:
-Eles não se conectam "diretamente" (o React não importa um arquivo Python). Eles são dois processos completamente separados que se comunicam pela rede local (localhost), usando requisições HTTP (API).
-Sua estrutura de pastas está perfeita. É exatamente assim que eu aconselho organizar.
-1. Estrutura de Pastas Recomendada
-Sua ideia está correta. Vamos apenas nomear o que cada pasta é:
-app-cliente/
-├── frontend/
-│   ├── src/
-│   │   ├── main/       <-- Código do Electron (Processo Principal)
-│   │   ├── preload/
-│   │   └── renderer/   <-- SEU CÓDIGO REACT (Interface)
-│   ├── package.json    <-- Projeto Node.js/Electron/React
-│   └── ...
-│
-└── backend/
-    ├── main.py         <-- Seu servidor Python (FastAPI/Flask)
-    ├── requirements.txt  <-- As libs do Python (PyMuPDF, FastAPI, SQLAlchemy...)
-    └── ...
-2. Como Fazer a "Conexão" (Em Desenvolvimento)
-No seu dia-a-dia, você precisará de dois terminais abertos:
-1.	Terminal 1 (Back-end):
-Bash
-cd app-cliente/backend
-# Inicia o servidor Python (ex: com FastAPI/Uvicorn)
-uvicorn main:app --reload --port 8000
-Seu back-end agora está rodando em http://localhost:8000.
-2.	Terminal 2 (Front-end):
-Bash
-cd app-cliente/frontend
-# Inicia o app React + Electron
-npm run dev
-Seu app Electron abre, e o React está rodando em http://localhost:5173 (ou outra porta).
-3.	A "Conexão": No seu código React (ex: frontend/src/renderer/src/App.jsx), você usa o Axios para chamar o back-end:
-JavaScript
-import axios from 'axios';
+- **Produção**: o backend é empacotado com PyInstaller (`alphabeto_backend.exe`), copiado para `FRONTEND/electron-app/resources/backend/` e iniciado pelo processo main do Electron via `spawn` (`src/main/index.ts`). O Electron faz polling em `/health` (timeout 30s) antes de abrir a janela e mata o processo no encerramento (`taskkill /T /F` no Windows). O banco fica no `userData` do app (env `APP_CHILDREN_USER_DATA_DIR`).
+- **Desenvolvimento**: `npm run dev` usa `SKIP_BACKEND=true` (backend manual via uvicorn); `npm run dev:full` sobe o exe empacotado.
+- O schema é aplicado de forma idempotente no startup do FastAPI (`utils/database_bootstrap.initialize_database`, via lifespan).
 
-function handleProcessPDF() {
-  // O React (em localhost:5173) chama o Python (em localhost:8000)
-  axios.post('http://localhost:8000/processar-pdf', formData)
-    .then(response => {
-      console.log(response.data);
-    })
-    .catch(error => {
-      console.error("Erro ao falar com o backend!", error);
-    });
-}
-⚠️ PONTO CRÍTICO (CORS): O seu back-end Python (localhost:8000) DEVE permitir requisições do seu front-end (localhost:5173). No FastAPI, isso é muito simples de adicionar no seu main.py:
-Python
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+## 2. Backend — organização (camadas)
 
-app = FastAPI()
+```
+BACKEND/
+├── main.py                  # FastAPI, CORS, /health, /upload-pdf
+├── routes/routes.py         # registra os routers
+├── controllers/             # camada HTTP (auth, dashboard, risco_corte, distribuicao, debrum)
+├── services/                # regras de negócio
+├── repository/              # acesso a dados (sqlite3 puro, padrão Repository)
+├── models/                  # Pydantic (request/response) + models/domain (entidades de domínio)
+├── database/schema.sql      # schema v2 normalizado + migrate_v1_to_v2.py
+├── middlewares/             # auth JWT (get_current_user)
+├── utils/                   # paths (dev vs PyInstaller), bootstrap do BD, text_parser (NTP)
+└── test_*.py                # testes pytest na raiz do BACKEND
+```
 
-# Lista de origens permitidas
-origins = [
-    "http://localhost:5173",  # A porta padrão do Vite/React
-    "http://localhost"
-]
+Repositórios ativos (schema v2): `risk_cut_repository`, `distribution_run_repository`, `debrum_repository`, `dashboard_repository`.
+Legados (schema v1 com JSON embutido, não importados pelos controllers): `risco_corte_repository`, `distribuicao_historico_repository`. Há também `_deprecated/` no backend e no renderer.
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=origins,
-    allow_credentials=True,
-    allow_methods=["*"], # Permite todos os métodos (GET, POST, etc)
-    allow_headers=["*"], # Permite todos os cabeçalhos
-)
+### Endpoints principais
 
-@app.post("/processar-pdf")
-async def processar():
-    # ... sua lógica de ler o PDF aqui ...
-    return {"status": "PDF processado com sucesso!"}
-3. Como Fazer a "Conexão" (Em Produção - Para o Cliente)
-Aqui está o "pulo do gato". O seu cliente não vai rodar dois terminais. O seu app Electron fará isso por ele.
-1.	Compilar o Back-end: Você usará o PyInstaller para transformar seu projeto Python inteiro em um único executável: backend.exe.
-2.	Copiar o .exe: Você vai copiar esse backend.exe para dentro do seu projeto frontend, em uma pasta que o Electron possa acessar (ex: frontend/resources/).
-3.	Iniciar o Back-end pelo Electron: Você vai editar o arquivo principal do Electron (frontend/src/main/index.js) para que, assim que o app Electron iniciar, ele também inicie o backend.exe em segundo plano.
-É um processo chamado "child process" (processo filho).
-JavaScript
-// Em: frontend/src/main/index.js
-import { app, BrowserWindow } from 'electron'
-import { join } from 'path'
-import { spawn } // Importa o 'spawn' do Node.js
+| Rota | Função |
+|---|---|
+| `POST /auth/login`, `GET /auth/me`, `POST /auth/verify` | Autenticação JWT (usuário fixo em memória `admin`/`admin123`, token sem expiração prática) |
+| `POST /upload-pdf/` | Extração do PDF de risco (PyMuPDF, bounding box); suporta exclusão de páginas e modo "apenas contar páginas" |
+| `POST /api/riscos-corte/calcular` e `/calcular-multiplos` | Cálculo do peso médio por peça (com Debrum integrado opcional); CRUD/histórico em `GET /`, `/historico`, `/{id}`, `/{id}/pdf`, `DELETE /{id}` |
+| `POST /distribuicao/calcular` e `/calcular-multiplas` | Motor de distribuição (multiplas = por cor/tecido); histórico em `/historico/*`; PDF anotado em `/historico/{id}/baixar-corte` e consolidado |
+| `POST/GET/DELETE /api/debrum` | Módulo Debrum independente |
+| `GET /api/dashboard/summary` | Métricas da home |
 
-let pythonProcess = null; // Variável para guardar o processo
+## 3. Banco de dados (schema v2)
 
-function createWindow() {
-  // --- INICIAR O PYTHON ---
-  // Caminho para o seu executável
-  const pythonExePath = join(app.getAppPath(), '..', 'resources', 'backend.exe')
-  
-  // 'spawn' inicia o processo
-  pythonProcess = spawn(pythonExePath)
-  
-  // Opcional: logar a saída do python no console do Electron
-  pythonProcess.stdout.on('data', (data) => {
-    console.log(`Log do Python: ${data}`);
-  });
-  // --- FIM DO CÓDIGO DO PYTHON ---
+Núcleo de risco:
+- `risk_cut` — cabeçalho (gramatura g/m², comprimento total, peso total, total de peças, `average_piece_weight_g`).
+- `risk_cut_file` — PDF original (base64 ou path, hash p/ deduplicação).
+- `risk_cut_page` — cada página do PDF (comprimento, largura, `rounded_length_cm = ceil(comprimento)+3`, flag `has_multi_size`, string NTP original p/ auditoria).
+- `risk_cut_page_size` — peças por chapa de cada tamanho na página.
+- `risk_cut_size_summary` — consolidação por tamanho; `risk_cut_calc_snapshot` — auditoria do cálculo.
 
+Núcleo de distribuição:
+- `distribution_run` — cada execução (kg inicial, rolos, tara, kg ajustado/usado/restante, viabilidade, estratégia `base_only|base_plus_surplus`, cor/tecido, `group_id` agrupa cores do mesmo lote).
+- `distribution_run_variant` (+`_size`, `_page_allocation`, `_page_allocation_size`) — variantes "base" e "surplus" com plano de chapas por página.
+- `distribution_run_size` / `distribution_run_page_allocation(_size)` — demanda×produção e alocação de chapas.
 
-  // ... (código padrão do electron-vite para criar a janela)
-  const mainWindow = new BrowserWindow({ ... })
-  mainWindow.loadURL(...)
-}
+Debrum:
+- `debrum_run` — histórico de cálculos (dimensões de placa/viés, rendimentos, `peso_unitario_tecnico_g`, `gramatura_por_peca_g`, FKs opcionais `risk_cut_id` e `distribution_run_id`, `source_context`).
+- `risk_cut_vies` / `risk_cut_debrum` — stubs reservados.
+- `coordinated_distribution(_risk)` — reservado p/ módulo futuro de distribuição coordenada por referência.
 
-app.whenReady().then(() => {
-  createWindow()
-})
+## 4. Módulos e regras de negócio
 
-// --- GARANTIR QUE O PYTHON FECHE JUNTO COM O APP ---
-app.on('will-quit', () => {
-  if (pythonProcess) {
-    pythonProcess.kill() // Mata o processo python
-    pythonProcess = null
-  }
-})
-Resumo: Sim, é simples. A sua estrutura de pastas está correta. A "conexão" é apenas uma requisição HTTP de React -> FastAPI. A única parte mais "avançada" é a configuração de produção, onde o Electron tem que iniciar o seu Python (.exe) automaticamente.
+### 4.1 Média do risco (peso médio por peça)
+Doc: `docs/LOGICA_CALCULOS.md` §1. Serviços: `pdf_extraction_service` + `risco_corte_service`.
+- Cada página do PDF: `comprimento_arredondado = ceil(comprimento) + 3 cm` (margem entre folhas).
+- `peso_total_kg = (Σ comprimentos / 100) × gramatura_g_m / 1000`.
+- `peso_médio_g = peso_total×1000 / total_peças`; **peso final = floor(média) + 1 g** (margem de segurança).
+- Páginas podem ser **simples** (1 tamanho) ou **duplas** (2+ tamanhos por chapa).
+- Pode incluir Debrum integrado (soma `peso_unitario_tecnico_g` arredondado ao peso médio).
 
+### 4.2 Distribuição
+Doc: `docs/LOGICA_CALCULOS.md` §2–6. Serviços: `distribuicao_service` + `alocador_riscos` (motor de alocação) + `models/domain/distribuicao_domain`.
+- Entrada: risco salvo + kg disponível + nº de rolos + demanda por tamanho.
+- **Tara**: `kg_ajustado = kg − rolos × (gramatura/1000)`; bloqueia se ≤ 0.
+- Método principal **consumo_folha**: kg por chapa calculado pela folha inteira; aloca páginas **duplas primeiro** (maior tamanho primeiro), depois simples. Fallback **media_global** quando o risco não tem dados de página (legado).
+- Se a demanda não cabe: **bisseção binária** acha o máximo de peças, e a grade é reduzida proporcionalmente via **Hamilton/Hare (maiores restos)**.
+- **Sobra**: opcionalmente uma 2ª rodada (`base_plus_surplus`) redistribui o kg restante; consolidado = base + sobra.
+- **Múltiplas cores/tecidos** (`/calcular-multiplas`): mesma referência distribuída independentemente por cor, agrupada por `group_id`/`fabric_name`.
+- Gera **PDF anotado** do plano de corte (`pdf_annotator_service`).
+- Tamanhos processados em ordem decrescente (numéricos 2..12; alfabéticos PP..XG).
 
+### 4.3 Debrum / Viés
+Doc: `docs/debrum/LOGICA_DEBRUM.md`. Serviços: `debrum_service` (matemática), `debrum_fechamento_service` (fechamento pós-distribuição).
+Distinção central entre duas grandezas:
+- **`peso_unitario_tecnico_g`** = `peso_placa_real_g / pecas_por_placa` — peso físico do debrum em 1 peça; é o que entra no peso médio da roupa. `peso_placa_real_g = altura_placa_real_m (1,35) × gramatura_linear_g_m`; `pecas_por_placa = floor(altura_placa 1,15 / largura_vies) × floor(largura_placa / comprimento_vies_peca)`.
+- **`gramatura_por_peca_g`** = `ceil(total_pecas/pecas_por_placa) × peso_placa_real_g / total_pecas` — rateio de consumo do lote/plano, só para auditoria (a conta antiga usava esse rateio na média e inflava o peso, derrubando a produção).
+
+Três contextos de uso:
+1. **Integrado à média** (`source_context = calculo_medio_mesmo_tecido`): salva `debrum_run` vinculado ao `risk_cut`, campos de lote pendentes.
+2. **Fechamento pós-distribuição**: ao salvar a distribuição, o backend resolve a produção real (prioridade: `consolidado_final.producao_plano_corte_total` → `variantes.producao_plano_corte` → variante base → `producao_plano_corte_tamanhos` → `producao_tamanhos`) e atualiza o `debrum_run` com `distribution_run_id` e o rateio real. Falha no fechamento **não** bloqueia o salvamento da distribuição.
+3. **Módulo independente** (`/api/debrum`): exibe os dois valores lado a lado.
+
+### 4.4 Dashboard
+`dashboard_service`/`dashboard_repository` → `GET /api/dashboard/summary`; métricas agregadas para a home (cards e barras em `components/dashboard/`).
+
+## 5. Frontend — organização (`FRONTEND/electron-app/src`)
+
+- `main/index.ts` — processo principal: spawn/healthcheck/kill do backend, janela, F12 DevTools.
+- `preload/` — bridge padrão electron-toolkit.
+- `renderer/src/`
+  - `components/` — telas: `Login`, `Dashboard`, `CalculoMedioPeca`, `Distribuicao`, `Debrum`, históricos; subpastas por módulo (`calculo-medio-peca/`, `distribuicao/`, `debrum/`, `dashboard/`) com `components/`, `hooks/`, `utils/`, `types`.
+  - `contexts/` — `AuthContext`, `RiscoCorteContext`, `DistribuicaoContext`.
+  - `services/` — `api.service.ts` (axios singleton, injeta JWT, baseURL `http://localhost:8000`) + serviços por módulo.
+  - `types/`, `styles/`, `utils/`.
+
+## 6. Módulos planejados (não implementados)
+
+Conforme `docs/SISTEMA_ALPHABETO_V2.md`: distribuição por cor (parcialmente entregue via `/calcular-multiplas`), viés/debrum (entregue), **meia malha** (modo `calculation_mode='length'` reservado no schema) e **distribuição coordenada por referência** (tabelas `coordinated_distribution*` reservadas).
+
+## 7. Inconsistências conhecidas
+
+- Naming legado: "children alphabeto / alfabetização infantil" em `main.py` e no nome do repo.
+- Autenticação com usuário fixo hardcoded (`admin`/`admin123`), `SECRET_KEY` placeholder no código e token sem expiração — adequado só para app desktop offline.
+- Repositórios/tabelas v1 (`risco_corte_repository`, `distribuicao_historico_repository`) ainda presentes e criam tabelas JSON legadas, mas não são usados pelos controllers; `migrate_v1_to_v2.py` cobre a migração.
+- Pastas `_deprecated/` no backend e no renderer e `.pytest_cache` versionados.
+- O modelo `DistribuicaoHistoricoResponse` (nomenclatura v1) ainda é o contrato usado pelo fluxo de histórico/fechamento do Debrum, embora a persistência seja v2.
