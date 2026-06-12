@@ -1453,6 +1453,52 @@
   gap: var(--spacing-md);
 }
 
+/* ── Sub-card de um debrum individual (peça pode ter vários) ── */
+.bloco-debrum-item {
+  margin-bottom: var(--spacing-md);
+  padding: var(--spacing-md);
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-color-light);
+  border-radius: var(--radius-md);
+}
+
+.bloco-debrum-item-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--spacing-sm);
+}
+
+.bloco-debrum-item-titulo {
+  font-weight: 600;
+  color: var(--text-primary);
+  font-size: 0.92rem;
+}
+
+.bloco-debrum-add {
+  margin-bottom: var(--spacing-sm);
+}
+
+.resultado-debrum-item + .resultado-debrum-item {
+  margin-top: var(--spacing-sm);
+  padding-top: var(--spacing-sm);
+  border-top: 1px dashed var(--border-color-light);
+}
+
+.resultado-debrum-titulo {
+  color: #e65100;
+}
+
+[data-theme="dark"] .resultado-debrum-titulo {
+  color: #ffab91;
+}
+
+.resultado-debrum-soma {
+  margin-top: var(--spacing-sm);
+  padding-top: var(--spacing-sm);
+  border-top: 1px solid var(--border-color-light);
+}
+
 .bloco-debrum-summary {
   margin-top: var(--spacing-sm);
 }

@@ -428,7 +428,10 @@ export function HistoricoDebrum({
                   <tr key={item.id}>
                     <td>
                       <div className="debrum-history-cell-main">
-                        <strong>#{item.id}</strong>
+                        <strong>
+                          #{item.id}
+                          {item.label ? ` — ${item.label}` : ''}
+                        </strong>
                         <span>{formatarData(item.created_at)}</span>
                         <div className="debrum-history-inline-badges">
                           <span className={`debrum-badge ${origem.badgeClassName}`}>

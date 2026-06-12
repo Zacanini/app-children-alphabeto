@@ -121,7 +121,10 @@ export function DebrumDetalheModal({
       <div className="debrum-modal-content" onClick={(event) => event.stopPropagation()}>
         <header className="debrum-modal-header">
           <div>
-            <span className="debrum-card-kicker">Cálculo salvo #{item.id}</span>
+            <span className="debrum-card-kicker">
+              Cálculo salvo #{item.id}
+              {item.label ? ` — ${item.label}` : ''}
+            </span>
             <h2>{titulo}</h2>
             <p>{dataFormatada}</p>
           </div>

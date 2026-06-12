@@ -23,7 +23,7 @@ from models.distribuicao_historico import (
     RiscoDetalhadoHistorico
 )
 from services.distribuicao_service import DistribuicaoService, get_distribuicao_service
-from services.debrum_fechamento_service import fechar_debrum_integrado_pos_distribuicao
+from services.debrum_fechamento_service import fechar_debruns_integrados_pos_distribuicao
 from services.pdf_annotator_service import (
     PdfAnnotatorService,
     PdfAnnotatorError,
@@ -274,7 +274,13 @@ async def salvar_distribuicao(
         resultado = distribuicao_historico_repo.criar(dados)
 
         try:
-            fechar_debrum_integrado_pos_distribuicao(resultado, debrum_repo)
+            fechados = fechar_debruns_integrados_pos_distribuicao(resultado, debrum_repo)
+            if fechados:
+                logger.info(
+                    "Debruns integrados fechados para distribuicao %s: %s",
+                    resultado.id,
+                    len(fechados),
+                )
         except Exception:
             logger.warning(
                 "Falha ao fechar Debrum integrado para distribuicao %s",

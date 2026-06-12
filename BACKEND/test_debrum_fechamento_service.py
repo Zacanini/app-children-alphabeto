@@ -14,6 +14,7 @@ from repository.debrum_repository import DEBRUM_SOURCE_CONTEXTO_FECHAMENTO_DISTR
 from services.debrum_fechamento_service import (
     DEBRUM_SOURCE_CONTEXTO_CALCULO_MEDIO,
     fechar_debrum_integrado_pos_distribuicao,
+    fechar_debruns_integrados_pos_distribuicao,
 )
 
 
@@ -26,6 +27,10 @@ class FakeDebrumRepository:
         if risk_cut_id == self.base_run.risk_cut_id and source_context == self.base_run.source_context:
             return self.base_run
         return None
+
+    def listar_por_risk_cut_id(self, risk_cut_id: int, source_context: str | None = None):
+        run = self.buscar_por_risk_cut_id(risk_cut_id, source_context)
+        return [run] if run else []
 
     def atualizar_fechamento_calculo_medio(self, debrum_id: int, dados):
         self.updated.append((debrum_id, dados))
@@ -54,6 +59,8 @@ class FakeDebrumRepository:
             distribution_run_id=dados.distribution_run_id,
             source_context=dados.source_context,
             observacoes=dados.observacoes,
+            label=dados.label,
+            display_order=dados.display_order,
             created_at=datetime.now().isoformat(),
         )
 
@@ -126,6 +133,50 @@ def test_fechamento_recalcula_rateio_com_producao_real_sem_mudar_peso_tecnico():
     assert resultado.peso_total_placas_g == pytest.approx(2025)
     assert resultado.gramatura_por_peca_g == pytest.approx(4.12)
     assert repository.updated[0][0] == 1
+
+
+class FakeDebrumRepositoryMultiplos(FakeDebrumRepository):
+    def __init__(self, runs: list[DebrumRunResponse]) -> None:
+        super().__init__(runs[0])
+        self.runs = runs
+
+    def listar_por_risk_cut_id(self, risk_cut_id: int, source_context: str | None = None):
+        return [
+            run for run in self.runs
+            if run.risk_cut_id == risk_cut_id and run.source_context == source_context
+        ]
+
+
+def test_fechamento_fecha_todos_os_debruns_do_risco_preservando_labels():
+    base = criar_debrum_integrado_base()
+    gola = base.model_copy(update={"id": 1, "label": "gola", "display_order": 0})
+    punho = base.model_copy(update={
+        "id": 2,
+        "label": "punho",
+        "display_order": 1,
+        "largura_vies_m": 0.05,
+        "comprimento_vies_peca_m": 0.55,
+        "tiras_por_placa": 23,
+        "pecas_por_tira": 2,
+        "pecas_por_placa": 46,
+    })
+    repository = FakeDebrumRepositoryMultiplos([gola, punho])
+
+    fechados = fechar_debruns_integrados_pos_distribuicao(criar_distribuicao(), repository)
+
+    assert len(fechados) == 2
+    assert [f.id for f in fechados] == [1, 2]
+    # Todos fecham com a MESMA produção real do plano
+    assert all(f.total_pecas == 492 for f in fechados)
+    assert all(f.distribution_run_id == 33 for f in fechados)
+    # Labels e ordem preservados após o UPDATE de fechamento
+    assert fechados[0].label == "gola"
+    assert fechados[1].label == "punho"
+    assert fechados[0].display_order == 0
+    assert fechados[1].display_order == 1
+    # Cada um mantém o próprio rateio (pecas_por_placa diferentes)
+    assert fechados[0].placas_para_consumo == 5    # ceil(492/102)
+    assert fechados[1].placas_para_consumo == 11   # ceil(492/46)
 
 
 def test_repositorio_absorve_fechamento_legado_no_registro_original(tmp_path):

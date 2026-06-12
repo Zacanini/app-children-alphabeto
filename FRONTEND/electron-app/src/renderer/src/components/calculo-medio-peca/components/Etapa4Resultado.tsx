@@ -51,43 +51,72 @@ function renderBreakdownPesos(calculos: CalculoIntermediario): React.JSX.Element
   )
 }
 
-function renderDebrumInfo(calculos: CalculoIntermediario): React.JSX.Element | null {
-  if (!calculos.debrum_integrado) return null
+/** Lista de debruns do cálculo, com fallback para o campo singular legado. */
+function getDebrunsIntegrados(calculos: CalculoIntermediario): CalculoIntermediario['debruns_integrados'] {
+  if (calculos.debruns_integrados && calculos.debruns_integrados.length > 0) {
+    return calculos.debruns_integrados
+  }
+  return calculos.debrum_integrado ? [calculos.debrum_integrado] : []
+}
 
-  const debrum = calculos.debrum_integrado
-  const gramaturaLinear = debrum.gramatura_linear_g_m ?? debrum.gramatura_vies_g_m2
-  const consumoFechado = debrum.placas_necessarias !== null && debrum.placas_para_consumo !== null
+function renderDebrumInfo(calculos: CalculoIntermediario): React.JSX.Element | null {
+  const debruns = getDebrunsIntegrados(calculos) ?? []
+  if (debruns.length === 0) return null
+
+  const somaTecnica = debruns.reduce((acc, d) => acc + (d.peso_unitario_tecnico_g ?? 0), 0)
 
   return (
     <div className="resultado-debrum-meta">
-      <p>
-        <strong>Placa:</strong> {formatNumber(debrum.altura_placa_m)} m operacional /{' '}
-        {formatNumber(debrum.altura_placa_real_m)} m consumo x {formatNumber(debrum.largura_placa_m)} m
-      </p>
-      <p>
-        <strong>Viés:</strong> {formatNumber(debrum.largura_vies_m, 3)} m x{' '}
-        {formatNumber(debrum.comprimento_vies_peca_m)} m/peça
-      </p>
-      <p>
-        <strong>Gramatura linear:</strong> {formatNumber(gramaturaLinear)} g/m
-      </p>
-      <p>
-        <strong>Peças por placa:</strong> {debrum.pecas_por_placa}{' '}
-        {consumoFechado
-          ? `(${formatNumber(debrum.placas_necessarias ?? 0)} exatas / ${debrum.placas_para_consumo} consumo)`
-          : '(aguardando distribuição)'}
-      </p>
-      <p>
-        <strong>Peso técnico:</strong> {formatNumber(debrum.peso_unitario_tecnico_g)} g/peça
-      </p>
-      {typeof debrum.gramatura_por_peca_g === 'number' && (
-        <p>
-          <strong>Rateio do lote:</strong> {formatNumber(debrum.gramatura_por_peca_g)} g/peça
-        </p>
-      )}
-      {typeof debrum.peso_total_placas_g === 'number' && (
-        <p>
-          <strong>Peso das placas:</strong> {formatNumber(debrum.peso_total_placas_g)} g
+      {debruns.map((debrum, idx) => {
+        const gramaturaLinear = debrum.gramatura_linear_g_m ?? debrum.gramatura_vies_g_m2
+        const consumoFechado =
+          debrum.placas_necessarias !== null && debrum.placas_para_consumo !== null
+        const titulo = debrum.nome || `Debrum ${idx + 1}`
+
+        return (
+          <div className="resultado-debrum-item" key={debrum.debrum_run_id ?? `debrum-${idx}`}>
+            {debruns.length > 1 && (
+              <p className="resultado-debrum-titulo">
+                <strong>{titulo}</strong>
+              </p>
+            )}
+            <p>
+              <strong>Placa:</strong> {formatNumber(debrum.altura_placa_m)} m operacional /{' '}
+              {formatNumber(debrum.altura_placa_real_m)} m consumo x {formatNumber(debrum.largura_placa_m)} m
+            </p>
+            <p>
+              <strong>Viés:</strong> {formatNumber(debrum.largura_vies_m, 3)} m x{' '}
+              {formatNumber(debrum.comprimento_vies_peca_m)} m/peça
+            </p>
+            <p>
+              <strong>Gramatura linear:</strong> {formatNumber(gramaturaLinear)} g/m
+            </p>
+            <p>
+              <strong>Peças por placa:</strong> {debrum.pecas_por_placa}{' '}
+              {consumoFechado
+                ? `(${formatNumber(debrum.placas_necessarias ?? 0)} exatas / ${debrum.placas_para_consumo} consumo)`
+                : '(aguardando distribuição)'}
+            </p>
+            <p>
+              <strong>Peso técnico:</strong> {formatNumber(debrum.peso_unitario_tecnico_g)} g/peça
+            </p>
+            {typeof debrum.gramatura_por_peca_g === 'number' && (
+              <p>
+                <strong>Rateio do lote:</strong> {formatNumber(debrum.gramatura_por_peca_g)} g/peça
+              </p>
+            )}
+            {typeof debrum.peso_total_placas_g === 'number' && (
+              <p>
+                <strong>Peso das placas:</strong> {formatNumber(debrum.peso_total_placas_g)} g
+              </p>
+            )}
+          </div>
+        )
+      })}
+      {debruns.length > 1 && (
+        <p className="resultado-debrum-soma">
+          <strong>Soma dos debruns:</strong> {formatNumber(somaTecnica)} g/peça → acréscimo de{' '}
+          <strong>+{Math.round(somaTecnica)} g</strong> na média (arredondado uma vez sobre o total)
         </p>
       )}
     </div>

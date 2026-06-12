@@ -1,6 +1,7 @@
 """Fechamento do Debrum integrado usando a producao real da distribuicao."""
 
-from typing import Optional
+import logging
+from typing import List, Optional
 
 from models.debrum import DebrumRunCreate, DebrumRunResponse
 from models.distribuicao_historico import DistribuicaoHistoricoResponse
@@ -9,6 +10,8 @@ from services.debrum_service import calcular_debrum
 
 
 DEBRUM_SOURCE_CONTEXTO_CALCULO_MEDIO = "calculo_medio_mesmo_tecido"
+
+logger = logging.getLogger(__name__)
 
 
 def _somar_quantidades(producao: Optional[dict[str, int]]) -> int:
@@ -55,24 +58,13 @@ def resolver_total_producao_real_distribuicao(
     return _somar_quantidades(distribuicao.producao_tamanhos), "producao_tamanhos"
 
 
-def fechar_debrum_integrado_pos_distribuicao(
+def _fechar_debrum_individual(
+    debrum_integrado: DebrumRunResponse,
     distribuicao: DistribuicaoHistoricoResponse,
+    total_producao_real: int,
+    origem_total: str,
     debrum_repository: DebrumRepository,
-) -> Optional[DebrumRunResponse]:
-    if not distribuicao.id:
-        raise ValueError("Fechamento de Debrum exige uma distribuicao salva com ID")
-
-    debrum_integrado = debrum_repository.buscar_por_risk_cut_id(
-        distribuicao.risco_corte_id,
-        source_context=DEBRUM_SOURCE_CONTEXTO_CALCULO_MEDIO,
-    )
-    if not debrum_integrado:
-        return None
-
-    total_producao_real, origem_total = resolver_total_producao_real_distribuicao(distribuicao)
-    if total_producao_real <= 0:
-        return None
-
+) -> DebrumRunResponse:
     dados = DebrumRunCreate(
         altura_placa_m=debrum_integrado.altura_placa_m,
         altura_placa_real_m=debrum_integrado.altura_placa_real_m,
@@ -86,6 +78,8 @@ def fechar_debrum_integrado_pos_distribuicao(
         distribution_run_id=distribuicao.id,
         source_context=DEBRUM_SOURCE_CONTEXTO_CALCULO_MEDIO,
         observacoes=f"Fechamento automatico pela distribuicao #{distribuicao.id}; total por {origem_total}.",
+        label=debrum_integrado.label,
+        display_order=debrum_integrado.display_order,
     )
     resultado = calcular_debrum(dados)
 
@@ -109,3 +103,56 @@ def fechar_debrum_integrado_pos_distribuicao(
         debrum_integrado.id,
         dados,
     )
+
+
+def fechar_debruns_integrados_pos_distribuicao(
+    distribuicao: DistribuicaoHistoricoResponse,
+    debrum_repository: DebrumRepository,
+) -> List[DebrumRunResponse]:
+    """Fecha TODOS os debruns integrados do risco com a producao real da distribuicao.
+
+    Cada debrum_run mantem suas proprias dimensoes (e portanto seu proprio rateio);
+    o total de pecas aplicado e o mesmo para todos. Falha em um debrum nao impede
+    o fechamento dos demais.
+    """
+    if not distribuicao.id:
+        raise ValueError("Fechamento de Debrum exige uma distribuicao salva com ID")
+
+    debruns_integrados = debrum_repository.listar_por_risk_cut_id(
+        distribuicao.risco_corte_id,
+        source_context=DEBRUM_SOURCE_CONTEXTO_CALCULO_MEDIO,
+    )
+    if not debruns_integrados:
+        return []
+
+    total_producao_real, origem_total = resolver_total_producao_real_distribuicao(distribuicao)
+    if total_producao_real <= 0:
+        return []
+
+    fechados: List[DebrumRunResponse] = []
+    for debrum_integrado in debruns_integrados:
+        try:
+            fechados.append(_fechar_debrum_individual(
+                debrum_integrado=debrum_integrado,
+                distribuicao=distribuicao,
+                total_producao_real=total_producao_real,
+                origem_total=origem_total,
+                debrum_repository=debrum_repository,
+            ))
+        except Exception:
+            logger.warning(
+                "Falha ao fechar Debrum #%s da distribuicao %s",
+                debrum_integrado.id,
+                distribuicao.id,
+                exc_info=True,
+            )
+    return fechados
+
+
+def fechar_debrum_integrado_pos_distribuicao(
+    distribuicao: DistribuicaoHistoricoResponse,
+    debrum_repository: DebrumRepository,
+) -> Optional[DebrumRunResponse]:
+    """Compatibilidade: fecha todos os debruns e retorna o primeiro fechado."""
+    fechados = fechar_debruns_integrados_pos_distribuicao(distribuicao, debrum_repository)
+    return fechados[0] if fechados else None

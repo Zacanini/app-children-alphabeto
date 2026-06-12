@@ -144,6 +144,18 @@ class DebrumIntegradoConfig(BaseModel):
     comprimento_vies_peca_m: float = Field(
         ..., gt=0, description="Comprimento de viés por peça em metros"
     )
+    nome: Optional[str] = Field(
+        default=None,
+        max_length=60,
+        description="Nome opcional do debrum quando a peça tem mais de um (ex: gola, punho)"
+    )
+
+    @validator('nome')
+    def normalizar_nome(cls, v):
+        if v is None:
+            return None
+        v = v.strip()
+        return v or None
 
 
 class DebrumIntegradoCalculo(BaseModel):
@@ -173,6 +185,16 @@ class DebrumIntegradoCalculo(BaseModel):
         default=None,
         description="ID do histórico de debrum integrado, quando já persistido"
     )
+    nome: Optional[str] = Field(
+        default=None,
+        max_length=60,
+        description="Nome do debrum (ex: gola, punho); fallback 'Debrum N' quando vazio"
+    )
+    display_order: int = Field(
+        default=0,
+        ge=0,
+        description="Ordem de exibição entre os debruns do mesmo risco"
+    )
 
 
 class CalculoIntermediario(BaseModel):
@@ -200,7 +222,11 @@ class CalculoIntermediario(BaseModel):
     )
     debrum_integrado: Optional[DebrumIntegradoCalculo] = Field(
         default=None,
-        description="Detalhes operacionais do debrum integrado quando o cálculo usa o mesmo tecido"
+        description="DEPRECATED: primeiro debrum da lista debruns_integrados (mantido por retrocompatibilidade)"
+    )
+    debruns_integrados: List[DebrumIntegradoCalculo] = Field(
+        default_factory=list,
+        description="Detalhes operacionais de todos os debruns integrados (mesmo tecido), em ordem de exibição"
     )
     paginas_excluidas_lista: List[int] = Field(
         default_factory=list,

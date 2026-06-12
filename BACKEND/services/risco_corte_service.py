@@ -53,11 +53,34 @@ class RiscoCorteService:
         self.repository = repository or RiskCutRepository()
         self.debrum_repository = debrum_repository or DebrumRepository()
 
+    @staticmethod
+    def _normalizar_configs_debrum(
+        debrum_integrado: Optional[DebrumIntegradoConfig],
+        debruns_integrados: Optional[List[DebrumIntegradoConfig]],
+    ) -> List[DebrumIntegradoConfig]:
+        """Unifica o campo legado singular e a lista nova em uma única lista."""
+        if debruns_integrados:
+            return list(debruns_integrados)
+        if debrum_integrado is not None:
+            return [debrum_integrado]
+        return []
+
+    @staticmethod
+    def _somar_peso_debrum(calculos: List[DebrumIntegradoCalculo]) -> Tuple[float, int]:
+        """Retorna (soma exibida com 2 casas, acréscimo inteiro = round da soma).
+
+        Regra de negócio: o arredondamento para gramas inteiras acontece UMA vez,
+        sobre a soma dos pesos técnicos — ex: 3,4 + 3,4 = 6,8 → +7g (e não 3+3=6g).
+        """
+        soma = sum(c.peso_unitario_tecnico_g or 0.0 for c in calculos)
+        return round(soma, 2), int(round(soma))
+
     def _calcular_debrum_integrado(
         self,
         gramatura_metro: float,
         quantidade_total_pecas: int,
         config: Optional[DebrumIntegradoConfig],
+        ordem: int = 0,
     ) -> Optional[DebrumIntegradoCalculo]:
         """Deriva o debrum do mesmo tecido a partir da gramatura do risco."""
         if config is None:
@@ -98,105 +121,134 @@ class RiscoCorteService:
             peso_unitario_tecnico_g=peso_unitario_tecnico_g,
             peso_total_placas_g=calculo_debrum["peso_total_placas_g"],
             gramatura_por_peca_g=gramatura_por_peca_g,
+            nome=config.nome or f"Debrum {ordem + 1}",
+            display_order=ordem,
         )
 
-    def _persistir_debrum_integrado(
+    def _calcular_debruns_integrados(
+        self,
+        gramatura_metro: float,
+        quantidade_total_pecas: int,
+        configs: List[DebrumIntegradoConfig],
+    ) -> List[DebrumIntegradoCalculo]:
+        """Calcula todos os debruns integrados da peça, preservando a ordem informada."""
+        calculos: List[DebrumIntegradoCalculo] = []
+        for ordem, config in enumerate(configs):
+            calculo = self._calcular_debrum_integrado(
+                gramatura_metro=gramatura_metro,
+                quantidade_total_pecas=quantidade_total_pecas,
+                config=config,
+                ordem=ordem,
+            )
+            if calculo is not None:
+                calculos.append(calculo)
+        return calculos
+
+    def _persistir_debruns_integrados(
         self,
         risk_cut_id: int,
-        quantidade_total_pecas: int,
-        config: Optional[DebrumIntegradoConfig],
-        calculo: Optional[DebrumIntegradoCalculo],
-    ) -> Optional[int]:
-        if config is None or calculo is None:
-            return None
-
-        debrum_salvo = self.debrum_repository.criar(
-            DebrumRunCreate(
-                altura_placa_m=calculo.altura_placa_m,
-                altura_placa_real_m=calculo.altura_placa_real_m,
-                largura_placa_m=config.largura_placa_m,
-                largura_vies_m=config.largura_vies_m,
-                comprimento_vies_peca_m=config.comprimento_vies_peca_m,
-                total_pecas=None,
-                gramatura_linear_g_m=calculo.gramatura_linear_g_m,
-                gramatura_vies_g_m2=calculo.gramatura_linear_g_m,
-                risk_cut_id=risk_cut_id,
-                source_context=DEBRUM_SOURCE_CONTEXTO_CALCULO_MEDIO,
-                observacoes="Gerado automaticamente pelo cálculo médio (mesmo tecido); aguardando distribuição para fechar consumo.",
-                tiras_por_placa=calculo.tiras_por_placa,
-                pecas_por_tira=calculo.pecas_por_tira,
-                pecas_por_placa=calculo.pecas_por_placa,
-                placas_necessarias=None,
-                placas_para_consumo=None,
-                pecas_produzidas_exatas=None,
-                pecas_produzidas_sugeridas=None,
-                peso_placa_real_g=calculo.peso_placa_real_g,
-                peso_unitario_tecnico_g=calculo.peso_unitario_tecnico_g,
-                peso_total_placas_g=None,
-                gramatura_por_peca_g=None,
+        calculos: List[DebrumIntegradoCalculo],
+    ) -> None:
+        """Salva um debrum_run por debrum integrado e preenche debrum_run_id em cada cálculo."""
+        for calculo in calculos:
+            debrum_salvo = self.debrum_repository.criar(
+                DebrumRunCreate(
+                    altura_placa_m=calculo.altura_placa_m,
+                    altura_placa_real_m=calculo.altura_placa_real_m,
+                    largura_placa_m=calculo.largura_placa_m,
+                    largura_vies_m=calculo.largura_vies_m,
+                    comprimento_vies_peca_m=calculo.comprimento_vies_peca_m,
+                    total_pecas=None,
+                    gramatura_linear_g_m=calculo.gramatura_linear_g_m,
+                    gramatura_vies_g_m2=calculo.gramatura_linear_g_m,
+                    risk_cut_id=risk_cut_id,
+                    source_context=DEBRUM_SOURCE_CONTEXTO_CALCULO_MEDIO,
+                    observacoes="Gerado automaticamente pelo cálculo médio (mesmo tecido); aguardando distribuição para fechar consumo.",
+                    label=calculo.nome,
+                    display_order=calculo.display_order,
+                    tiras_por_placa=calculo.tiras_por_placa,
+                    pecas_por_tira=calculo.pecas_por_tira,
+                    pecas_por_placa=calculo.pecas_por_placa,
+                    placas_necessarias=None,
+                    placas_para_consumo=None,
+                    pecas_produzidas_exatas=None,
+                    pecas_produzidas_sugeridas=None,
+                    peso_placa_real_g=calculo.peso_placa_real_g,
+                    peso_unitario_tecnico_g=calculo.peso_unitario_tecnico_g,
+                    peso_total_placas_g=None,
+                    gramatura_por_peca_g=None,
+                )
             )
-        )
-        return debrum_salvo.id
+            calculo.debrum_run_id = debrum_salvo.id
 
     def _reidratar_breakdown_debrum(
         self,
         risco_response: RiscoCorteResponse,
     ) -> RiscoCorteResponse:
-        debrum_integrado_salvo = self.debrum_repository.buscar_por_risk_cut_id(
+        debruns_salvos = self.debrum_repository.listar_por_risk_cut_id(
             risco_response.id,
             source_context=DEBRUM_SOURCE_CONTEXTO_CALCULO_MEDIO,
         )
 
-        if debrum_integrado_salvo is None:
+        if not debruns_salvos:
             risco_response.calculos_intermediarios.peso_roupa_g_peca = (
                 risco_response.peso_medio_gramas_peca
             )
             risco_response.calculos_intermediarios.peso_debrum_g_peca = 0.0
             risco_response.calculos_intermediarios.debrum_integrado = None
+            risco_response.calculos_intermediarios.debruns_integrados = []
             return risco_response
 
-        peso_debrum_g_peca = round(
-            debrum_integrado_salvo.peso_unitario_tecnico_g
-            or debrum_integrado_salvo.gramatura_por_peca_g
-            or 0.0,
-            2,
-        )
+        calculos_debrum: List[DebrumIntegradoCalculo] = []
+        for ordem, debrum_salvo in enumerate(debruns_salvos):
+            peso_unitario_g = round(
+                debrum_salvo.peso_unitario_tecnico_g
+                or debrum_salvo.gramatura_por_peca_g
+                or 0.0,
+                2,
+            )
+            gramatura_linear_g_m = (
+                debrum_salvo.gramatura_linear_g_m
+                or debrum_salvo.gramatura_vies_g_m2
+                or 0.0
+            )
+            calculos_debrum.append(DebrumIntegradoCalculo(
+                altura_placa_m=debrum_salvo.altura_placa_m,
+                altura_placa_real_m=debrum_salvo.altura_placa_real_m,
+                largura_placa_m=debrum_salvo.largura_placa_m,
+                largura_vies_m=debrum_salvo.largura_vies_m,
+                comprimento_vies_peca_m=debrum_salvo.comprimento_vies_peca_m,
+                gramatura_tecido_g_m=round(gramatura_linear_g_m, 2),
+                gramatura_linear_g_m=round(gramatura_linear_g_m, 2),
+                gramatura_vies_g_m2=round(gramatura_linear_g_m, 2),
+                tiras_por_placa=debrum_salvo.tiras_por_placa,
+                pecas_por_tira=debrum_salvo.pecas_por_tira,
+                pecas_por_placa=debrum_salvo.pecas_por_placa,
+                placas_necessarias=debrum_salvo.placas_necessarias,
+                placas_para_consumo=debrum_salvo.placas_para_consumo,
+                pecas_produzidas_exatas=debrum_salvo.pecas_produzidas_exatas,
+                pecas_produzidas_sugeridas=debrum_salvo.pecas_produzidas_sugeridas,
+                peso_placa_real_g=debrum_salvo.peso_placa_real_g,
+                peso_unitario_tecnico_g=peso_unitario_g,
+                peso_total_placas_g=debrum_salvo.peso_total_placas_g,
+                gramatura_por_peca_g=debrum_salvo.gramatura_por_peca_g,
+                debrum_run_id=debrum_salvo.id,
+                nome=debrum_salvo.label or f"Debrum {ordem + 1}",
+                display_order=debrum_salvo.display_order or ordem,
+            ))
+
+        peso_debrum_g_peca, acrescimo_debrum_g = self._somar_peso_debrum(calculos_debrum)
         peso_roupa_g_peca = int(
             round(risco_response.calculos_intermediarios.peso_medio_sem_seguranca + 1)
         )
-        peso_medio_final = peso_roupa_g_peca + int(round(peso_debrum_g_peca))
-        gramatura_linear_g_m = (
-            debrum_integrado_salvo.gramatura_linear_g_m
-            or debrum_integrado_salvo.gramatura_vies_g_m2
-            or 0.0
-        )
+        peso_medio_final = peso_roupa_g_peca + acrescimo_debrum_g
 
         risco_response.calculos_intermediarios.peso_roupa_g_peca = peso_roupa_g_peca
         risco_response.calculos_intermediarios.peso_debrum_g_peca = peso_debrum_g_peca
         risco_response.calculos_intermediarios.peso_medio_final = peso_medio_final
         risco_response.peso_medio_gramas_peca = peso_medio_final
-        risco_response.calculos_intermediarios.debrum_integrado = DebrumIntegradoCalculo(
-            altura_placa_m=debrum_integrado_salvo.altura_placa_m,
-            altura_placa_real_m=debrum_integrado_salvo.altura_placa_real_m,
-            largura_placa_m=debrum_integrado_salvo.largura_placa_m,
-            largura_vies_m=debrum_integrado_salvo.largura_vies_m,
-            comprimento_vies_peca_m=debrum_integrado_salvo.comprimento_vies_peca_m,
-            gramatura_tecido_g_m=round(gramatura_linear_g_m, 2),
-            gramatura_linear_g_m=round(gramatura_linear_g_m, 2),
-            gramatura_vies_g_m2=round(gramatura_linear_g_m, 2),
-            tiras_por_placa=debrum_integrado_salvo.tiras_por_placa,
-            pecas_por_tira=debrum_integrado_salvo.pecas_por_tira,
-            pecas_por_placa=debrum_integrado_salvo.pecas_por_placa,
-            placas_necessarias=debrum_integrado_salvo.placas_necessarias,
-            placas_para_consumo=debrum_integrado_salvo.placas_para_consumo,
-            pecas_produzidas_exatas=debrum_integrado_salvo.pecas_produzidas_exatas,
-            pecas_produzidas_sugeridas=debrum_integrado_salvo.pecas_produzidas_sugeridas,
-            peso_placa_real_g=debrum_integrado_salvo.peso_placa_real_g,
-            peso_unitario_tecnico_g=peso_debrum_g_peca,
-            peso_total_placas_g=debrum_integrado_salvo.peso_total_placas_g,
-            gramatura_por_peca_g=debrum_integrado_salvo.gramatura_por_peca_g,
-            debrum_run_id=debrum_integrado_salvo.id,
-        )
+        risco_response.calculos_intermediarios.debruns_integrados = calculos_debrum
+        risco_response.calculos_intermediarios.debrum_integrado = calculos_debrum[0]
         return risco_response
     
     def calcular_peso_medio(
@@ -206,6 +258,7 @@ class RiscoCorteService:
         medidas_por_pagina: List[MedidaPagina],
         pdf_base64: Optional[str] = None,
         debrum_integrado: Optional[DebrumIntegradoConfig] = None,
+        debruns_integrados: Optional[List[DebrumIntegradoConfig]] = None,
         gramatura_adicional_g_peca: float = 0.0,
         paginas_excluidas_lista: Optional[List[int]] = None,
         paginas_originais_mantidas: Optional[List[int]] = None,
@@ -310,16 +363,18 @@ class RiscoCorteService:
         peso_medio_sem_seguranca = round(peso_medio_gramas, 2)
         peso_roupa_g_peca = int(peso_medio_sem_seguranca + 1)
 
-        debrum_calculado = self._calcular_debrum_integrado(
+        configs_debrum = self._normalizar_configs_debrum(debrum_integrado, debruns_integrados)
+        debruns_calculados = self._calcular_debruns_integrados(
             gramatura_metro=gramatura_metro,
             quantidade_total_pecas=quantidade_total_pecas,
-            config=debrum_integrado,
+            configs=configs_debrum,
         )
-        peso_debrum_g_peca = round(
-            debrum_calculado.peso_unitario_tecnico_g if debrum_calculado else gramatura_adicional_g_peca,
-            2,
-        )
-        peso_medio_final = peso_roupa_g_peca + int(round(peso_debrum_g_peca))
+        if debruns_calculados:
+            peso_debrum_g_peca, acrescimo_debrum_g = self._somar_peso_debrum(debruns_calculados)
+        else:
+            peso_debrum_g_peca = round(gramatura_adicional_g_peca, 2)
+            acrescimo_debrum_g = int(round(peso_debrum_g_peca))
+        peso_medio_final = peso_roupa_g_peca + acrescimo_debrum_g
         
         # 6. Calcular distribuição de tamanhos
         distribuicao = self._calcular_distribuicao_tamanhos(medidas_processadas, quantidade_total_pecas)
@@ -335,7 +390,8 @@ class RiscoCorteService:
             peso_medio_sem_seguranca=peso_medio_sem_seguranca,
             peso_roupa_g_peca=peso_roupa_g_peca,
             peso_debrum_g_peca=peso_debrum_g_peca,
-            debrum_integrado=debrum_calculado,
+            debrum_integrado=debruns_calculados[0] if debruns_calculados else None,
+            debruns_integrados=debruns_calculados,
             peso_medio_final=peso_medio_final,
             paginas_excluidas_lista=paginas_excluidas_lista or [],
             paginas_originais_mantidas=paginas_originais_mantidas or [],
@@ -353,14 +409,10 @@ class RiscoCorteService:
         
         # 9. Salvar no banco de dados
         risco_response = self.repository.criar(risco_create, calculos)
-        debrum_run_id = self._persistir_debrum_integrado(
+        self._persistir_debruns_integrados(
             risk_cut_id=risco_response.id,
-            quantidade_total_pecas=quantidade_total_pecas,
-            config=debrum_integrado,
-            calculo=debrum_calculado,
+            calculos=debruns_calculados,
         )
-        if debrum_calculado is not None:
-            debrum_calculado.debrum_run_id = debrum_run_id
         risco_response.calculos_intermediarios = calculos
         
         return risco_response
@@ -542,6 +594,7 @@ class RiscoCorteService:
         pdf_base64: Optional[str] = None,
         gramaturas_por_modelo: Optional[Dict[str, float]] = None,
         debrum_integrado: Optional[DebrumIntegradoConfig] = None,
+        debruns_integrados: Optional[List[DebrumIntegradoConfig]] = None,
         gramatura_adicional_g_peca: float = 0.0,
         paginas_excluidas_lista: Optional[List[int]] = None,
         paginas_originais_mantidas: Optional[List[int]] = None,
@@ -640,6 +693,7 @@ class RiscoCorteService:
                     medidas_por_pagina=medidas_para_salvar,
                     pdf_base64=pdf_modelo,
                     debrum_integrado=debrum_integrado,
+                    debruns_integrados=debruns_integrados,
                     gramatura_adicional_g_peca=gramatura_adicional_g_peca,
                     paginas_excluidas_lista=paginas_excluidas_lista,
                     paginas_originais_mantidas=paginas_originais_mantidas,

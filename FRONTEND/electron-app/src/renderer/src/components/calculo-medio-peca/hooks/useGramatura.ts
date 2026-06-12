@@ -18,7 +18,7 @@ interface UseGramaturaReturn {
   setGramaturaInputDoBloco: (blocoId: string, valor: string) => void
   setGramaturaModeDoBloco: (blocoId: string, mode: GramaturaMode) => void
   setGramaturaDeModeloDoBloco: (blocoId: string, modeloBase: string, valor: string) => void
-  setDebrumDoBloco: (blocoId: string, config: DebrumBlocoConfig) => void
+  setDebrunsDoBloco: (blocoId: string, configs: DebrumBlocoConfig[]) => void
   validarBloco: (bloco: BlocoGramatura) => boolean
   todosBlocosValidos: boolean
 
@@ -133,9 +133,10 @@ export function useGramatura(): UseGramaturaReturn {
     [setBlocosGramatura]
   )
 
-  const setDebrumDoBloco = useCallback(
-    (blocoId: string, config: DebrumBlocoConfig) => {
-      atualizarBlocoGramatura(blocoId, { debrum: config })
+  const setDebrunsDoBloco = useCallback(
+    (blocoId: string, configs: DebrumBlocoConfig[]) => {
+      // Limpa o formato antigo singular ao gravar a lista nova
+      atualizarBlocoGramatura(blocoId, { debruns: configs, debrum: undefined })
     },
     [atualizarBlocoGramatura]
   )
@@ -264,7 +265,7 @@ export function useGramatura(): UseGramaturaReturn {
     setGramaturaInputDoBloco,
     setGramaturaModeDoBloco,
     setGramaturaDeModeloDoBloco,
-    setDebrumDoBloco,
+    setDebrunsDoBloco,
     validarBloco,
     todosBlocosValidos,
 

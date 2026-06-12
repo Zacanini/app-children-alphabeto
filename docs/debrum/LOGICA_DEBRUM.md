@@ -154,3 +154,32 @@ O módulo Debrum independente também exibe os dois valores:
 - consumo rateado por peça, calculado pela quantidade informada ou pela produção real da distribuição selecionada.
 
 Assim, o operador consegue ver o consumo do plano sem misturar esse rateio com o peso físico usado na média da roupa.
+## Vários debruns na mesma peça
+
+Uma peça pode ter mais de um tipo de debrum no mesmo tecido (ex: um na gola e outro no punho). O módulo de média aceita quantos debruns forem necessários, e cada um pode receber um **nome opcional** (ex: "gola", "punho") para facilitar a leitura nos históricos. Sem nome, o sistema exibe "Debrum 1", "Debrum 2" etc.
+
+### Como cada debrum é tratado
+
+- Cada debrum tem suas próprias medidas (largura da placa, largura do viés, comprimento por peça) e portanto seu próprio `peso_unitario_tecnico_g` e seu próprio rendimento (`pecas_por_placa`).
+- Cada debrum gera um registro próprio em `debrum_run`, com `label` (nome) e `display_order` (ordem de exibição).
+- No fechamento pós-distribuição, **todos** os debruns pendentes do risco são fechados com a **mesma produção real** do plano — cada um calcula seu próprio rateio (`gramatura_por_peca_g`), pois os rendimentos diferem.
+
+### Regra de arredondamento — round da soma (importante para o cliente)
+
+O acréscimo no peso médio da roupa é calculado **somando primeiro os pesos técnicos exatos de todos os debruns e arredondando uma única vez sobre o total**:
+
+```text
+peso_medio_final = peso_roupa + round(peso_debrum_1 + peso_debrum_2 + ...)
+```
+
+**Exemplo:** dois debruns de 3,4 g cada.
+
+```text
+Round da soma (regra adotada):
+  round(3,4 + 3,4) = round(6,8) = 7 g  ✔
+
+Se fosse soma dos rounds (NÃO usado):
+  round(3,4) + round(3,4) = 3 + 3 = 6 g  ✘
+```
+
+Ou seja: o sistema preserva as casas decimais de cada debrum até o final e só converte para gramas inteiras no total. Isso evita acumular erro de arredondamento a cada debrum — com vários debruns, arredondar um por um poderia subestimar (ou superestimar) o consumo em 1 g ou mais por peça, o que em milhares de peças vira quilos de tecido. Com um único debrum o comportamento é idêntico ao anterior.

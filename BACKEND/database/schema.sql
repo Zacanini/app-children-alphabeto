@@ -133,6 +133,8 @@ CREATE TABLE IF NOT EXISTS debrum_run (
     distribution_run_id     INTEGER,
     source_context          TEXT,
     observacoes             TEXT,
+    label                   TEXT,                  -- nome do debrum quando ha mais de um (ex: gola, punho)
+    display_order           INTEGER NOT NULL DEFAULT 0, -- ordem de exibicao entre debruns do mesmo risco
     created_at              TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (risk_cut_id) REFERENCES risk_cut(id),
     FOREIGN KEY (distribution_run_id) REFERENCES distribution_run(id)

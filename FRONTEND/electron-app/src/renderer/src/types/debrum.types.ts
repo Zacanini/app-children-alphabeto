@@ -72,6 +72,10 @@ export interface DebrumRunResponse {
   distribution_run_id: number | null
   source_context: string | null
   observacoes: string | null
+  /** Nome do debrum quando a peça tem mais de um (ex: gola, punho) */
+  label?: string | null
+  /** Ordem de exibição entre os debruns de um mesmo risco */
+  display_order?: number
   created_at: string
 }
 
@@ -85,9 +89,11 @@ export interface DebrumHistoricoFiltros {
   totalPecasMax: string
 }
 
-/** Configuração de debrum integrado dentro de um BlocoGramatura. */
+/** Configuração de UM debrum integrado dentro de um BlocoGramatura (a peça pode ter vários). */
 export interface DebrumBlocoConfig {
   enabled: boolean
+  /** Nome opcional do debrum (ex: gola, punho); vazio = "Debrum N" */
+  nome?: string
   /** Largura da placa em metros (string do input) */
   larguraPlacaM: string
   /** Largura do viés em metros (string do input) */

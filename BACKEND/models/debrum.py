@@ -37,6 +37,16 @@ class DebrumRunCreate(BaseModel):
         description="Origem do cálculo (ex: standalone, calculo_medio_mesmo_tecido)"
     )
     observacoes: Optional[str] = Field(default=None, max_length=500)
+    label: Optional[str] = Field(
+        default=None,
+        max_length=60,
+        description="Nome do debrum quando a peça tem mais de um (ex: gola, punho)"
+    )
+    display_order: int = Field(
+        default=0,
+        ge=0,
+        description="Ordem de exibição entre os debruns de um mesmo risco"
+    )
 
     # Campos calculados (preenchidos pelo serviço — ignorados se enviados pelo cliente)
     tiras_por_placa: Optional[int] = Field(default=None)
@@ -83,4 +93,6 @@ class DebrumRunResponse(BaseModel):
     distribution_run_id: Optional[int]
     source_context: Optional[str]
     observacoes: Optional[str]
+    label: Optional[str] = None
+    display_order: int = 0
     created_at: str

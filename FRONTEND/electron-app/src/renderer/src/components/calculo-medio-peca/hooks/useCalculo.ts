@@ -10,7 +10,8 @@ import { montarNomeFinal } from '../../../utils/nome-arquivo'
 import {
   BlocoGramatura,
   ResultadoBloco,
-  ResultadosPorBloco
+  ResultadosPorBloco,
+  normalizarDebrunsDoBloco
 } from '../types'
 
 interface UseCalculoReturn {
@@ -77,26 +78,39 @@ export function useCalculo(
   const temMultiplosModelos =
     !!modelosInfo?.tem_multiplos_modelos && modelosAgrupados.length > 1
 
-  const montarDebrumIntegradoPayload = useCallback((bloco: BlocoGramatura) => {
-    if (!bloco.debrum?.enabled) return null
+  const montarDebrunsIntegradosPayload = useCallback((bloco: BlocoGramatura) => {
+    const configs = normalizarDebrunsDoBloco(bloco).filter(d => d.enabled)
+    if (configs.length === 0) return null
 
-    const larguraPlaca = parseFloat(bloco.debrum.larguraPlacaM)
-    const larguraVies = parseFloat(bloco.debrum.larguraViesM)
-    const comprimentoViesPeca = parseFloat(bloco.debrum.comprimentoViesPecaM)
+    const payload: Array<{
+      largura_placa_m: number
+      largura_vies_m: number
+      comprimento_vies_peca_m: number
+      nome?: string
+    }> = []
 
-    if (
-      isNaN(larguraPlaca) || larguraPlaca <= 0 ||
-      isNaN(larguraVies) || larguraVies <= 0 ||
-      isNaN(comprimentoViesPeca) || comprimentoViesPeca <= 0
-    ) {
-      return null
+    for (const config of configs) {
+      const larguraPlaca = parseFloat(config.larguraPlacaM)
+      const larguraVies = parseFloat(config.larguraViesM)
+      const comprimentoViesPeca = parseFloat(config.comprimentoViesPecaM)
+
+      if (
+        isNaN(larguraPlaca) || larguraPlaca <= 0 ||
+        isNaN(larguraVies) || larguraVies <= 0 ||
+        isNaN(comprimentoViesPeca) || comprimentoViesPeca <= 0
+      ) {
+        continue // ignora debruns incompletos/inválidos
+      }
+
+      payload.push({
+        largura_placa_m: larguraPlaca,
+        largura_vies_m: larguraVies,
+        comprimento_vies_peca_m: comprimentoViesPeca,
+        ...(config.nome?.trim() ? { nome: config.nome.trim() } : {})
+      })
     }
 
-    return {
-      largura_placa_m: larguraPlaca,
-      largura_vies_m: larguraVies,
-      comprimento_vies_peca_m: comprimentoViesPeca
-    }
+    return payload.length > 0 ? payload : null
   }, [])
 
   const montarAuditoriaPdfPayload = useCallback(() => ({
@@ -108,7 +122,7 @@ export function useCalculo(
   const calcularBloco = useCallback(
     async (bloco: BlocoGramatura): Promise<ResultadoBloco> => {
       const nomeFinal = montarNomeFinal(bloco.nome, nomeArquivo)
-      const debrumIntegrado = montarDebrumIntegradoPayload(bloco)
+      const debrunsIntegrados = montarDebrunsIntegradosPayload(bloco)
 
       // Caso 1: risco com múltiplos modelos
       if (temMultiplosModelos) {
@@ -154,8 +168,8 @@ export function useCalculo(
           ...montarAuditoriaPdfPayload()
         }
 
-        if (debrumIntegrado) {
-          payload.debrum_integrado = debrumIntegrado
+        if (debrunsIntegrados) {
+          payload.debruns_integrados = debrunsIntegrados
         }
 
         if (
@@ -191,8 +205,8 @@ export function useCalculo(
         ...montarAuditoriaPdfPayload()
       }
 
-      if (debrumIntegrado) {
-        payload.debrum_integrado = debrumIntegrado
+      if (debrunsIntegrados) {
+        payload.debruns_integrados = debrunsIntegrados
       }
 
       const response = await api.post<RiscoCorteResponse>(
@@ -207,7 +221,7 @@ export function useCalculo(
       modelosAgrupados,
       medidasPorPagina,
       pdfBase64,
-      montarDebrumIntegradoPayload,
+      montarDebrunsIntegradosPayload,
       montarAuditoriaPdfPayload
     ]
   )

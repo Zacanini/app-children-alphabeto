@@ -36,7 +36,11 @@ class CalcularPesoMedioRequest(BaseModel):
     )
     debrum_integrado: Optional[DebrumIntegradoConfig] = Field(
         default=None,
-        description="Configuração do debrum integrado para mesmo tecido"
+        description="DEPRECATED: use debruns_integrados (mantido por retrocompatibilidade)"
+    )
+    debruns_integrados: Optional[List[DebrumIntegradoConfig]] = Field(
+        default=None,
+        description="Lista de debruns integrados (mesmo tecido) quando a peça tem 1 ou mais debruns"
     )
     paginas_excluidas_lista: List[int] = Field(
         default_factory=list,
@@ -72,7 +76,11 @@ class CalcularPesoMedioMultiplosRequest(BaseModel):
     )
     debrum_integrado: Optional[DebrumIntegradoConfig] = Field(
         default=None,
-        description="Configuração do debrum integrado para mesmo tecido"
+        description="DEPRECATED: use debruns_integrados (mantido por retrocompatibilidade)"
+    )
+    debruns_integrados: Optional[List[DebrumIntegradoConfig]] = Field(
+        default=None,
+        description="Lista de debruns integrados (mesmo tecido) quando a peça tem 1 ou mais debruns"
     )
     paginas_excluidas_lista: List[int] = Field(
         default_factory=list,
@@ -127,19 +135,20 @@ async def calcular_peso_medio(
             medidas_por_pagina=request.medidas_por_pagina,
             pdf_base64=request.pdf_base64,
             debrum_integrado=request.debrum_integrado,
+            debruns_integrados=request.debruns_integrados,
             gramatura_adicional_g_peca=request.gramatura_adicional_g_peca or 0.0,
             paginas_excluidas_lista=request.paginas_excluidas_lista,
             paginas_originais_mantidas=request.paginas_originais_mantidas,
             total_paginas_original=request.total_paginas_original
         )
         return resultado
-    
+
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e)
         )
-    
+
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -181,6 +190,7 @@ async def calcular_peso_medio_multiplos_modelos(
             pdf_base64=request.pdf_base64,
             gramaturas_por_modelo=request.gramaturas_por_modelo,
             debrum_integrado=request.debrum_integrado,
+            debruns_integrados=request.debruns_integrados,
             gramatura_adicional_g_peca=request.gramatura_adicional_g_peca or 0.0,
             paginas_excluidas_lista=request.paginas_excluidas_lista,
             paginas_originais_mantidas=request.paginas_originais_mantidas,

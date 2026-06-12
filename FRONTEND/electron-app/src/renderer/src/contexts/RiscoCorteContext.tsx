@@ -67,6 +67,10 @@ export interface DebrumIntegradoCalculo {
   peso_total_placas_g?: number | null
   gramatura_por_peca_g: number | null
   debrum_run_id?: number | null
+  /** Nome do debrum (ex: gola, punho); backend envia "Debrum N" como fallback */
+  nome?: string | null
+  /** Ordem de exibição entre os debruns do mesmo risco */
+  display_order?: number
 }
 
 export interface CalculoIntermediario {
@@ -78,7 +82,10 @@ export interface CalculoIntermediario {
   peso_debrum_g_peca?: number
   peso_medio_final: number
   gramatura_por_tamanho?: Record<string, number>  // {tamanho: g/peça}
+  /** @deprecated primeiro item de debruns_integrados (retrocompatibilidade) */
   debrum_integrado?: DebrumIntegradoCalculo | null
+  /** Todos os debruns integrados da peça, em ordem de exibição */
+  debruns_integrados?: DebrumIntegradoCalculo[]
   paginas_excluidas_lista?: number[]
   paginas_originais_mantidas?: number[]
   total_paginas_original?: number | null

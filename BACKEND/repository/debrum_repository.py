@@ -91,6 +91,8 @@ class DebrumRepository:
                 distribution_run_id     INTEGER,
                 source_context          TEXT,
                 observacoes             TEXT,
+                label                   TEXT,
+                display_order           INTEGER NOT NULL DEFAULT 0,
                 created_at              TEXT NOT NULL DEFAULT (datetime('now')),
                 FOREIGN KEY (risk_cut_id) REFERENCES risk_cut(id),
                 FOREIGN KEY (distribution_run_id) REFERENCES distribution_run(id)
@@ -177,6 +179,14 @@ class DebrumRepository:
         if "gramatura_por_peca_g" not in existing_columns:
             conn.execute(
                 "ALTER TABLE debrum_run ADD COLUMN gramatura_por_peca_g REAL"
+            )
+        if "label" not in existing_columns:
+            conn.execute(
+                "ALTER TABLE debrum_run ADD COLUMN label TEXT"
+            )
+        if "display_order" not in existing_columns:
+            conn.execute(
+                "ALTER TABLE debrum_run ADD COLUMN display_order INTEGER NOT NULL DEFAULT 0"
             )
 
         self._relaxar_campos_pendentes_calculo_medio(conn)
@@ -449,6 +459,8 @@ class DebrumRepository:
             distribution_run_id=distribution_run_id,
             source_context=row["source_context"],
             observacoes=row["observacoes"],
+            label=row["label"],
+            display_order=row["display_order"] or 0,
             created_at=row["created_at"],
         )
 
@@ -466,8 +478,9 @@ class DebrumRepository:
                     pecas_produzidas_exatas, pecas_produzidas_sugeridas,
                     peso_placa_real_g, peso_unitario_tecnico_g,
                     peso_total_placas_g, gramatura_por_peca_g,
-                    risk_cut_id, distribution_run_id, source_context, observacoes
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    risk_cut_id, distribution_run_id, source_context, observacoes,
+                    label, display_order
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     dados.altura_placa_m,
@@ -493,6 +506,8 @@ class DebrumRepository:
                     dados.distribution_run_id,
                     dados.source_context,
                     dados.observacoes,
+                    dados.label,
+                    dados.display_order,
                 ),
             )
             conn.commit()
@@ -562,6 +577,26 @@ class DebrumRepository:
             row = conn.execute(query, params).fetchone()
             return self._row_to_response(row) if row else None
 
+    def listar_por_risk_cut_id(
+        self,
+        risk_cut_id: int,
+        source_context: Optional[str] = None,
+    ) -> List[DebrumRunResponse]:
+        """Retorna todos os debruns de um risco, na ordem de exibição (suporta N debruns)."""
+        with self._get_connection() as conn:
+            self._ensure_schema(conn)
+
+            query = "SELECT * FROM debrum_run WHERE risk_cut_id = ?"
+            params: list = [risk_cut_id]
+
+            if source_context is not None:
+                query += " AND source_context = ?"
+                params.append(source_context)
+
+            query += " ORDER BY display_order ASC, id ASC"
+            rows = conn.execute(query, params).fetchall()
+            return [self._row_to_response(row) for row in rows]
+
     def atualizar_fechamento_calculo_medio(
         self,
         debrum_id: int,
@@ -597,7 +632,9 @@ class DebrumRepository:
                     risk_cut_id = ?,
                     distribution_run_id = ?,
                     source_context = ?,
-                    observacoes = ?
+                    observacoes = ?,
+                    label = ?,
+                    display_order = ?
                 WHERE id = ?
                 """,
                 (
@@ -624,6 +661,8 @@ class DebrumRepository:
                     dados.distribution_run_id,
                     dados.source_context,
                     dados.observacoes,
+                    dados.label,
+                    dados.display_order,
                     debrum_id,
                 ),
             )

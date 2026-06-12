@@ -33,8 +33,20 @@ export interface BlocoGramatura {
   gramaturaMode: GramaturaMode
   gramaturaInput: string
   gramaturasPorModelo: Record<string, string>
-  /** Configuração de debrum integrado (mesmo tecido). Undefined = sem debrum. */
+  /**
+   * Debruns integrados (mesmo tecido). Undefined/vazio = sem debrum.
+   * A peça pode ter N debruns (ex: gola e punho).
+   */
+  debruns?: DebrumBlocoConfig[]
+  /** @deprecated formato antigo com 1 debrum; normalizado para `debruns` ao hidratar. */
   debrum?: DebrumBlocoConfig
+}
+
+/** Normaliza o formato antigo (`debrum` singular) para a lista `debruns`. */
+export function normalizarDebrunsDoBloco(bloco: BlocoGramatura): DebrumBlocoConfig[] {
+  if (bloco.debruns && bloco.debruns.length > 0) return bloco.debruns
+  if (bloco.debrum) return [bloco.debrum]
+  return []
 }
 
 /**
