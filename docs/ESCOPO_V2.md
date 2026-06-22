@@ -53,60 +53,70 @@ Sistema de login com controle de acesso por usuário.
 
 ## Módulo 1 — Distribuição por Média Real e por Cor
 
-**Status:** Em andamento  
+**Status:** ✅ Concluído  
 **Prazo:** Mês 1  
 **Valor:** R$ 3.350,00 (1ª parcela)
 
-### O que já foi entregue neste módulo
+### Distribuição por Média Real — entregue
 
 O cálculo de distribuição foi ajustado para usar a **média real** do risco. Antes, o sistema usava uma gramatura estimada. Hoje ele usa a gramatura calculada diretamente a partir das medidas reais do PDF — a mesma que aparece na tela de resultado do peso médio.
 
-Isso já elimina a maior parte das distorções no planejamento de corte. O operador trabalha com o consumo real do tecido em vez de uma estimativa.
+Isso eliminou a maior parte das distorções no planejamento de corte. O operador trabalha com o consumo real do tecido em vez de uma estimativa.
 
-### O que falta entregar neste módulo — Distribuição por Cor
+### Distribuição por Cor — entregue
 
-O cenário de **distribuição por cor** acontece quando a mesma referência (mesmo risco de corte) vai ser produzida em tecidos diferentes — por exemplo, um pedido de 600 peças distribuídas entre tecido azul, vermelho e branco.
+O cenário de **distribuição por cor** acontece quando a mesma referência (mesmo risco de corte) é produzida em tecidos diferentes — por exemplo, um pedido de 600 peças distribuídas entre tecido azul, vermelho e branco.
 
-Hoje o sistema só processa um tecido por vez. Com a distribuição por cor:
+O sistema agora processa múltiplos tecidos/cores em uma única operação:
 
 - O operador informa quantos tecidos (cores) serão usados para aquela referência
 - Para cada cor: informa o kg disponível e o número de rolos
 - O sistema calcula a distribuição de cada cor **de forma independente**, usando o mesmo risco de corte
 - Cada cor gera seu próprio plano de chapas, kg gasto e kg sobrando
-- O resultado mostra todas as cores lado a lado, com o total consolidado
+- O resultado mostra todas as cores em painéis alternáveis, com o total consolidado
+- O Cálculo Médio por Peça também aceita múltiplas médias (cores), cada uma com seu nome e gramaturas próprias
 
-**Entrega:** Sistema calculando e exibindo a distribuição para múltiplos tecidos/cores de uma mesma referência em uma única operação.
+**Entregue:** sistema calculando e exibindo a distribuição para múltiplos tecidos/cores de uma mesma referência em uma única operação (endpoints `/distribuicao/calcular-multiplas` e `/api/riscos-corte/calcular-multiplos`).
 
 ---
 
 ## Módulo 2 — Viés e Debrum
 
+**Status:** 🔶 Parcialmente concluído (Debrum entregue · Viés pendente)  
 **Prazo:** Mês 2  
 **Valor:** R$ 3.350,00 (2ª parcela)
 
-Dois novos módulos que acrescentam consumo adicional de tecido ao cálculo de gramatura.
+Dois módulos que acrescentam consumo adicional de tecido ao cálculo de gramatura.
 
-### Viés
+### Debrum — ✅ entregue
 
-O sistema pergunta se a peça tem viés. Se sim, e se o viés for do mesmo tecido da peça principal:
+Módulo de cálculo do consumo de debrum, integrado ao fluxo de cálculo de gramatura e distribuição. Inclui:
+
+- Cálculo do peso técnico do debrum por peça (separado do rateio de consumo do lote, evitando inflar a média)
+- **Múltiplos debruns por peça** (ex.: gola + punho), cada um com nome próprio, somados com arredondamento único no total
+- Fechamento automático pós-distribuição, atualizando todos os debruns do risco com a produção real do plano de corte
+- Módulo independente de consulta e histórico
+
+### Viés — ⏳ pendente
+
+O sistema perguntará se a peça tem viés. Se sim, e se o viés for do mesmo tecido da peça principal:
 
 - O operador informa a largura e o comprimento do viés
 - O operador informa a largura do tecido
 - O cálculo de gramatura incorpora esse consumo adicional à gramatura da peça
 - A distribuição passa a considerar o consumo real incluindo o viés
 
-### Debrum
+**Planejamento:** o Viés será desenvolvido junto ao **Módulo 3 (Meia Malha)**, por compartilhar a mesma lógica de negócio.
 
-Módulo específico para cálculo do consumo de debrum, integrado ao fluxo de cálculo de gramatura e distribuição.
+> Os cálculos exatos de viés e debrum são refinados durante as visitas técnicas com a equipe de produção, garantindo que a lógica reflita a realidade do dia a dia.
 
-> Os cálculos exatos de viés e debrum serão refinados durante as visitas técnicas com a equipe de produção, garantindo que a lógica reflita a realidade do dia a dia.
-
-**Entrega:** Ambos os módulos funcionando e integrados ao cálculo de distribuição.
+**Entrega:** ambos os módulos funcionando e integrados ao cálculo de distribuição (Debrum concluído; Viés em desenvolvimento junto ao Módulo 3).
 
 ---
 
-## Módulo 3 — Meia Malha
+## Módulo 3 — Meia Malha (+ Viés)
 
+**Status:** ⏳ Aguardando  
 **Prazo:** Mês 3  
 **Valor:** R$ 3.350,00 (3ª parcela)
 
@@ -114,7 +124,9 @@ Criação do módulo de distribuição específico para meia malha.
 
 A lógica base já existe e funciona para malha. Este módulo aplica a mesma estrutura adaptada às particularidades da meia malha — diferenças no comportamento do tecido, no cálculo do comprimento aproveitável e na gramatura.
 
-**Entrega:** Módulo de meia malha completo com cálculo de gramatura, distribuição e plano de chapas.
+O módulo de **Viés** (pendente do Módulo 2) será desenvolvido nesta fase, por compartilhar a mesma lógica de negócio.
+
+**Entrega:** Módulo de meia malha completo com cálculo de gramatura, distribuição e plano de chapas, mais o módulo de Viés.
 
 ---
 
@@ -142,10 +154,10 @@ Cenário: um lote único de tecido precisa atender várias referências (riscos)
 
 | Mês | Módulo | Status |
 |-----|--------|--------|
-| 1 | Distribuição por Média Real + Distribuição por Cor | Em andamento |
-| 2 | Viés e Debrum | Aguardando |
-| 3 | Módulo Meia Malha | Aguardando |
-| 4 | Distribuição por Referência Coordenado | Aguardando |
+| 1 | Distribuição por Média Real + Distribuição por Cor | ✅ Concluído |
+| 2 | Viés e Debrum | 🔶 Parcial (Debrum entregue · Viés pendente) |
+| 3 | Módulo Meia Malha (+ Viés) | ⏳ Aguardando |
+| 4 | Distribuição por Referência Coordenado | ⏳ Aguardando |
 
 ## O que está incluso em todos os meses
 

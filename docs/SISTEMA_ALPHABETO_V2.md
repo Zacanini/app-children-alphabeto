@@ -12,16 +12,23 @@
 
 ---
 
-## Módulos em desenvolvimento
+## Módulos concluídos
 
-### Módulo 1(O que falta) — Distribuição por Cor
-Quando a mesma referência é produzida em múltiplos tecidos (cores), o operador informa o kg e os rolos de cada cor. O sistema calcula a distribuição de cada cor de forma independente usando o mesmo risco de corte, gerando um plano de chapas por cor e o consolidado total.
+### Módulo 1 — Distribuição por Cor ✅
+Quando a mesma referência é produzida em múltiplos tecidos (cores), o operador informa o kg e os rolos de cada cor. O sistema calcula a distribuição de cada cor de forma independente usando o mesmo risco de corte, gerando um plano de chapas por cor e o consolidado total. O Cálculo Médio por Peça também aceita múltiplas médias (cores). **Entregue.**
 
-### Módulo 2 — Viés e Debrum
-O sistema passa a perguntar se a peça tem viés ou debrum do mesmo tecido. Se sim, o operador informa as medidas e o consumo adicional entra automaticamente no cálculo de gramatura e na distribuição entre outras funcionalidades necessárias para o módulo
+### Módulo 2 — Debrum ✅
+O sistema pergunta se a peça tem debrum do mesmo tecido; se sim, o operador informa as medidas e o consumo adicional entra automaticamente no cálculo de gramatura da peça. Suporta **múltiplos debruns por peça** (ex.: gola e punho) e fechamento automático com a produção real após a distribuição. **Entregue.**
 
-### Módulo 3 — Meia Malha
-Novo módulo de distribuição para meia malha, aplicando a mesma lógica já construída para malha e adaptada às especificidades deste tipo de tecido — cálculo de gasto, distribuição e plano de chapas.
+---
 
-### Módulo 4 — Distribuição por Referência Coordenado
+## Módulos em desenvolvimento / planejados
+
+### Módulo 2 — Viés ⏳
+O sistema passará a perguntar se a peça tem viés do mesmo tecido. Se sim, o operador informa as medidas e o consumo adicional entra automaticamente no cálculo de gramatura e na distribuição. **Pendente** — será desenvolvido junto ao Módulo 3 (Meia Malha), por compartilhar a mesma lógica de negócio.
+
+### Módulo 3 — Meia Malha ⏳
+Novo módulo de distribuição para meia malha, aplicando a mesma lógica já construída para malha e adaptada às especificidades deste tipo de tecido — cálculo de gasto, distribuição e plano de chapas. Inclui a entrega do módulo de Viés.
+
+### Módulo 4 — Distribuição por Referência Coordenado ⏳
 Quando um lote único de tecido atende várias referências ao mesmo tempo: o sistema soma o consumo total, verifica a viabilidade, redistribui proporcionalmente entre as referências se faltar tecido, e pergunta ao operador o que fazer com eventual sobra.

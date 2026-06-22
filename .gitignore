@@ -22,6 +22,10 @@ dist/
 *.egg
 pip-wheel-metadata/
 
+# Executáveis gerados (PyInstaller / backend empacotado)
+*.exe
+FRONTEND/electron-app/resources/backend/
+
 # Relatórios de teste e cobertura
 .pytest_cache/
 .tox/
@@ -84,7 +88,6 @@ coverage/
 # Arquivos de Sistema Operacional (OS)
 # ===================================================================
 
-./pdf
 # macOS
 .DS_Store
 ._*
@@ -96,7 +99,9 @@ Thumbs.db
 ehthumbs.db
 Desktop.ini
 
-.json
-.db
-.sqlite
-.sqlite3
+# ===================================================================
+# Banco de dados local / dados gerados
+# ===================================================================
+*.db
+*.sqlite
+*.sqlite3

@@ -10,7 +10,10 @@
       "Bash(python -m pytest BACKEND/test_alocador_riscos.py BACKEND/test_distribuicao_service.py -v)",
       "Bash(python -c \"from services.alocador_riscos import AlocadorRiscos; from services.distribuicao_service import DistribuicaoService; from models.distribuicao import DistribuicaoResponse; print\\(''OK''\\)\")",
       "Bash(python -c \"import ast; ast.parse\\(open\\(''services/alocador_riscos.py''\\).read\\(\\)\\); ast.parse\\(open\\(''services/distribuicao_service.py''\\).read\\(\\)\\); ast.parse\\(open\\(''models/distribuicao.py''\\).read\\(\\)\\); print\\(''Syntax OK''\\)\")",
-      "Bash(python -c \"import ast; ast.parse\\(open\\(''services/alocador_riscos.py'', encoding=''utf-8''\\).read\\(\\)\\); ast.parse\\(open\\(''services/distribuicao_service.py'', encoding=''utf-8''\\).read\\(\\)\\); ast.parse\\(open\\(''models/distribuicao.py'', encoding=''utf-8''\\).read\\(\\)\\); print\\(''Syntax OK''\\)\")"
+      "Bash(python -c \"import ast; ast.parse\\(open\\(''services/alocador_riscos.py'', encoding=''utf-8''\\).read\\(\\)\\); ast.parse\\(open\\(''services/distribuicao_service.py'', encoding=''utf-8''\\).read\\(\\)\\); ast.parse\\(open\\(''models/distribuicao.py'', encoding=''utf-8''\\).read\\(\\)\\); print\\(''Syntax OK''\\)\")",
+      "Bash(grep -iE '\\\\.\\(pyc|exe|db|sqlite|sqlite3\\)$|__pycache__')",
+      "Bash(git rm *)",
+      "Bash(grep -iE '\\\\.\\(pyc|exe|db\\)$|__pycache__')"
     ]
   }
 }

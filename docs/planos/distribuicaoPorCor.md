@@ -1,5 +1,8 @@
 # Módulo 1 — Distribuição por Cor — Plano de Implementação
 
+> **✅ IMPLEMENTADO — documento histórico (concluído em 2026-06).**
+> Todo o plano abaixo foi executado e está em produção: endpoints `/distribuicao/calcular-multiplas` e `/api/riscos-corte/calcular-multiplos`, os componentes `BlocoDistribuicaoCard`, `DemandaBlocoCard`, `PainelResultadoBloco`, `BlocoGramaturaCard` e o helper `utils/nome-arquivo.ts` existem no código. Mantido apenas como registro da decisão de design — não há trabalho pendente aqui.
+
 ## Context
 
 O Módulo 1 do escopo v2.0 (Mês 1) precisa permitir que **uma mesma referência** seja calculada/distribuída em **múltiplas cores** numa só operação. Hoje o sistema processa apenas 1 tecido por vez nos dois fluxos (Cálculo Médio e Distribuição).
