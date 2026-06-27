@@ -21,6 +21,7 @@ const ALTURA_PLACA_REAL_CONSUMO_M = 1.35
 const DIVISAO_OPERACIONAL_TOLERANCIA = 1e-9
 
 const EMPTY_INPUT: DebrumInput = {
+  tipoDebrum: 'aberto',
   alturaPlacaM: ALTURA_PLACA_PADRAO_M,
   larguraPlacaM: '',
   larguraViesM: '',
@@ -178,15 +179,25 @@ function calcularLocal(input: DebrumInput): DebrumResultado | null {
     return null
   }
 
+  const isRibana = input.tipoDebrum === 'ribana'
+
+  // Ribana (tubular sem costura): tiras com floor, sem peças por tira, produto truncado.
+  // Aberto: floor em cada fator (corte discreto de tiras e peças).
   const tirasPorPlaca = larguraVies !== null && larguraVies > 0
-    ? floorDivisaoOperacional(altura, larguraVies)
+    ? (isRibana ? Math.floor(altura / larguraVies) : floorDivisaoOperacional(altura, larguraVies))
     : null
-  const pecasPorTira = largura !== null && largura > 0 && comprVies !== null && comprVies > 0
-    ? floorDivisaoOperacional(largura, comprVies)
-    : null
-  const pecasPorPlaca = tirasPorPlaca !== null && pecasPorTira !== null
-    ? tirasPorPlaca * pecasPorTira
-    : null
+  const pecasPorTira = isRibana
+    ? null
+    : largura !== null && largura > 0 && comprVies !== null && comprVies > 0
+      ? floorDivisaoOperacional(largura, comprVies)
+      : null
+  const pecasPorPlaca = isRibana
+    ? tirasPorPlaca !== null && largura !== null && largura > 0 && comprVies !== null && comprVies > 0
+      ? Math.floor((tirasPorPlaca * largura) / comprVies)
+      : null
+    : tirasPorPlaca !== null && pecasPorTira !== null
+      ? tirasPorPlaca * pecasPorTira
+      : null
   const placasNecessarias = totalPecas !== null && pecasPorPlaca !== null && pecasPorPlaca > 0
     ? totalPecas / pecasPorPlaca
     : null
@@ -215,6 +226,7 @@ function calcularLocal(input: DebrumInput): DebrumResultado | null {
       : null
 
   return {
+    tipoDebrum: input.tipoDebrum,
     alturaPlacaRealM: ALTURA_PLACA_REAL_CONSUMO_M,
     tirasPorPlaca,
     pecasPorTira,
@@ -519,6 +531,7 @@ export function useDebrumCalculo(): UseDebrumCalculoReturn {
       }
 
       const saved = await debrumService.salvar({
+        tipo_debrum: input.tipoDebrum,
         altura_placa_m: alturaPlaca,
         altura_placa_real_m: ALTURA_PLACA_REAL_CONSUMO_M,
         largura_placa_m: larguraPlaca,

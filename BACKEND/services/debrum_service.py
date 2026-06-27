@@ -49,14 +49,59 @@ def floor_divisao_operacional(dividendo: float, divisor: float) -> int:
     return math.floor(quociente)
 
 
+def _rendimento_aberto(dados: DebrumRunCreate) -> tuple[int, Optional[int], int]:
+    """Rendimento do Debrum Aberto (tecido aberto, costura circular).
+
+    Returns (tiras_por_placa, pecas_por_tira, pecas_por_placa).
+    Cada fator é arredondado para baixo (corte discreto de tiras e peças).
+    """
+    tiras_por_placa = floor_divisao_operacional(dados.altura_placa_m, dados.largura_vies_m)
+    pecas_por_tira = floor_divisao_operacional(
+        dados.largura_placa_m,
+        dados.comprimento_vies_peca_m,
+    )
+    pecas_por_placa = tiras_por_placa * pecas_por_tira
+    return tiras_por_placa, pecas_por_tira, pecas_por_placa
+
+
+def _rendimento_ribana(dados: DebrumRunCreate) -> tuple[int, Optional[int], int]:
+    """Rendimento do Debrum Ribana (tecido tubular sem costura).
+
+    Não existe o conceito de "peças por tira" (pecas_por_tira = None).
+    Regra de arredondamento (provisória, a validar com a Alphabeto — ver
+    docs/debrum): tiras arredondadas para baixo e produto final truncado.
+
+        tiras_por_placa = floor(altura_placa / largura_vies)        # 1,15/0,042 -> 27
+        pecas_por_placa = floor(tiras × largura_placa / comprimento_vies_peca)
+
+    Returns (tiras_por_placa, None, pecas_por_placa).
+    """
+    tiras_por_placa = math.floor(dados.altura_placa_m / dados.largura_vies_m)
+    pecas_por_placa = math.floor(
+        tiras_por_placa * dados.largura_placa_m / dados.comprimento_vies_peca_m
+    )
+    return tiras_por_placa, None, pecas_por_placa
+
+
 def calcular_debrum(dados: DebrumRunCreate) -> dict:
     """
     Executa o cálculo de debrum/viés a partir dos dados de entrada.
 
-    Fórmula:
+    O cálculo do rendimento (tiras/peças por placa) é despachado pelo
+    `tipo_debrum` ('aberto' | 'ribana'). A partir de `pecas_por_placa`, todo o
+    cálculo de peso e consumo é idêntico para os dois tipos.
+
+    Rendimento Aberto (tecido aberto, costura circular):
         tiras_por_placa   = floor(altura_placa_m / largura_vies_m)
         pecas_por_tira    = floor(largura_placa_m / comprimento_vies_peca_m)
         pecas_por_placa   = tiras_por_placa × pecas_por_tira
+
+    Rendimento Ribana (tecido tubular sem costura — sem peças por tira):
+        tiras_por_placa   = floor(altura_placa_m / largura_vies_m)
+        pecas_por_tira    = None
+        pecas_por_placa   = floor(tiras × largura_placa_m / comprimento_vies_peca_m)
+
+    Comum aos dois tipos:
         placas_necessarias = total_pecas / pecas_por_placa
         pecas_produzidas_exatas = round(placas_necessarias, 2) × pecas_por_placa
         pecas_produzidas_sugeridas = ceil(placas_necessarias) × pecas_por_placa
@@ -74,12 +119,11 @@ def calcular_debrum(dados: DebrumRunCreate) -> dict:
     Raises:
         ValueError: se os parâmetros levarem a divisão inválida.
     """
-    tiras_por_placa = floor_divisao_operacional(dados.altura_placa_m, dados.largura_vies_m)
-    pecas_por_tira = floor_divisao_operacional(
-        dados.largura_placa_m,
-        dados.comprimento_vies_peca_m,
-    )
-    pecas_por_placa = tiras_por_placa * pecas_por_tira
+    tipo_debrum = (dados.tipo_debrum or "aberto").strip().lower()
+    if tipo_debrum == "ribana":
+        tiras_por_placa, pecas_por_tira, pecas_por_placa = _rendimento_ribana(dados)
+    else:
+        tiras_por_placa, pecas_por_tira, pecas_por_placa = _rendimento_aberto(dados)
 
     if pecas_por_placa <= 0:
         raise ValueError(
@@ -127,6 +171,7 @@ def calcular_debrum(dados: DebrumRunCreate) -> dict:
         )
 
     return {
+        "tipo_debrum": tipo_debrum,
         "altura_placa_real_m": altura_placa_real_m,
         "tiras_por_placa": tiras_por_placa,
         "pecas_por_tira": pecas_por_tira,

@@ -401,6 +401,7 @@ export function HistoricoDebrum({
               {historicoFiltrado.map((item) => {
                 const contexto = obterContextoVisual(item)
                 const origem = obterOrigemVisual(item.source_context)
+                const isRibana = item.tipo_debrum === 'ribana'
                 const gramaturaLinear = item.gramatura_linear_g_m ?? item.gramatura_vies_g_m2
                 const distributionRunId = obterDistributionRunId(item)
                 const aguardandoDistribuicao =
@@ -436,6 +437,9 @@ export function HistoricoDebrum({
                         <div className="debrum-history-inline-badges">
                           <span className={`debrum-badge ${origem.badgeClassName}`}>
                             {origem.label}
+                          </span>
+                          <span className={`debrum-badge ${isRibana ? 'debrum-badge-ribana' : 'debrum-badge-aberto'}`}>
+                            {isRibana ? 'Ribana' : 'Aberto'}
                           </span>
                         </div>
                       </div>
@@ -505,7 +509,9 @@ export function HistoricoDebrum({
                     <td>
                       <div className="debrum-history-cell-stack">
                         <strong>
-                          {item.tiras_por_placa} × {item.pecas_por_tira}
+                          {isRibana
+                            ? `${item.tiras_por_placa} tiras`
+                            : `${item.tiras_por_placa} × ${item.pecas_por_tira}`}
                         </strong>
                         <span>{item.pecas_por_placa} peças por placa</span>
                         <small>

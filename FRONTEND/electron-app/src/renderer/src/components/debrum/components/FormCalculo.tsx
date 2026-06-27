@@ -55,6 +55,7 @@ export function FormCalculo({
   onSalvar,
 }: FormCalculoProps): React.JSX.Element {
   const num = (value: string): string => (value === '' ? '' : value)
+  const isRibana = input.tipoDebrum === 'ribana'
   const placasSugeridas = resultado?.placasParaConsumo ?? null
   const totalPecasSolicitadas = input.totalPecas.trim() !== '' ? Number(input.totalPecas) : null
   const sobraProgramada =
@@ -91,9 +92,37 @@ export function FormCalculo({
             <span className="debrum-method-chip">Altura operacional 1,15 m</span>
           </div>
 
+          <div className="gramatura-mode-toggle">
+            <label className="gramatura-mode-label">Tipo de debrum:</label>
+            <div className="gramatura-mode-options">
+              <label className={`gramatura-mode-option ${!isRibana ? 'active' : ''}`}>
+                <input
+                  type="radio"
+                  name="debrum-tipo"
+                  value="aberto"
+                  checked={!isRibana}
+                  onChange={() => onChangeInput({ tipoDebrum: 'aberto' })}
+                />
+                Aberto
+              </label>
+              <label className={`gramatura-mode-option ${isRibana ? 'active' : ''}`}>
+                <input
+                  type="radio"
+                  name="debrum-tipo"
+                  value="ribana"
+                  checked={isRibana}
+                  onChange={() => onChangeInput({ tipoDebrum: 'ribana' })}
+                />
+                Ribana
+              </label>
+            </div>
+          </div>
+
           <div className="debrum-parameter-grid">
             <div className="form-group">
-              <label htmlFor="debrum-altura">Altura da placa</label>
+              <label htmlFor="debrum-altura">
+                {isRibana ? 'Comprimento da placa' : 'Altura da placa'}
+              </label>
               <div className="debrum-input-wrapper">
                 <input
                   id="debrum-altura"
@@ -109,7 +138,9 @@ export function FormCalculo({
             </div>
 
             <div className="form-group">
-              <label htmlFor="debrum-largura-vies">Largura do viés</label>
+              <label htmlFor="debrum-largura-vies">
+                {isRibana ? 'Largura do debrum' : 'Largura do viés'}
+              </label>
               <div className="debrum-input-wrapper">
                 <input
                   id="debrum-largura-vies"
@@ -125,7 +156,9 @@ export function FormCalculo({
             </div>
 
             <div className="form-group">
-              <label htmlFor="debrum-largura">Largura da placa</label>
+              <label htmlFor="debrum-largura">
+                {isRibana ? 'Largura da ribana' : 'Largura da placa'}
+              </label>
               <div className="debrum-input-wrapper">
                 <input
                   id="debrum-largura"
@@ -141,7 +174,9 @@ export function FormCalculo({
             </div>
 
             <div className="form-group">
-              <label htmlFor="debrum-compr-vies">Comprimento por peça</label>
+              <label htmlFor="debrum-compr-vies">
+                {isRibana ? 'Comprimento da tira' : 'Comprimento por peça'}
+              </label>
               <div className="debrum-input-wrapper">
                 <input
                   id="debrum-compr-vies"
@@ -279,10 +314,19 @@ export function FormCalculo({
         {resultado ? (
           <>
             <div className="debrum-result-sequence">
-              <span>Sequência</span>
+              <span>{isRibana ? 'Rendimento' : 'Sequência'}</span>
               <strong>
-                {renderMetric(resultado.tirasPorPlaca)} × {renderMetric(resultado.pecasPorTira)} ={' '}
-                {renderMetric(resultado.pecasPorPlaca)} peças/placa
+                {isRibana ? (
+                  <>
+                    {renderMetric(resultado.tirasPorPlaca)} tiras → {renderMetric(resultado.pecasPorPlaca)}{' '}
+                    peças/placa
+                  </>
+                ) : (
+                  <>
+                    {renderMetric(resultado.tirasPorPlaca)} × {renderMetric(resultado.pecasPorTira)} ={' '}
+                    {renderMetric(resultado.pecasPorPlaca)} peças/placa
+                  </>
+                )}
               </strong>
             </div>
 

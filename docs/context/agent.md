@@ -95,6 +95,8 @@ Doc: `docs/LOGICA_CALCULOS.md` §2–6. Serviços: `distribuicao_service` + `alo
 ### 4.3 Debrum / Viés
 Doc: `docs/debrum/LOGICA_DEBRUM.md`. Serviços: `debrum_service` (matemática), `debrum_fechamento_service` (fechamento pós-distribuição).
 **Status:** Debrum **entregue** (inclui múltiplos debruns por peça). **Viés ainda não implementado** — `risk_cut_vies` é stub reservado; será desenvolvido junto ao Módulo 3 (Meia Malha), por compartilhar a mesma lógica de negócio.
+
+**Dois tipos de debrum** (campo `tipo_debrum ∈ {'aberto','ribana'}`, default `'aberto'`; doc: `docs/debrum/DEBRUM_RIBANA.md`): **Aberto** (tecido aberto, com peças por tira) e **Ribana** (tubular sem costura, `pecas_por_tira = NULL`). A única divergência é o cálculo de `pecas_por_placa`; o pipeline de peso/consumo é compartilhado. Um bloco pode misturar tipos. Regra de arredondamento da Ribana (floor das tiras + truncamento do produto) é provisória, a validar com a Alphabeto.
 Distinção central entre duas grandezas:
 - **`peso_unitario_tecnico_g`** = `peso_placa_real_g / pecas_por_placa` — peso físico do debrum em 1 peça; é o que entra no peso médio da roupa. `peso_placa_real_g = altura_placa_real_m (1,35) × gramatura_linear_g_m`; `pecas_por_placa = floor(altura_placa 1,15 / largura_vies) × floor(largura_placa / comprimento_vies_peca)`.
 - **`gramatura_por_peca_g`** = `ceil(total_pecas/pecas_por_placa) × peso_placa_real_g / total_pecas` — rateio de consumo do lote/plano, só para auditoria (a conta antiga usava esse rateio na média e inflava o peso, derrubando a produção).

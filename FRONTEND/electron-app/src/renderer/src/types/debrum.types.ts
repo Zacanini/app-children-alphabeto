@@ -1,5 +1,10 @@
+/** Tipo de debrum: 'aberto' (tecido aberto, costura circular) ou 'ribana' (tubular sem costura). */
+export type TipoDebrum = 'aberto' | 'ribana'
+
 /** Campos de entrada para o formulário de cálculo de debrum (valores em metros na UI). */
 export interface DebrumInput {
+  /** Tipo de debrum selecionado no toggle. */
+  tipoDebrum: TipoDebrum
   /** Altura da placa em metros. No standalone, fica fixa em 1,15 m. */
   alturaPlacaM: string
   /** Largura da placa em metros */
@@ -22,8 +27,10 @@ export interface DebrumInput {
 
 /** Resultado calculado do debrum (client-side ou retornado pelo backend). */
 export interface DebrumResultado {
+  tipoDebrum: TipoDebrum
   alturaPlacaRealM: number
   tirasPorPlaca: number | null
+  /** None/null em Ribana (sem peças por tira). */
   pecasPorTira: number | null
   pecasPorPlaca: number | null
   /** Float exato: ex. 5.714285... — exibir fracionado e também inteiro sugerido */
@@ -49,6 +56,7 @@ export interface DebrumResultado {
 /** Resposta da API ao salvar/listar um cálculo de debrum. */
 export interface DebrumRunResponse {
   id: number
+  tipo_debrum: TipoDebrum
   altura_placa_m: number
   altura_placa_real_m: number
   largura_placa_m: number
@@ -58,7 +66,8 @@ export interface DebrumRunResponse {
   gramatura_linear_g_m: number | null
   gramatura_vies_g_m2: number | null
   tiras_por_placa: number
-  pecas_por_tira: number
+  /** null em Ribana (sem peças por tira). */
+  pecas_por_tira: number | null
   pecas_por_placa: number
   placas_necessarias: number | null
   placas_para_consumo: number | null
@@ -92,6 +101,8 @@ export interface DebrumHistoricoFiltros {
 /** Configuração de UM debrum integrado dentro de um BlocoGramatura (a peça pode ter vários). */
 export interface DebrumBlocoConfig {
   enabled: boolean
+  /** Tipo de debrum: 'aberto' (default) ou 'ribana'. */
+  tipoDebrum: TipoDebrum
   /** Nome opcional do debrum (ex: gola, punho); vazio = "Debrum N" */
   nome?: string
   /** Largura da placa em metros (string do input) */

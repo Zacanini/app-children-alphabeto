@@ -4,9 +4,10 @@
  */
 
 import api from './api.service'
-import type { DebrumRunResponse } from '../types/debrum.types'
+import type { DebrumRunResponse, TipoDebrum } from '../types/debrum.types'
 
 interface SalvarDebrumPayload {
+  tipo_debrum?: TipoDebrum
   altura_placa_m: number
   altura_placa_real_m?: number
   largura_placa_m: number

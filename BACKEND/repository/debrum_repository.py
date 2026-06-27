@@ -21,6 +21,8 @@ DEBRUM_CAMPOS_FECHAMENTO_PENDENTE = (
     "placas_para_consumo",
     "pecas_produzidas_exatas",
     "pecas_produzidas_sugeridas",
+    # Ribana grava NULL; em bancos antigos a coluna é NOT NULL e precisa relaxar (rebuild).
+    "pecas_por_tira",
 )
 
 
@@ -68,6 +70,7 @@ class DebrumRepository:
         conn.execute(f"""
             CREATE TABLE IF NOT EXISTS {table_name} (
                 id                      INTEGER PRIMARY KEY AUTOINCREMENT,
+                tipo_debrum             TEXT NOT NULL DEFAULT 'aberto',
                 altura_placa_m          REAL NOT NULL,
                 altura_placa_real_m     REAL NOT NULL DEFAULT 1.35,
                 largura_placa_m         REAL NOT NULL,
@@ -77,7 +80,7 @@ class DebrumRepository:
                 gramatura_linear_g_m    REAL,
                 gramatura_vies_g_m2     REAL,
                 tiras_por_placa         INTEGER NOT NULL,
-                pecas_por_tira          INTEGER NOT NULL,
+                pecas_por_tira          INTEGER,
                 pecas_por_placa         INTEGER NOT NULL,
                 placas_necessarias      REAL,
                 placas_para_consumo     INTEGER,
@@ -136,6 +139,10 @@ class DebrumRepository:
             row["name"] for row in conn.execute("PRAGMA table_info(debrum_run)").fetchall()
         }
 
+        if "tipo_debrum" not in existing_columns:
+            conn.execute(
+                "ALTER TABLE debrum_run ADD COLUMN tipo_debrum TEXT NOT NULL DEFAULT 'aberto'"
+            )
         if "pecas_produzidas_exatas" not in existing_columns:
             conn.execute(
                 "ALTER TABLE debrum_run ADD COLUMN pecas_produzidas_exatas REAL NOT NULL DEFAULT 0"
@@ -436,6 +443,7 @@ class DebrumRepository:
 
         return DebrumRunResponse(
             id=row["id"],
+            tipo_debrum=row["tipo_debrum"] or "aberto",
             altura_placa_m=row["altura_placa_m"],
             altura_placa_real_m=row["altura_placa_real_m"],
             largura_placa_m=row["largura_placa_m"],
@@ -470,6 +478,7 @@ class DebrumRepository:
             cursor = conn.execute(
                 """
                 INSERT INTO debrum_run (
+                    tipo_debrum,
                     altura_placa_m, altura_placa_real_m, largura_placa_m,
                     largura_vies_m, comprimento_vies_peca_m, total_pecas,
                     gramatura_linear_g_m, gramatura_vies_g_m2,
@@ -480,9 +489,10 @@ class DebrumRepository:
                     peso_total_placas_g, gramatura_por_peca_g,
                     risk_cut_id, distribution_run_id, source_context, observacoes,
                     label, display_order
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
+                    dados.tipo_debrum or "aberto",
                     dados.altura_placa_m,
                     dados.altura_placa_real_m,
                     dados.largura_placa_m,
@@ -610,7 +620,8 @@ class DebrumRepository:
             conn.execute(
                 """
                 UPDATE debrum_run
-                SET altura_placa_m = ?,
+                SET tipo_debrum = ?,
+                    altura_placa_m = ?,
                     altura_placa_real_m = ?,
                     largura_placa_m = ?,
                     largura_vies_m = ?,
@@ -638,6 +649,7 @@ class DebrumRepository:
                 WHERE id = ?
                 """,
                 (
+                    dados.tipo_debrum or "aberto",
                     dados.altura_placa_m,
                     dados.altura_placa_real_m,
                     dados.largura_placa_m,

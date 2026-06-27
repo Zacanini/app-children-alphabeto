@@ -110,6 +110,7 @@ CREATE TABLE IF NOT EXISTS risk_cut_debrum (
 -- Historico de calculos de Debrum/Vies (modo independente e integrado)
 CREATE TABLE IF NOT EXISTS debrum_run (
     id                      INTEGER PRIMARY KEY AUTOINCREMENT,
+    tipo_debrum             TEXT NOT NULL DEFAULT 'aberto', -- 'aberto' (tecido aberto) ou 'ribana' (tubular)
     altura_placa_m          REAL NOT NULL,
     altura_placa_real_m     REAL NOT NULL DEFAULT 1.35,
     largura_placa_m         REAL NOT NULL,
@@ -119,7 +120,7 @@ CREATE TABLE IF NOT EXISTS debrum_run (
     gramatura_linear_g_m    REAL,
     gramatura_vies_g_m2     REAL,
     tiras_por_placa         INTEGER NOT NULL,
-    pecas_por_tira          INTEGER NOT NULL,
+    pecas_por_tira          INTEGER,                  -- NULL em Ribana (sem peças por tira)
     pecas_por_placa         INTEGER NOT NULL,
     placas_necessarias      REAL,
     placas_para_consumo     INTEGER,

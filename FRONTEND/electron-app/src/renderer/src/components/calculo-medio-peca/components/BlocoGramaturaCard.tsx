@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { FiChevronDown, FiChevronRight, FiPlus, FiX } from 'react-icons/fi'
 import { useRiscoCorte } from '../../../contexts/RiscoCorteContext'
 import { montarNomeFinal } from '../../../utils/nome-arquivo'
 import { BlocoGramatura, normalizarDebrunsDoBloco } from '../types'
@@ -42,6 +43,7 @@ function floorDivisaoOperacional(dividendo: number, divisor: number): number {
 function criarDebrumConfigVazio(): DebrumBlocoConfig {
   return {
     enabled: true,
+    tipoDebrum: 'aberto',
     nome: '',
     larguraPlacaM: '',
     larguraViesM: '',
@@ -61,9 +63,17 @@ function calcularPreviewDebrum(
     return null
   }
 
-  const tirasPorPlaca = floorDivisaoOperacional(ALTURA_PLACA_OPERACIONAL_M, larguraVies)
-  const pecasPorTira = floorDivisaoOperacional(larguraPlaca, comprimentoViesPeca)
-  const pecasPorPlaca = tirasPorPlaca * pecasPorTira
+  // Ribana (tubular sem costura): sem peças por tira; tiras com floor e produto truncado.
+  // Aberto: floor em cada fator (corte discreto de tiras e peças).
+  let pecasPorPlaca: number
+  if ((config.tipoDebrum ?? 'aberto') === 'ribana') {
+    const tiras = Math.floor(ALTURA_PLACA_OPERACIONAL_M / larguraVies)
+    pecasPorPlaca = Math.floor((tiras * larguraPlaca) / comprimentoViesPeca)
+  } else {
+    const tirasPorPlaca = floorDivisaoOperacional(ALTURA_PLACA_OPERACIONAL_M, larguraVies)
+    const pecasPorTira = floorDivisaoOperacional(larguraPlaca, comprimentoViesPeca)
+    pecasPorPlaca = tirasPorPlaca * pecasPorTira
+  }
   if (pecasPorPlaca <= 0) return null
 
   const pesoPlacaRealG = roundTo(ALTURA_PLACA_REAL_CONSUMO_M * gramaturaTecido)
@@ -152,6 +162,11 @@ export function BlocoGramaturaCard({
 
   const removerDebrum = (index: number): void => {
     onAlterarDebruns(debruns.filter((_, i) => i !== index))
+  }
+
+  const limparDebruns = (): void => {
+    onAlterarDebruns([])
+    setDebrumOpen(false)
   }
 
   return (
@@ -318,12 +333,11 @@ export function BlocoGramaturaCard({
             if (next && debruns.length === 0) {
               onAlterarDebruns([criarDebrumConfigVazio()])
             }
-            if (!next) {
-              onAlterarDebruns([])
-            }
           }}
         >
-          <span className="bloco-debrum-toggle-icon">{debrumOpen ? '▾' : '▸'}</span>
+          <span className="bloco-debrum-toggle-icon" aria-hidden="true">
+            {debrumOpen ? <FiChevronDown /> : <FiChevronRight />}
+          </span>
           Debrum / Viés{' '}
           <span className="form-label-optional">(mesmo tecido)</span>
           {debrumOpen && somaDebrunsG !== null && (
@@ -337,19 +351,38 @@ export function BlocoGramaturaCard({
           )}
         </button>
 
+        {debruns.length > 0 && (
+          <button
+            type="button"
+            className="bloco-debrum-clear"
+            onClick={limparDebruns}
+            title="Remover todos os debruns desta media"
+            aria-label="Remover todos os debruns desta media"
+          >
+            <FiX aria-hidden="true" />
+          </button>
+        )}
+
         {debrumOpen && (
           <div className="bloco-debrum-body">
             {debruns.map((debrum, idx) => {
               const preview = previews[idx]
               const tituloDebrum = debrum.nome?.trim() || `Debrum ${idx + 1}`
+              const tipoDebrum = debrum.tipoDebrum ?? 'aberto'
+              const isRibana = tipoDebrum === 'ribana'
               return (
                 <div className="bloco-debrum-item" key={`debrum-${bloco.id}-${idx}`}>
                   <div className="bloco-debrum-item-header">
-                    <span className="bloco-debrum-item-titulo">{tituloDebrum}</span>
+                    <div className="bloco-debrum-item-title-group">
+                      <span className="bloco-debrum-item-titulo">{tituloDebrum}</span>
+                      <span className={`bloco-debrum-type-pill ${isRibana ? 'ribana' : 'aberto'}`}>
+                        {isRibana ? 'Ribana' : 'Aberto'}
+                      </span>
+                    </div>
                     {debruns.length > 1 && (
                       <button
                         type="button"
-                        className="btn-remover-bloco"
+                        className="btn-remover-bloco bloco-debrum-remove"
                         onClick={() => removerDebrum(idx)}
                         aria-label={`Remover ${tituloDebrum}`}
                         title={`Remover ${tituloDebrum}`}
@@ -357,6 +390,32 @@ export function BlocoGramaturaCard({
                         ✕
                       </button>
                     )}
+                  </div>
+
+                  <div className="gramatura-mode-toggle">
+                    <label className="gramatura-mode-label">Tipo de debrum:</label>
+                    <div className="gramatura-mode-options">
+                      <label className={`gramatura-mode-option ${!isRibana ? 'active' : ''}`}>
+                        <input
+                          type="radio"
+                          name={`tipoDebrum-${bloco.id}-${idx}`}
+                          value="aberto"
+                          checked={!isRibana}
+                          onChange={() => atualizarDebrum(idx, { tipoDebrum: 'aberto' })}
+                        />
+                        Aberto
+                      </label>
+                      <label className={`gramatura-mode-option ${isRibana ? 'active' : ''}`}>
+                        <input
+                          type="radio"
+                          name={`tipoDebrum-${bloco.id}-${idx}`}
+                          value="ribana"
+                          checked={isRibana}
+                          onChange={() => atualizarDebrum(idx, { tipoDebrum: 'ribana' })}
+                        />
+                        Ribana
+                      </label>
+                    </div>
                   </div>
 
                   <div className="bloco-debrum-row">
@@ -375,7 +434,9 @@ export function BlocoGramaturaCard({
                     </div>
 
                     <div className="form-group">
-                      <label htmlFor={`dv-placa-${bloco.id}-${idx}`}>Largura da placa (m)</label>
+                      <label htmlFor={`dv-placa-${bloco.id}-${idx}`}>
+                        {isRibana ? 'Largura da ribana (m)' : 'Largura da placa (m)'}
+                      </label>
                       <div className="gramatura-input-wrapper">
                         <input
                           id={`dv-placa-${bloco.id}-${idx}`}
@@ -391,7 +452,9 @@ export function BlocoGramaturaCard({
                     </div>
 
                     <div className="form-group">
-                      <label htmlFor={`dv-larg-${bloco.id}-${idx}`}>Largura do viés (m)</label>
+                      <label htmlFor={`dv-larg-${bloco.id}-${idx}`}>
+                        {isRibana ? 'Largura do debrum (m)' : 'Largura do viés (m)'}
+                      </label>
                       <div className="gramatura-input-wrapper">
                         <input
                           id={`dv-larg-${bloco.id}-${idx}`}
@@ -407,7 +470,9 @@ export function BlocoGramaturaCard({
                     </div>
 
                     <div className="form-group">
-                      <label htmlFor={`dv-compr-${bloco.id}-${idx}`}>Comprimento viés/peça (m)</label>
+                      <label htmlFor={`dv-compr-${bloco.id}-${idx}`}>
+                        {isRibana ? 'Comprimento da tira (m)' : 'Comprimento viés/peça (m)'}
+                      </label>
                       <div className="gramatura-input-wrapper">
                         <input
                           id={`dv-compr-${bloco.id}-${idx}`}
@@ -454,7 +519,8 @@ export function BlocoGramaturaCard({
               className="btn-adicionar-media bloco-debrum-add"
               onClick={adicionarDebrum}
             >
-              + Adicionar debrum
+              <FiPlus aria-hidden="true" />
+              Adicionar debrum
             </button>
 
             <div className="bloco-debrum-summary">

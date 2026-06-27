@@ -9,6 +9,10 @@ from pydantic import BaseModel, Field
 class DebrumRunCreate(BaseModel):
     """Dados de entrada para criação de um cálculo de debrum."""
 
+    tipo_debrum: str = Field(
+        default="aberto",
+        description="Tipo de debrum: 'aberto' (tecido aberto) ou 'ribana' (tubular sem costura)"
+    )
     altura_placa_m: float = Field(..., gt=0, description="Altura da placa em metros")
     altura_placa_real_m: Optional[float] = Field(
         default=1.35,
@@ -50,7 +54,7 @@ class DebrumRunCreate(BaseModel):
 
     # Campos calculados (preenchidos pelo serviço — ignorados se enviados pelo cliente)
     tiras_por_placa: Optional[int] = Field(default=None)
-    pecas_por_tira: Optional[int] = Field(default=None)
+    pecas_por_tira: Optional[int] = Field(default=None, description="None em Ribana (sem peças por tira)")
     pecas_por_placa: Optional[int] = Field(default=None)
     placas_necessarias: Optional[float] = Field(default=None)
     placas_para_consumo: Optional[int] = Field(default=None)
@@ -66,6 +70,7 @@ class DebrumRunResponse(BaseModel):
     """Resposta completa de um cálculo de debrum salvo no banco."""
 
     id: int
+    tipo_debrum: str = "aberto"
     altura_placa_m: float
     altura_placa_real_m: float
     largura_placa_m: float
@@ -77,7 +82,7 @@ class DebrumRunResponse(BaseModel):
 
     # Resultados do cálculo
     tiras_por_placa: int
-    pecas_por_tira: int
+    pecas_por_tira: Optional[int] = None  # None em Ribana
     pecas_por_placa: int
     placas_necessarias: Optional[float]
     placas_para_consumo: Optional[int]

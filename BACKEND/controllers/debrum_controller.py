@@ -35,6 +35,7 @@ async def salvar_debrum(
         if not dados.source_context:
             dados.source_context = "standalone"
         resultado = calcular_debrum(dados)
+        dados.tipo_debrum = resultado["tipo_debrum"]
         dados.altura_placa_real_m = resultado["altura_placa_real_m"]
         dados.tiras_por_placa = resultado["tiras_por_placa"]
         dados.pecas_por_tira = resultado["pecas_por_tira"]

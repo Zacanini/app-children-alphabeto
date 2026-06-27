@@ -79,6 +79,7 @@ export function DebrumDetalheModal({
   onDeletar
 }: DebrumDetalheModalProps): React.JSX.Element {
   const origem = obterOrigemVisual(item.source_context)
+  const isRibana = item.tipo_debrum === 'ribana'
   const gramaturaLinear = item.gramatura_linear_g_m ?? item.gramatura_vies_g_m2
   const distributionRunId = obterDistributionRunId(item)
   const aguardandoDistribuicao =
@@ -203,9 +204,11 @@ export function DebrumDetalheModal({
                 )}
               </div>
               <div className="debrum-modal-metric">
-                <span>Sequência</span>
+                <span>{isRibana ? 'Rendimento' : 'Sequência'}</span>
                 <strong>
-                  {item.tiras_por_placa} × {item.pecas_por_tira}
+                  {isRibana
+                    ? `${item.tiras_por_placa} tiras`
+                    : `${item.tiras_por_placa} × ${item.pecas_por_tira}`}
                 </strong>
                 <small>{item.pecas_por_placa} peças por placa</small>
               </div>
@@ -254,7 +257,7 @@ export function DebrumDetalheModal({
             </div>
             <div className="debrum-modal-info-grid">
               <div>
-                <span>Placa operacional</span>
+                <span>{isRibana ? 'Placa (compr. × largura ribana)' : 'Placa operacional'}</span>
                 <strong>
                   {formatarMetro(item.altura_placa_m, 2)} × {formatarMetro(item.largura_placa_m, 2)}
                 </strong>
@@ -264,11 +267,11 @@ export function DebrumDetalheModal({
                 <strong>{formatarMetro(item.altura_placa_real_m, 2)}</strong>
               </div>
               <div>
-                <span>Largura do viés</span>
+                <span>{isRibana ? 'Largura do debrum' : 'Largura do viés'}</span>
                 <strong>{formatarMetro(item.largura_vies_m, 3)}</strong>
               </div>
               <div>
-                <span>Comprimento por peça</span>
+                <span>{isRibana ? 'Comprimento da tira' : 'Comprimento por peça'}</span>
                 <strong>{formatarMetro(item.comprimento_vies_peca_m, 2)}</strong>
               </div>
               <div>
@@ -328,6 +331,9 @@ export function DebrumDetalheModal({
             </div>
 
             <div className="debrum-modal-tags">
+              <span className={`debrum-badge ${isRibana ? 'debrum-badge-ribana' : 'debrum-badge-aberto'}`}>
+                {isRibana ? 'Ribana' : 'Aberto'}
+              </span>
               <span className={`debrum-badge ${origem.badgeClassName}`}>{origem.label}</span>
               {riscoLabel && <span className="debrum-badge">{riscoLabel}</span>}
               {distribuicaoLabel && (

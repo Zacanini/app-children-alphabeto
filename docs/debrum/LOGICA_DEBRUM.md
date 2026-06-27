@@ -1,5 +1,7 @@
 # Lógica Final do Debrum
 
+> Para o suporte a **malha tubular (Debrum Ribana)** e o toggle Aberto | Ribana, ver [DEBRUM_RIBANA.md](DEBRUM_RIBANA.md). Este documento descreve o Debrum Aberto (comportamento base) e a separação de grandezas, válida para ambos os tipos.
+
 Este documento registra a correção conceitual do Debrum no sistema. O ponto central é separar duas grandezas que parecem parecidas na tela, mas servem para decisões diferentes:
 
 - `peso_unitario_tecnico_g`: peso físico/técnico do Debrum em uma peça. É o valor que entra no peso médio da roupa.

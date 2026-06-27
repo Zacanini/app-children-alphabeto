@@ -88,6 +88,7 @@ class RiscoCorteService:
 
         gramatura_linear_g_m = round(gramatura_metro, 2)
         dados_debrum = DebrumRunCreate(
+            tipo_debrum=config.tipo_debrum,
             altura_placa_m=DEBRUM_ALTURA_PLACA_PADRAO_M,
             altura_placa_real_m=DEBRUM_ALTURA_PLACA_REAL_CONSUMO_M,
             largura_placa_m=config.largura_placa_m,
@@ -102,6 +103,7 @@ class RiscoCorteService:
         gramatura_por_peca_g = calculo_debrum.get("gramatura_por_peca_g") or peso_unitario_tecnico_g
 
         return DebrumIntegradoCalculo(
+            tipo_debrum=calculo_debrum["tipo_debrum"],
             altura_placa_m=DEBRUM_ALTURA_PLACA_PADRAO_M,
             altura_placa_real_m=calculo_debrum["altura_placa_real_m"],
             largura_placa_m=config.largura_placa_m,
@@ -153,6 +155,7 @@ class RiscoCorteService:
         for calculo in calculos:
             debrum_salvo = self.debrum_repository.criar(
                 DebrumRunCreate(
+                    tipo_debrum=calculo.tipo_debrum,
                     altura_placa_m=calculo.altura_placa_m,
                     altura_placa_real_m=calculo.altura_placa_real_m,
                     largura_placa_m=calculo.largura_placa_m,
@@ -213,6 +216,7 @@ class RiscoCorteService:
                 or 0.0
             )
             calculos_debrum.append(DebrumIntegradoCalculo(
+                tipo_debrum=debrum_salvo.tipo_debrum,
                 altura_placa_m=debrum_salvo.altura_placa_m,
                 altura_placa_real_m=debrum_salvo.altura_placa_real_m,
                 largura_placa_m=debrum_salvo.largura_placa_m,

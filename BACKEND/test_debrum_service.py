@@ -121,3 +121,61 @@ class TestDebrumService:
 
         with pytest.raises(ValueError, match="nenhuma peça cabe em uma placa"):
             calcular_debrum(dados)
+
+
+class TestDebrumRibana:
+    """Valida o cálculo de Debrum Ribana (tecido tubular, sem peças por tira)."""
+
+    def test_reproduz_a_folha_de_referencia_da_alphabeto(self):
+        """Números da foto: 1,15 / 0,042 / 1,60 / 0,48 → 27 tiras, 90 peças/placa."""
+        dados = DebrumRunCreate(
+            tipo_debrum="ribana",
+            altura_placa_m=1.15,          # comprimento da placa
+            largura_vies_m=0.042,         # largura do debrum
+            largura_placa_m=1.60,         # largura da ribana
+            comprimento_vies_peca_m=0.48,  # comprimento da tira de debrum
+            total_pecas=600,
+        )
+
+        resultado = calcular_debrum(dados)
+
+        assert resultado["tipo_debrum"] == "ribana"
+        # tiras = floor(1,15 / 0,042) = floor(27,38) = 27
+        assert resultado["tiras_por_placa"] == 27
+        # Ribana não tem o conceito de peças por tira
+        assert resultado["pecas_por_tira"] is None
+        # peças/placa = floor(27 × 1,60 / 0,48) = floor(90,0) = 90
+        assert resultado["pecas_por_placa"] == 90
+
+    def test_peso_tecnico_usa_pecas_por_placa_da_ribana(self):
+        """O pipeline de peso é o mesmo do Aberto, a partir de pecas_por_placa."""
+        dados = DebrumRunCreate(
+            tipo_debrum="ribana",
+            altura_placa_m=1.15,
+            altura_placa_real_m=1.35,
+            largura_vies_m=0.042,
+            largura_placa_m=1.60,
+            comprimento_vies_peca_m=0.48,
+            total_pecas=600,
+            gramatura_linear_g_m=300,
+        )
+
+        resultado = calcular_debrum(dados)
+
+        assert resultado["peso_placa_real_g"] == pytest.approx(405)  # 1,35 × 300
+        assert resultado["peso_unitario_tecnico_g"] == pytest.approx(4.5)  # 405 / 90
+
+    def test_default_aberto_preserva_comportamento_atual(self):
+        """Sem tipo_debrum, o cálculo segue como Aberto (retrocompatibilidade)."""
+        dados = DebrumRunCreate(
+            altura_placa_m=1.15,
+            largura_placa_m=1.65,
+            largura_vies_m=0.032,
+            comprimento_vies_peca_m=0.50,
+            total_pecas=600,
+        )
+
+        resultado = calcular_debrum(dados)
+
+        assert resultado["tipo_debrum"] == "aberto"
+        assert resultado["pecas_por_tira"] == 3

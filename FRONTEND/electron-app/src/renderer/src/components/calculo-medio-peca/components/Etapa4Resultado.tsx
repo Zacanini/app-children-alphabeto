@@ -71,22 +71,26 @@ function renderDebrumInfo(calculos: CalculoIntermediario): React.JSX.Element | n
         const gramaturaLinear = debrum.gramatura_linear_g_m ?? debrum.gramatura_vies_g_m2
         const consumoFechado =
           debrum.placas_necessarias !== null && debrum.placas_para_consumo !== null
+        const isRibana = debrum.tipo_debrum === 'ribana'
         const titulo = debrum.nome || `Debrum ${idx + 1}`
 
         return (
           <div className="resultado-debrum-item" key={debrum.debrum_run_id ?? `debrum-${idx}`}>
-            {debruns.length > 1 && (
-              <p className="resultado-debrum-titulo">
-                <strong>{titulo}</strong>
-              </p>
-            )}
-            <p>
-              <strong>Placa:</strong> {formatNumber(debrum.altura_placa_m)} m operacional /{' '}
-              {formatNumber(debrum.altura_placa_real_m)} m consumo x {formatNumber(debrum.largura_placa_m)} m
+            <p className="resultado-debrum-titulo">
+              {debruns.length > 1 && <strong>{titulo} · </strong>}
+              <span className={`debrum-badge ${isRibana ? 'debrum-badge-ribana' : 'debrum-badge-aberto'}`}>
+                {isRibana ? 'Ribana' : 'Aberto'}
+              </span>
             </p>
             <p>
-              <strong>Viés:</strong> {formatNumber(debrum.largura_vies_m, 3)} m x{' '}
-              {formatNumber(debrum.comprimento_vies_peca_m)} m/peça
+              <strong>{isRibana ? 'Placa:' : 'Placa:'}</strong>{' '}
+              {formatNumber(debrum.altura_placa_m)} m operacional /{' '}
+              {formatNumber(debrum.altura_placa_real_m)} m consumo x {formatNumber(debrum.largura_placa_m)} m{' '}
+              {isRibana ? '(largura ribana)' : ''}
+            </p>
+            <p>
+              <strong>{isRibana ? 'Debrum:' : 'Viés:'}</strong> {formatNumber(debrum.largura_vies_m, 3)} m x{' '}
+              {formatNumber(debrum.comprimento_vies_peca_m)} m{isRibana ? '/tira' : '/peça'}
             </p>
             <p>
               <strong>Gramatura linear:</strong> {formatNumber(gramaturaLinear)} g/m

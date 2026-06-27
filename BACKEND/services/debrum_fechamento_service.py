@@ -66,6 +66,7 @@ def _fechar_debrum_individual(
     debrum_repository: DebrumRepository,
 ) -> DebrumRunResponse:
     dados = DebrumRunCreate(
+        tipo_debrum=debrum_integrado.tipo_debrum,
         altura_placa_m=debrum_integrado.altura_placa_m,
         altura_placa_real_m=debrum_integrado.altura_placa_real_m,
         largura_placa_m=debrum_integrado.largura_placa_m,
@@ -83,6 +84,7 @@ def _fechar_debrum_individual(
     )
     resultado = calcular_debrum(dados)
 
+    dados.tipo_debrum = resultado["tipo_debrum"]
     dados.altura_placa_real_m = resultado["altura_placa_real_m"]
     dados.tiras_por_placa = resultado["tiras_por_placa"]
     dados.pecas_por_tira = resultado["pecas_por_tira"]

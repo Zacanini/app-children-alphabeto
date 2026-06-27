@@ -47,6 +47,7 @@ export interface DistribuicaoTamanho {
 }
 
 export interface DebrumIntegradoCalculo {
+  tipo_debrum: 'aberto' | 'ribana'
   altura_placa_m: number
   altura_placa_real_m: number
   largura_placa_m: number
@@ -56,7 +57,8 @@ export interface DebrumIntegradoCalculo {
   gramatura_linear_g_m: number
   gramatura_vies_g_m2: number
   tiras_por_placa: number
-  pecas_por_tira: number
+  /** null em Ribana (sem peças por tira). */
+  pecas_por_tira: number | null
   pecas_por_placa: number
   placas_necessarias: number | null
   placas_para_consumo: number | null

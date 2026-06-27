@@ -936,6 +936,18 @@
   border-color: rgba(255, 193, 7, 0.28);
 }
 
+.debrum-badge-aberto {
+  background: rgba(99, 102, 241, 0.12);
+  color: #4338ca;
+  border-color: rgba(99, 102, 241, 0.24);
+}
+
+.debrum-badge-ribana {
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+  border-color: rgba(16, 185, 129, 0.26);
+}
+
 .debrum-badge-obs {
   background: var(--bg-secondary);
   color: var(--text-secondary);
@@ -1603,6 +1615,18 @@
   background: rgba(250, 204, 21, 0.16);
   border-color: rgba(253, 224, 71, 0.22);
   color: #fde68a;
+}
+
+[data-theme='dark'] .debrum-badge-aberto {
+  background: rgba(129, 140, 248, 0.16);
+  border-color: rgba(165, 180, 252, 0.24);
+  color: #c7d2fe;
+}
+
+[data-theme='dark'] .debrum-badge-ribana {
+  background: rgba(52, 211, 153, 0.16);
+  border-color: rgba(110, 231, 183, 0.24);
+  color: #a7f3d0;
 }
 
 [data-theme='dark'] .debrum-history-quickline span {

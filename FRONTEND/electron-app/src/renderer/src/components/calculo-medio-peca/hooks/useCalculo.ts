@@ -83,6 +83,7 @@ export function useCalculo(
     if (configs.length === 0) return null
 
     const payload: Array<{
+      tipo_debrum: 'aberto' | 'ribana'
       largura_placa_m: number
       largura_vies_m: number
       comprimento_vies_peca_m: number
@@ -103,6 +104,7 @@ export function useCalculo(
       }
 
       payload.push({
+        tipo_debrum: config.tipoDebrum ?? 'aberto',
         largura_placa_m: larguraPlaca,
         largura_vies_m: larguraVies,
         comprimento_vies_peca_m: comprimentoViesPeca,

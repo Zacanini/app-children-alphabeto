@@ -42,11 +42,18 @@ export interface BlocoGramatura {
   debrum?: DebrumBlocoConfig
 }
 
-/** Normaliza o formato antigo (`debrum` singular) para a lista `debruns`. */
+/**
+ * Normaliza o formato antigo (`debrum` singular) para a lista `debruns` e
+ * garante `tipoDebrum='aberto'` em configs antigas que não tinham o campo
+ * (retrocompatibilidade — antes só existia Debrum Aberto).
+ */
 export function normalizarDebrunsDoBloco(bloco: BlocoGramatura): DebrumBlocoConfig[] {
-  if (bloco.debruns && bloco.debruns.length > 0) return bloco.debruns
-  if (bloco.debrum) return [bloco.debrum]
-  return []
+  const lista = bloco.debruns && bloco.debruns.length > 0
+    ? bloco.debruns
+    : bloco.debrum
+      ? [bloco.debrum]
+      : []
+  return lista.map(config => ({ ...config, tipoDebrum: config.tipoDebrum ?? 'aberto' }))
 }
 
 /**

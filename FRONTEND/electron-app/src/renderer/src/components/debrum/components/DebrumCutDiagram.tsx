@@ -21,10 +21,14 @@ function formatarMetro(valor: number, casasDecimais: number): string {
 }
 
 export function DebrumCutDiagram({ item }: DebrumCutDiagramProps): React.JSX.Element {
+  // Ribana (tubular) não tem peças por tira; o diagrama mostra apenas as tiras,
+  // sem a subdivisão vertical por peça. `pecas_por_tira` vem null nesse caso.
+  const isRibana = item.tipo_debrum === 'ribana'
+  const pecasPorTira = item.pecas_por_tira ?? 0
   const tirasRenderizadas = Math.min(item.tiras_por_placa, 40)
-  const pecasRenderizadas = Math.min(item.pecas_por_tira, 12)
+  const pecasRenderizadas = isRibana ? 0 : Math.min(pecasPorTira, 12)
   const deveCompactarTiras = item.tiras_por_placa > tirasRenderizadas
-  const deveCompactarPecas = item.pecas_por_tira > pecasRenderizadas
+  const deveCompactarPecas = !isRibana && pecasPorTira > pecasRenderizadas
   const proporcaoPlaca = item.largura_placa_m / item.altura_placa_m
   const proporcaoArea = DRAWING_WIDTH / DRAWING_HEIGHT
   const larguraPlaca = proporcaoPlaca >= proporcaoArea
@@ -51,7 +55,9 @@ export function DebrumCutDiagram({ item }: DebrumCutDiagramProps): React.JSX.Ele
           role="img"
         >
           <title>
-            Diagrama técnico do corte: {item.tiras_por_placa} tiras por placa e {item.pecas_por_tira} peças por tira
+            {isRibana
+              ? `Diagrama técnico do corte: ${item.tiras_por_placa} tiras por placa (ribana tubular)`
+              : `Diagrama técnico do corte: ${item.tiras_por_placa} tiras por placa e ${pecasPorTira} peças por tira`}
           </title>
           <defs>
             <marker
@@ -107,25 +113,29 @@ export function DebrumCutDiagram({ item }: DebrumCutDiagramProps): React.JSX.Ele
             Altura da placa {formatarMetro(item.altura_placa_m, 2)}
           </text>
 
-          <line className="debrum-cut-extension" x1={placaX} y1={placaY} x2={placaX} y2={linhaCotaPecaY + 3} />
-          <line className="debrum-cut-extension" x1={placaX + larguraPeca} y1={placaY} x2={placaX + larguraPeca} y2={linhaCotaPecaY + 3} />
-          <line
-            className="debrum-cut-dimension"
-            x1={placaX}
-            y1={linhaCotaPecaY}
-            x2={placaX + larguraPeca}
-            y2={linhaCotaPecaY}
-            markerStart="url(#debrum-cut-arrow)"
-            markerEnd="url(#debrum-cut-arrow)"
-          />
-          <text
-            className="debrum-cut-dimension-text"
-            x={placaX + larguraPeca / 2}
-            y={linhaCotaPecaY - 3}
-            textAnchor="middle"
-          >
-            Peça {formatarMetro(item.comprimento_vies_peca_m, 2)}
-          </text>
+          {!isRibana && (
+            <>
+              <line className="debrum-cut-extension" x1={placaX} y1={placaY} x2={placaX} y2={linhaCotaPecaY + 3} />
+              <line className="debrum-cut-extension" x1={placaX + larguraPeca} y1={placaY} x2={placaX + larguraPeca} y2={linhaCotaPecaY + 3} />
+              <line
+                className="debrum-cut-dimension"
+                x1={placaX}
+                y1={linhaCotaPecaY}
+                x2={placaX + larguraPeca}
+                y2={linhaCotaPecaY}
+                markerStart="url(#debrum-cut-arrow)"
+                markerEnd="url(#debrum-cut-arrow)"
+              />
+              <text
+                className="debrum-cut-dimension-text"
+                x={placaX + larguraPeca / 2}
+                y={linhaCotaPecaY - 3}
+                textAnchor="middle"
+              >
+                Peça {formatarMetro(item.comprimento_vies_peca_m, 2)}
+              </text>
+            </>
+          )}
 
           <line className="debrum-cut-extension" x1={placaX + larguraPlaca} y1={placaY} x2={linhaCotaViesX - 3} y2={placaY} />
           <line className="debrum-cut-extension" x1={placaX + larguraPlaca} y1={placaY + alturaTira} x2={linhaCotaViesX - 3} y2={placaY + alturaTira} />
@@ -173,7 +183,7 @@ export function DebrumCutDiagram({ item }: DebrumCutDiagramProps): React.JSX.Ele
             />
           ))}
 
-          {criarSequencia(pecasRenderizadas + 1).map(indiceLinha => (
+          {!isRibana && criarSequencia(pecasRenderizadas + 1).map(indiceLinha => (
             <line
               key={`linha-v-${indiceLinha}`}
               className="debrum-cut-piece-line"
@@ -191,21 +201,27 @@ export function DebrumCutDiagram({ item }: DebrumCutDiagramProps): React.JSX.Ele
             width={larguraPlaca}
             height={alturaTira}
           />
-          <rect
-            className="debrum-cut-highlight-piece"
-            x={placaX}
-            y={placaY}
-            width={larguraPeca}
-            height={alturaTira}
-          />
+          {!isRibana && (
+            <rect
+              className="debrum-cut-highlight-piece"
+              x={placaX}
+              y={placaY}
+              width={larguraPeca}
+              height={alturaTira}
+            />
+          )}
         </svg>
       </div>
 
       <figcaption className="debrum-cut-caption">
         <span>{item.tiras_por_placa} tiras no total</span>
-        <span>{item.pecas_por_tira} peças por tira</span>
+        {!isRibana && <span>{pecasPorTira} peças por tira</span>}
         <span>{item.pecas_por_placa} peças por placa</span>
-        <span>Primeira tira e primeira peça destacam as cotas técnicas</span>
+        <span>
+          {isRibana
+            ? 'Ribana tubular: tiras sem subdivisão por peça'
+            : 'Primeira tira e primeira peça destacam as cotas técnicas'}
+        </span>
       </figcaption>
 
       {(deveCompactarTiras || deveCompactarPecas) && (
