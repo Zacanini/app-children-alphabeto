@@ -273,20 +273,21 @@ async def salvar_distribuicao(
         # Salvar no repositório
         resultado = distribuicao_historico_repo.criar(dados)
 
-        try:
-            fechados = fechar_debruns_integrados_pos_distribuicao(resultado, debrum_repo)
-            if fechados:
-                logger.info(
-                    "Debruns integrados fechados para distribuicao %s: %s",
+        if getattr(resultado, "calculation_mode", "weight") != "length":
+            try:
+                fechados = fechar_debruns_integrados_pos_distribuicao(resultado, debrum_repo)
+                if fechados:
+                    logger.info(
+                        "Debruns integrados fechados para distribuicao %s: %s",
+                        resultado.id,
+                        len(fechados),
+                    )
+            except Exception:
+                logger.warning(
+                    "Falha ao fechar Debrum integrado para distribuicao %s",
                     resultado.id,
-                    len(fechados),
+                    exc_info=True,
                 )
-        except Exception:
-            logger.warning(
-                "Falha ao fechar Debrum integrado para distribuicao %s",
-                resultado.id,
-                exc_info=True,
-            )
         
         return resultado
         

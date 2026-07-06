@@ -7,6 +7,7 @@
 import React, { createContext, useContext, useState, ReactNode } from 'react'
 import type {
   BlocoGramatura,
+  CalculationMode,
   ResultadosPorBloco
 } from '../components/calculo-medio-peca/types'
 import { criarBlocoGramaturaVazio } from '../components/calculo-medio-peca/types'
@@ -44,6 +45,7 @@ export interface DistribuicaoTamanho {
   quantidade: number
   percentual: number
   gramatura_peca?: number  // Gramatura real em g/peça deste tamanho
+  comprimento_peca_m?: number
 }
 
 export interface DebrumIntegradoCalculo {
@@ -76,6 +78,12 @@ export interface DebrumIntegradoCalculo {
 }
 
 export interface CalculoIntermediario {
+  calculation_mode?: CalculationMode
+  resource_unit?: 'kg' | 'm'
+  average_unit?: 'g/peca' | 'm/peca'
+  average_piece_consumption?: number
+  total_resource_consumption?: number
+  margem_final_por_peca?: number
   largura_total_cm: number
   peso_total_kg: number
   quantidade_total_pecas: number
@@ -97,6 +105,11 @@ export interface RiscoCorteResponse {
   id: number
   nome_arquivo: string
   gramatura_metro: number
+  calculation_mode?: CalculationMode
+  resource_unit?: 'kg' | 'm'
+  average_unit?: 'g/peca' | 'm/peca'
+  average_piece_consumption?: number
+  total_resource_consumption?: number
   data_criacao: string
   largura_total_cm: number
   peso_total_kg: number
@@ -115,6 +128,10 @@ export interface RiscoCorteListItem {
   nome_arquivo: string
   data_criacao: string
   gramatura_metro: number
+  calculation_mode?: CalculationMode
+  resource_unit?: 'kg' | 'm'
+  average_unit?: 'g/peca' | 'm/peca'
+  average_piece_consumption?: number
   quantidade_total_pecas: number
   peso_medio_gramas_peca: number
   has_pdf?: boolean
@@ -140,6 +157,11 @@ export interface RiscoCorteMultiplosItem {
   modelo_base: string
   nome_arquivo_completo: string
   id: number
+  calculation_mode?: CalculationMode
+  resource_unit?: 'kg' | 'm'
+  average_unit?: 'g/peca' | 'm/peca'
+  average_piece_consumption?: number
+  total_resource_consumption?: number
   peso_medio_gramas_peca: number
   quantidade_total_pecas: number
   quantidade_paginas: number

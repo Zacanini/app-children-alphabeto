@@ -81,7 +81,7 @@ class RiskCutRepository:
                     file_name, fabric_weight_gm2, total_length_cm, total_weight_kg,
                     total_pieces, average_piece_weight_g, calculation_mode,
                     source_pdf_id, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, 'weight', ?, ?)""",
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     risco.nome_arquivo,
                     risco.gramatura_metro,
@@ -89,6 +89,7 @@ class RiskCutRepository:
                     calculos.peso_total_kg,
                     calculos.quantidade_total_pecas,
                     calculos.peso_medio_final,
+                    calculos.calculation_mode,
                     source_pdf_id,
                     agora,
                 ),
@@ -136,12 +137,19 @@ class RiskCutRepository:
                 # piece_weight_g: usa gramatura_peca do model se presente,
                 # senão tenta de gramatura_por_tamanho nos calculos
                 piece_weight_g = dist.gramatura_peca or gramatura_por_tamanho.get(dist.tamanho)
+                piece_length_cm = None
+                if calculos.calculation_mode == "length":
+                    piece_length_cm = (
+                        dist.comprimento_peca_m * 100
+                        if dist.comprimento_peca_m is not None
+                        else (calculos.average_piece_consumption or 0) * 100
+                    )
 
                 conn.execute(
                     """INSERT INTO risk_cut_size_summary
-                       (risk_cut_id, size_code, total_quantity, percentage, piece_weight_g)
-                       VALUES (?, ?, ?, ?, ?)""",
-                    (risk_cut_id, dist.tamanho, dist.quantidade, dist.percentual, piece_weight_g),
+                       (risk_cut_id, size_code, total_quantity, percentage, piece_weight_g, piece_length_cm)
+                       VALUES (?, ?, ?, ?, ?, ?)""",
+                    (risk_cut_id, dist.tamanho, dist.quantidade, dist.percentual, piece_weight_g, piece_length_cm),
                 )
 
             # 5. risk_cut_calc_snapshot
@@ -149,7 +157,10 @@ class RiskCutRepository:
                 """INSERT OR IGNORE INTO risk_cut_calc_snapshot
                    (risk_cut_id, avg_without_safety_g, safety_margin_g, formula_version)
                    VALUES (?, ?, 1.0, '2.0')""",
-                (risk_cut_id, calculos.peso_medio_sem_seguranca),
+                (
+                    risk_cut_id,
+                    calculos.peso_medio_sem_seguranca,
+                ),
             )
 
             conn.commit()
@@ -187,7 +198,7 @@ class RiskCutRepository:
         with self._get_connection() as conn:
             rows = conn.execute(
                 """SELECT
-                    rc.id, rc.file_name, rc.created_at, rc.fabric_weight_gm2,
+                    rc.id, rc.file_name, rc.created_at, rc.fabric_weight_gm2, rc.calculation_mode,
                     rc.total_pieces, rc.average_piece_weight_g,
                     COUNT(DISTINCT rcp.id) AS total_paginas,
                     CASE WHEN rf.id IS NOT NULL THEN 1 ELSE 0 END AS has_pdf
@@ -216,8 +227,12 @@ class RiskCutRepository:
                         nome_arquivo=row["file_name"],
                         data_criacao=datetime.fromisoformat(row["created_at"]),
                         gramatura_metro=row["fabric_weight_gm2"],
+                        calculation_mode=row["calculation_mode"] or "weight",
                         quantidade_total_pecas=row["total_pieces"],
                         peso_medio_gramas_peca=row["average_piece_weight_g"],
+                        resource_unit="m" if (row["calculation_mode"] or "weight") == "length" else "kg",
+                        average_unit="m/peca" if (row["calculation_mode"] or "weight") == "length" else "g/peca",
+                        average_piece_consumption=row["average_piece_weight_g"],
                         total_paginas=row["total_paginas"],
                         paginas_duplas=paginas_duplas,
                         has_pdf=bool(row["has_pdf"]),
@@ -328,6 +343,9 @@ class RiskCutRepository:
     def _montar_response(self, conn: sqlite3.Connection, row: sqlite3.Row) -> RiscoCorteResponse:
         """Monta RiscoCorteResponse consultando todas as tabelas relacionadas."""
         risk_cut_id = row["id"]
+        calculation_mode = row["calculation_mode"] if "calculation_mode" in row.keys() and row["calculation_mode"] else "weight"
+        resource_unit = "m" if calculation_mode == "length" else "kg"
+        average_unit = "m/peca" if calculation_mode == "length" else "g/peca"
 
         # Páginas
         pages_rows = conn.execute(
@@ -374,12 +392,16 @@ class RiskCutRepository:
         gramatura_por_tamanho: Dict[str, float] = {}
 
         for d in dist_rows:
+            comprimento_peca_m = None
+            if "piece_length_cm" in d.keys() and d["piece_length_cm"] is not None:
+                comprimento_peca_m = d["piece_length_cm"] / 100
             distribuicao.append(
                 DistribuicaoTamanho(
                     tamanho=d["size_code"],
                     quantidade=d["total_quantity"],
                     percentual=d["percentage"],
                     gramatura_peca=d["piece_weight_g"],
+                    comprimento_peca_m=comprimento_peca_m,
                 )
             )
             if d["piece_weight_g"] is not None:
@@ -413,6 +435,12 @@ class RiskCutRepository:
             peso_roupa_g_peca=peso_roupa_g_peca,
             peso_debrum_g_peca=peso_debrum_g_peca,
             peso_medio_final=peso_medio_final,
+            calculation_mode=calculation_mode,
+            resource_unit=resource_unit,
+            average_unit=average_unit,
+            average_piece_consumption=peso_medio_final,
+            total_resource_consumption=row["total_weight_kg"],
+            margem_final_por_peca=(0.02 if calculation_mode == "length" else 1.0),
             gramatura_por_tamanho=gramatura_por_tamanho,
         )
 
@@ -423,11 +451,16 @@ class RiskCutRepository:
             id=risk_cut_id,
             nome_arquivo=row["file_name"],
             gramatura_metro=row["fabric_weight_gm2"],
+            calculation_mode=calculation_mode,
             data_criacao=datetime.fromisoformat(row["created_at"]),
             largura_total_cm=row["total_length_cm"],
             peso_total_kg=row["total_weight_kg"],
             quantidade_total_pecas=row["total_pieces"],
             peso_medio_gramas_peca=peso_medio_final,
+            resource_unit=resource_unit,
+            average_unit=average_unit,
+            average_piece_consumption=peso_medio_final,
+            total_resource_consumption=row["total_weight_kg"],
             gramatura_por_tamanho=gramatura_por_tamanho,
             medidas_por_pagina=medidas,
             distribuicao_tamanhos=distribuicao,

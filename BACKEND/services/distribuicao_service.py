@@ -47,6 +47,7 @@ from services.alocador_riscos import (
     AlocadorRiscos,
     criar_paginas_do_risco
 )
+from services.consumption_policy import get_consumption_policy
 
 
 # ========================================================================
@@ -546,7 +547,8 @@ class DistribuicaoService:
         risco_completo: RiscoCorteResponse,
         pecas_possiveis_override: Optional[int] = None,
         gramatura_real_por_tamanho: Optional[Dict[int, float]] = None,
-        tem_pagina_dupla: bool = False
+        tem_pagina_dupla: bool = False,
+        calculation_mode: str = "weight",
     ) -> Dict:
         """
         Redistribui a demanda RIGOROSAMENTE PROPORCIONAL quando não há tecido suficiente.
@@ -586,10 +588,12 @@ class DistribuicaoService:
             Total: 44 peças (TODOS os tamanhos proporcionais)
         """
         # Calcular total de peças possível (permitindo sobrescrever pelo total realmente produzido)
+        policy = get_consumption_policy(calculation_mode)
+
         if pecas_possiveis_override is not None:
             pecas_possiveis = int(pecas_possiveis_override)
         else:
-            pecas_possiveis = DistribuicaoService.calcular_pecas_possiveis(
+            pecas_possiveis = policy.possible_pieces(
                 kg_disponivel_ajustado,
                 gramatura_real_peca
             )
@@ -693,7 +697,8 @@ class DistribuicaoService:
             kg_disponivel=kg_disponivel_ajustado,
             gramatura_por_tamanho=gram_por_tam,
             gramatura_metro=gramatura_metro,
-            usar_kg_por_pagina=True
+            usar_kg_por_pagina=True,
+            calculation_mode=policy.calculation_mode,
         )
         
         # Converter páginas do risco para o formato do alocador
@@ -726,10 +731,10 @@ class DistribuicaoService:
                     # PDF com dupla → sem gramatura por tamanho; usar média real da própria página
                     gram_tamanhos_pagina = None
                     total_pecas_pagina = sum(alocacao.producao_por_tamanho.values())
-                    if total_pecas_pagina > 0:
-                        gram_ponderada = (alocacao.kg_utilizado / total_pecas_pagina) * 1000
-                    else:
-                        gram_ponderada = gramatura_real_peca
+                    gram_ponderada = (
+                        policy.real_average_from_plan(alocacao.kg_utilizado, total_pecas_pagina)
+                        or gramatura_real_peca
+                    )
                 else:
                     # PDF sem dupla → gramatura real por tamanho funciona
                     gram_tamanhos_pagina = {}
@@ -756,6 +761,8 @@ class DistribuicaoService:
                     quantidade_chapas=alocacao.chapas_alocadas,
                     distribuicao_produzida={str(tamanho): quantidade for tamanho, quantidade in alocacao.producao_por_tamanho.items()},
                     kg_utilizado=alocacao.kg_utilizado,
+                    calculation_mode=policy.calculation_mode,
+                    resource_unit=policy.resource_unit,
                     gramatura_real=gram_ponderada,
                     gramatura_por_tamanho_pagina=gram_tamanhos_pagina if gram_tamanhos_pagina else None,
                     largura=alocacao.largura or (medida_original.LARGURA if medida_original else None),
@@ -894,7 +901,10 @@ class DistribuicaoService:
         return consumo_por_tamanho, consumo_total
 
     @staticmethod
-    def _calcular_media_real_das_paginas(riscos_utilizados: List[RiscoUtilizado]) -> Optional[float]:
+    def _calcular_media_real_das_paginas(
+        riscos_utilizados: List[RiscoUtilizado],
+        calculation_mode: str = "weight",
+    ) -> Optional[float]:
         """Calcula a média real final em g/peça a partir do plano de corte produzido."""
         total_kg_real = sum(r.kg_utilizado for r in riscos_utilizados)
         total_pecas_real = sum(sum(r.distribuicao_produzida.values()) for r in riscos_utilizados)
@@ -902,17 +912,18 @@ class DistribuicaoService:
         if total_kg_real <= 0 or total_pecas_real <= 0:
             return None
 
-        return round((total_kg_real / total_pecas_real) * 1000, 2)
+        return get_consumption_policy(calculation_mode).real_average_from_plan(total_kg_real, total_pecas_real)
 
     @staticmethod
     def _calcular_media_real_da_distribuicao(
         kg_gasto: float,
-        distribuicao_final: Dict[str, int]
+        distribuicao_final: Dict[str, int],
+        calculation_mode: str = "weight",
     ) -> Optional[float]:
         total_pecas = sum(distribuicao_final.values())
         if kg_gasto <= 0 or total_pecas <= 0:
             return None
-        return round((kg_gasto / total_pecas) * 1000, 2)
+        return get_consumption_policy(calculation_mode).real_average_from_plan(kg_gasto, total_pecas)
 
     @staticmethod
     def _response_para_variante(
@@ -935,6 +946,9 @@ class DistribuicaoService:
             kg_ajustado=response.kg_ajustado,
             kg_gasto=response.kg_gasto,
             kg_sobrando=response.kg_sobrando,
+            calculation_mode=response.calculation_mode,
+            resource_unit=response.resource_unit,
+            average_unit=response.average_unit,
             distribuicao_final=dict(response.distribuicao_final),
             producao_plano_corte=dict(response.producao_plano_corte),
             demanda_original=dict(response.demanda_original),
@@ -1091,6 +1105,7 @@ class DistribuicaoService:
         risco_completo: RiscoCorteResponse,
         gramatura_metro: float,
         gramatura_media_peca: float,
+        calculation_mode: str = "weight",
     ) -> Dict:
         """
         Determina cenário A ou B por cálculo simples de capacidade.
@@ -1099,7 +1114,8 @@ class DistribuicaoService:
         - Cenário B: kg insuficiente → redistribui o máximo possível pelo mix
         """
         demanda_total = sum(demanda_original.values())
-        pecas_possiveis = int((kg_disponivel_ajustado * 1000) / gramatura_media_peca)
+        policy = get_consumption_policy(calculation_mode)
+        pecas_possiveis = policy.possible_pieces(kg_disponivel_ajustado, gramatura_media_peca)
         pecas_a_produzir = min(pecas_possiveis, demanda_total)
 
         return DistribuicaoService.redistribuir_proporcional(
@@ -1112,6 +1128,7 @@ class DistribuicaoService:
             pecas_possiveis_override=pecas_a_produzir,
             gramatura_real_por_tamanho=None,
             tem_pagina_dupla=True,
+            calculation_mode=policy.calculation_mode,
         )
 
     # ========================================================================
@@ -1247,14 +1264,18 @@ class DistribuicaoService:
         if not risco:
             raise ValueError(f"Risco com ID {request.risco_corte_id} não encontrado")
         
+        policy = get_consumption_policy(getattr(risco, "calculation_mode", "weight"))
+        resource_unit = policy.resource_unit
+        average_unit = policy.average_unit
+
         mensagens.append(f"[OK] Risco '{risco.nome_arquivo}' carregado com sucesso")
         
         # 2. Calcular perda e kg ajustado
         perda = self.calcular_perda(request.kg_disponivel, risco.gramatura_metro)
         kg_ajustado = self.calcular_kg_disponivel_ajustado(request.kg_disponivel, perda)
         
-        mensagens.append(f"[OK] Perda calculada: {perda:.2f} kg")
-        mensagens.append(f"[OK] Kg disponivel ajustado: {kg_ajustado:.2f} kg")
+        mensagens.append(f"[OK] Perda calculada: {perda:.2f} {resource_unit}")
+        mensagens.append(f"[OK] Recurso disponivel ajustado: {kg_ajustado:.2f} {resource_unit}")
         
         # 3. Analisar risco
         risco_analise = self.analisar_risco(risco)
@@ -1278,8 +1299,8 @@ class DistribuicaoService:
 
         print(f"[DEBUG] === DISTRIBUICAO ===")
         print(f"[DEBUG] Demanda total: {demanda_total} pecas")
-        print(f"[DEBUG] Kg disponivel: {kg_ajustado:.2f} kg")
-        print(f"[DEBUG] Peso medio por peca (media global): {risco.peso_medio_gramas_peca}g")
+        print(f"[DEBUG] Recurso disponivel: {kg_ajustado:.2f} {resource_unit}")
+        print(f"[DEBUG] Media por peca (media global): {risco.peso_medio_gramas_peca}{average_unit}")
 
         # Verificar se temos dados de página para o cálculo real
         tem_dados_para_consumo_real = (
@@ -1294,7 +1315,7 @@ class DistribuicaoService:
             # Gramatura real por tamanho é mantida como dado informacional.
             # ==============================================================
             metodo_calculo = "consumo_folha"
-            pecas_possiveis_media = int((kg_ajustado * 1000) / risco.peso_medio_gramas_peca)
+            pecas_possiveis_media = policy.possible_pieces(kg_ajustado, risco.peso_medio_gramas_peca)
 
             print(f"[DEBUG] === FLUXO CONSUMO POR FOLHA (unificado) ===")
             print(f"[DEBUG] Pecas possiveis pela MEDIA (informativo): {pecas_possiveis_media}")
@@ -1311,11 +1332,13 @@ class DistribuicaoService:
                 risco,
                 risco.gramatura_metro,
                 risco.peso_medio_gramas_peca,
+                policy.calculation_mode,
             )
 
             consumo_total_real = resultado['kg_gasto']
             gramatura_real = DistribuicaoService._calcular_media_real_das_paginas(
-                resultado['riscos_utilizados']
+                resultado['riscos_utilizados'],
+                policy.calculation_mode,
             )
 
             producao_plano_corte = DistribuicaoService._normalizar_producao_por_tamanho(
@@ -1337,11 +1360,11 @@ class DistribuicaoService:
                     f"{total_redistribuido} possíveis pelo mix e {total_plano_corte} no plano de corte"
                 )
                 mensagens.append(
-                    f"[INFO] Consumo total real recalculado por folha: {consumo_total_real:.2f} kg de {kg_ajustado:.2f} kg"
+                    f"[INFO] Consumo total real recalculado por folha: {consumo_total_real:.2f} {resource_unit} de {kg_ajustado:.2f} {resource_unit}"
                 )
             else:
                 mensagens.append(
-                    f"[OK] Consumo total real por folha: {consumo_total_real:.2f} kg (plano produz {total_plano_corte} peças)"
+                    f"[OK] Consumo total real por folha: {consumo_total_real:.2f} {resource_unit} (plano produz {total_plano_corte} peças)"
                 )
         else:
             # ==================================================================
@@ -1350,7 +1373,7 @@ class DistribuicaoService:
             print(f"[DEBUG] Sem dados de pagina, usando fluxo por media global")
             metodo_calculo = "media_global"
 
-            pecas_possiveis_media = int((kg_ajustado * 1000) / risco.peso_medio_gramas_peca)
+            pecas_possiveis_media = policy.possible_pieces(kg_ajustado, risco.peso_medio_gramas_peca)
             houve_escassez = pecas_possiveis_media < demanda_total
 
             if houve_escassez:
@@ -1366,7 +1389,8 @@ class DistribuicaoService:
                     risco.gramatura_metro,
                     risco,
                     pecas_possiveis_override=pecas_possiveis_media,
-                    tem_pagina_dupla=tem_pagina_dupla
+                    tem_pagina_dupla=tem_pagina_dupla,
+                    calculation_mode=policy.calculation_mode,
                 )
 
                 tipo_ajuste = "redistribuicao_proporcional"
@@ -1386,7 +1410,8 @@ class DistribuicaoService:
                     risco.gramatura_metro,
                     risco,
                     pecas_possiveis_override=demanda_total,
-                    tem_pagina_dupla=tem_pagina_dupla
+                    tem_pagina_dupla=tem_pagina_dupla,
+                    calculation_mode=policy.calculation_mode,
                 )
 
         # ========================================================================
@@ -1419,7 +1444,8 @@ class DistribuicaoService:
         media_real_gramatura = None
         if resultado.get('riscos_utilizados'):
             media_real_gramatura = DistribuicaoService._calcular_media_real_das_paginas(
-                resultado['riscos_utilizados']
+                resultado['riscos_utilizados'],
+                policy.calculation_mode,
             )
             if media_real_gramatura is not None:
                 print(f"[DEBUG] Média real gramatura: {media_real_gramatura} g/peça")
@@ -1432,6 +1458,14 @@ class DistribuicaoService:
             kg_ajustado=kg_ajustado,
             kg_gasto=resultado['kg_gasto'],
             kg_sobrando=kg_sobrando,
+            calculation_mode=policy.calculation_mode,
+            resource_unit=policy.resource_unit,
+            average_unit=policy.average_unit,
+            available_resource_initial=request.kg_disponivel,
+            adjusted_resource=kg_ajustado,
+            used_resource=resultado['kg_gasto'],
+            remaining_resource=kg_sobrando,
+            average_piece_consumption=risco.peso_medio_gramas_peca,
             distribuicao_final=resultado['distribuicao_final'],
             producao_plano_corte=producao_plano_corte,
             demanda_original=request.demanda_tamanhos,
@@ -1484,11 +1518,12 @@ class DistribuicaoService:
             or DistribuicaoService._calcular_media_real_da_distribuicao(
                 base_response.kg_gasto,
                 base_response.producao_plano_corte,
+                policy.calculation_mode,
             )
             or risco.peso_medio_gramas_peca
         )
 
-        pecas_extras_estimadas = DistribuicaoService.calcular_pecas_possiveis(
+        pecas_extras_estimadas = policy.possible_pieces(
             base_response.kg_sobrando,
             media_referencia_sobra,
         )
@@ -1512,7 +1547,7 @@ class DistribuicaoService:
             return base_response
 
         base_response.mensagens.append(
-            f"[INFO] Redistribuindo {base_response.kg_sobrando:.2f} kg restantes pela média real de {media_referencia_sobra:.2f} g/peça ({total_demanda_sobra} peças estimadas)."
+            f"[INFO] Redistribuindo {base_response.kg_sobrando:.2f} {resource_unit} restantes pela media real de {media_referencia_sobra:.2f} {average_unit} ({total_demanda_sobra} pecas estimadas)."
         )
 
         surplus_request = DistribuicaoRequest(
@@ -1528,8 +1563,8 @@ class DistribuicaoService:
             display_order=2,
             title='Redistribuição da Sobra',
             description=(
-                f"Redistribuição proporcional da sobra usando {base_response.kg_sobrando:.2f} kg "
-                f"e a média real de {media_referencia_sobra:.2f} g/peça da variante base."
+                f"Redistribuicao proporcional da sobra usando {base_response.kg_sobrando:.2f} {resource_unit} "
+                f"e a media real de {media_referencia_sobra:.2f} {average_unit} da variante base."
             ),
             source_variant_kind='base',
         )
@@ -1565,6 +1600,7 @@ class DistribuicaoService:
         media_real_total = DistribuicaoService._calcular_media_real_da_distribuicao(
             kg_gasto_total,
             producao_plano_corte_consolidada,
+            policy.calculation_mode,
         )
         viavel_consolidado = (
             sum(producao_plano_corte_consolidada.values()) >= sum(request.demanda_tamanhos.values())
@@ -1575,6 +1611,8 @@ class DistribuicaoService:
             producao_plano_corte_total=producao_plano_corte_consolidada,
             kg_gasto_total=kg_gasto_total,
             kg_sobrando_total=surplus_variant.kg_sobrando,
+            calculation_mode=policy.calculation_mode,
+            resource_unit=policy.resource_unit,
             total_chapas_total=total_chapas_total,
             percentual_utilizacao_total=round(
                 (kg_gasto_total / base_response.kg_ajustado) * 100,
@@ -1594,6 +1632,14 @@ class DistribuicaoService:
             kg_ajustado=base_response.kg_ajustado,
             kg_gasto=kg_gasto_total,
             kg_sobrando=surplus_variant.kg_sobrando,
+            calculation_mode=policy.calculation_mode,
+            resource_unit=policy.resource_unit,
+            average_unit=policy.average_unit,
+            available_resource_initial=base_response.kg_disponivel_inicial,
+            adjusted_resource=base_response.kg_ajustado,
+            used_resource=kg_gasto_total,
+            remaining_resource=surplus_variant.kg_sobrando,
+            average_piece_consumption=risco.peso_medio_gramas_peca,
             distribuicao_final=producao_consolidada,
             producao_plano_corte=producao_plano_corte_consolidada,
             demanda_original=request.demanda_tamanhos,
@@ -1629,3 +1675,4 @@ class DistribuicaoService:
 def get_distribuicao_service(repository=Depends(get_risk_cut_repository)) -> DistribuicaoService:
     """Dependency provider para DistribuicaoService"""
     return DistribuicaoService(repository=repository)
+

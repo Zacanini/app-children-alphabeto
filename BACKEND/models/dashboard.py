@@ -12,6 +12,8 @@ class DashboardTotalsResponse(BaseModel):
     debrum_run_total: int = Field(..., ge=0)
     used_kg_total: float = Field(..., ge=0)
     remaining_kg_total: float = Field(..., ge=0)
+    used_m_total: float = Field(0, ge=0)
+    remaining_m_total: float = Field(0, ge=0)
     average_utilization_percent: float = Field(..., ge=0)
     pending_risks_without_distribution: int = Field(..., ge=0)
     pending_distributions_without_debrum: int = Field(..., ge=0)

@@ -35,6 +35,7 @@ class AnotacaoPagina:
     quantidade_chapas: int
     tamanhos_str: Optional[str] = None
     producao_str: Optional[str] = None
+    resource_unit: str = "kg"
 
 
 @dataclass
@@ -178,7 +179,9 @@ class PdfAnnotatorService:
         page_height = rect.height
         
         # Preparar textos
-        linha1 = f"Kg Utilizado: {anotacao.kg_utilizado:.2f} kg"
+        unidade = "m" if anotacao.resource_unit == "m" else "kg"
+        rotulo_recurso = "Metros Utilizados" if unidade == "m" else "Kg Utilizado"
+        linha1 = f"{rotulo_recurso}: {anotacao.kg_utilizado:.2f} {unidade}"
         linha2 = f"Chapas: {anotacao.quantidade_chapas}"
         
         # Opcional: adicionar produção se disponível
@@ -384,8 +387,10 @@ class PdfAnnotatorService:
                     fontsize=self.MULTI_FONT_SIZE, color=(0.5, 0.5, 0.5)
                 )
             else:
+                unidade = "m" if anotacao.resource_unit == "m" else "kg"
+                rotulo_recurso = "Metros" if unidade == "m" else "Kg"
                 linhas_dados = [
-                    f"Kg: {anotacao.kg_utilizado:.2f} kg",
+                    f"{rotulo_recurso}: {anotacao.kg_utilizado:.2f} {unidade}",
                     f"Chapas: {anotacao.quantidade_chapas}",
                 ]
                 if anotacao.producao_str:
@@ -461,7 +466,8 @@ def criar_anotacoes_de_riscos_detalhados(riscos_detalhados: list) -> List[Anotac
                 kg_utilizado=risco.get('kg_utilizado', 0.0),
                 quantidade_chapas=risco.get('quantidade_chapas', 0),
                 tamanhos_str=risco.get('tamanhos_str'),
-                producao_str=risco.get('producao_str')
+                producao_str=risco.get('producao_str'),
+                resource_unit=risco.get('resource_unit', 'kg')
             ))
         else:
             anotacoes.append(AnotacaoPagina(
@@ -469,7 +475,8 @@ def criar_anotacoes_de_riscos_detalhados(riscos_detalhados: list) -> List[Anotac
                 kg_utilizado=risco.kg_utilizado,
                 quantidade_chapas=risco.quantidade_chapas,
                 tamanhos_str=getattr(risco, 'tamanhos_str', None),
-                producao_str=getattr(risco, 'producao_str', None)
+                producao_str=getattr(risco, 'producao_str', None),
+                resource_unit=getattr(risco, 'resource_unit', 'kg')
             ))
     
     return anotacoes
@@ -504,6 +511,7 @@ def criar_anotacao_multi_cor_de_historico(
                 quantidade_chapas=risco.get('quantidade_chapas', 0),
                 tamanhos_str=risco.get('tamanhos_str'),
                 producao_str=risco.get('producao_str'),
+                resource_unit=risco.get('resource_unit', 'kg'),
             )
         else:
             num = risco.numero_pagina
@@ -513,5 +521,6 @@ def criar_anotacao_multi_cor_de_historico(
                 quantidade_chapas=risco.quantidade_chapas,
                 tamanhos_str=getattr(risco, 'tamanhos_str', None),
                 producao_str=getattr(risco, 'producao_str', None),
+                resource_unit=getattr(risco, 'resource_unit', 'kg'),
             )
     return AnotacaoMultiCor(titulo=titulo, anotacoes_por_pagina=anotacoes_por_pagina)

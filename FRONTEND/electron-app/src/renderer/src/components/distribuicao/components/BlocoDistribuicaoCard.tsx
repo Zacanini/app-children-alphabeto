@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react'
-import type { BlocoDistribuicao } from '../../../types/distribuicao.types'
+import type { BlocoDistribuicao, CalculationMode } from '../../../types/distribuicao.types'
 import { montarNomeFinal } from '../../../utils/nome-arquivo'
-import { calcularTaraPorRolo } from '../utils'
+import { calcularTaraMeiaMalhaPorRolo, calcularTaraPorRolo } from '../utils'
 
 interface BlocoDistribuicaoCardProps {
   bloco: BlocoDistribuicao
@@ -9,6 +9,7 @@ interface BlocoDistribuicaoCardProps {
   totalBlocos: number
   nomeRisco: string
   gramaturaMetro?: number
+  calculationMode?: CalculationMode
   onUpdate: (patch: Partial<BlocoDistribuicao>) => void
   onRemover: () => void
   kgInputRef?: React.RefObject<HTMLInputElement | null>
@@ -24,6 +25,7 @@ export function BlocoDistribuicaoCard({
   totalBlocos,
   nomeRisco,
   gramaturaMetro,
+  calculationMode = 'weight',
   onUpdate,
   onRemover,
   kgInputRef,
@@ -33,7 +35,15 @@ export function BlocoDistribuicaoCard({
 
   const kgNumero = parseFloat(bloco.kgDisponivel)
   const rollNumero = parseInt(bloco.rollQuantity || '0')
-  const taraPorRolo = gramaturaMetro ? calcularTaraPorRolo(gramaturaMetro) : 0
+  const isLengthMode = calculationMode === 'length'
+  const resourceUnit = isLengthMode ? 'm' : 'kg'
+  const resourceLabel = isLengthMode ? 'Metragem disponível' : 'Kg disponível'
+  const liquidLabel = isLengthMode ? 'Metragem líquida' : 'Kg líquido'
+  const taraPorRolo = isLengthMode
+    ? calcularTaraMeiaMalhaPorRolo()
+    : gramaturaMetro
+      ? calcularTaraPorRolo(gramaturaMetro)
+      : 0
   const taraTotal = (Number.isNaN(rollNumero) ? 0 : rollNumero) * taraPorRolo
   const kgLiquido = (Number.isNaN(kgNumero) ? 0 : kgNumero) - taraTotal
   const nomeFinal = useMemo(
@@ -102,7 +112,7 @@ export function BlocoDistribuicaoCard({
         </div>
 
         <div className="form-group bloco-distribuicao-field">
-          <label htmlFor={`bloco-kg-${bloco.id}`} className="form-label-required">Kg disponível</label>
+          <label htmlFor={`bloco-kg-${bloco.id}`} className="form-label-required">{resourceLabel}</label>
           <input
             id={`bloco-kg-${bloco.id}`}
             ref={kgInputRef}
@@ -115,7 +125,7 @@ export function BlocoDistribuicaoCard({
             className={`form-control ${kgTouched ? (kgValido ? 'is-valid' : 'is-invalid') : ''}`}
           />
           {kgTouched && !kgValido && (
-            <span className="validation-error">Informe um valor entre 0 e 10000 kg</span>
+            <span className="validation-error">Informe um valor entre 0 e 10000 {resourceUnit}</span>
           )}
         </div>
 
@@ -140,16 +150,16 @@ export function BlocoDistribuicaoCard({
       <div className="bloco-distribuicao-meta">
         <div className="bloco-meta-item">
           <span className="bloco-meta-label">Tara total</span>
-          <strong>{formatarKg(taraTotal)} kg</strong>
+          <strong>{formatarKg(taraTotal)} {resourceUnit}</strong>
         </div>
         <div className="bloco-meta-item">
-          <span className="bloco-meta-label">Kg líquido</span>
-          <strong className={kgLiquido > 0 ? '' : 'text-warning'}>{formatarKg(kgLiquido)} kg</strong>
+          <span className="bloco-meta-label">{liquidLabel}</span>
+          <strong className={kgLiquido > 0 ? '' : 'text-warning'}>{formatarKg(kgLiquido)} {resourceUnit}</strong>
         </div>
-        {gramaturaMetro ? (
+        {(isLengthMode || gramaturaMetro) ? (
           <div className="bloco-meta-item">
             <span className="bloco-meta-label">Regra de tara</span>
-            <strong>{bloco.rollQuantity || '0'} x {formatarKg(taraPorRolo)} kg</strong>
+            <strong>{bloco.rollQuantity || '0'} x {formatarKg(taraPorRolo)} {resourceUnit}</strong>
           </div>
         ) : (
           <div className="bloco-meta-item bloco-meta-item-muted">
@@ -160,3 +170,4 @@ export function BlocoDistribuicaoCard({
     </div>
   )
 }
+

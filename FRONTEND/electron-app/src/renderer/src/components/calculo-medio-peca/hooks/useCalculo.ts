@@ -79,6 +79,8 @@ export function useCalculo(
     !!modelosInfo?.tem_multiplos_modelos && modelosAgrupados.length > 1
 
   const montarDebrunsIntegradosPayload = useCallback((bloco: BlocoGramatura) => {
+    if (bloco.calculationMode === 'length') return null
+
     const configs = normalizarDebrunsDoBloco(bloco).filter(d => d.enabled)
     if (configs.length === 0) return null
 
@@ -124,6 +126,7 @@ export function useCalculo(
   const calcularBloco = useCallback(
     async (bloco: BlocoGramatura): Promise<ResultadoBloco> => {
       const nomeFinal = montarNomeFinal(bloco.nome, nomeArquivo)
+      const calculationMode = bloco.calculationMode
       const debrunsIntegrados = montarDebrunsIntegradosPayload(bloco)
 
       // Caso 1: risco com múltiplos modelos
@@ -135,7 +138,9 @@ export function useCalculo(
         let gramaturaPrincipal: number | null = null
         const gramaturasPorModeloNum: Record<string, number> = {}
 
-        if (bloco.gramaturaMode === 'different') {
+        if (calculationMode === 'length') {
+          gramaturaPrincipal = 0
+        } else if (bloco.gramaturaMode === 'different') {
           for (const [modelo, val] of Object.entries(bloco.gramaturasPorModelo)) {
             const num = parseFloat(val)
             if (!isNaN(num) && num > 0) {
@@ -148,7 +153,7 @@ export function useCalculo(
           if (!isNaN(num) && num > 0) gramaturaPrincipal = num
         }
 
-        if (gramaturaPrincipal == null) {
+        if (calculationMode === 'weight' && gramaturaPrincipal == null) {
           throw new Error(`Bloco "${nomeFinal}" sem gramatura válida.`)
         }
 
@@ -164,18 +169,20 @@ export function useCalculo(
 
         const payload: Record<string, unknown> = {
           nome_arquivo: nomeFinal,
-          gramatura_metro: gramaturaPrincipal,
+          gramatura_metro: gramaturaPrincipal ?? 0,
+          calculation_mode: calculationMode,
           modelos: gruposComLargura,
           pdf_base64: pdfBase64,
           ...montarAuditoriaPdfPayload()
         }
 
-        if (debrunsIntegrados) {
+        if (calculationMode === 'weight' && debrunsIntegrados) {
           payload.debruns_integrados = debrunsIntegrados
         }
 
         if (
           bloco.gramaturaMode === 'different' &&
+          calculationMode === 'weight' &&
           Object.keys(gramaturasPorModeloNum).length > 0
         ) {
           payload.gramaturas_por_modelo = gramaturasPorModeloNum
@@ -190,7 +197,7 @@ export function useCalculo(
 
       // Caso 2: risco com modelo único
       const num = parseFloat(bloco.gramaturaInput)
-      if (isNaN(num) || num <= 0) {
+      if (calculationMode === 'weight' && (isNaN(num) || num <= 0)) {
         throw new Error(`Bloco "${nomeFinal}" sem gramatura válida.`)
       }
 
@@ -201,13 +208,14 @@ export function useCalculo(
 
       const payload: Record<string, unknown> = {
         nome_arquivo: nomeFinal,
-        gramatura_metro: num,
+        gramatura_metro: calculationMode === 'length' ? 0 : num,
+        calculation_mode: calculationMode,
         medidas_por_pagina: medidasComComprimentoArredondado,
         pdf_base64: pdfBase64,
         ...montarAuditoriaPdfPayload()
       }
 
-      if (debrunsIntegrados) {
+      if (calculationMode === 'weight' && debrunsIntegrados) {
         payload.debruns_integrados = debrunsIntegrados
       }
 
@@ -378,3 +386,4 @@ export function useCalculo(
     handleDescartarResultado
   }
 }
+

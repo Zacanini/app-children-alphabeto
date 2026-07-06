@@ -7,11 +7,17 @@ from pydantic import BaseModel, Field
 from typing import Dict, List, Literal, Optional
 from datetime import datetime
 
+CalculationMode = Literal["weight", "length"]
+
 
 class DistribuicaoRequest(BaseModel):
     """Request para calcular distribuição de produção"""
     risco_corte_id: int = Field(..., description="ID do risco de corte cadastrado")
     kg_disponivel: float = Field(..., gt=0, description="Kg de tecido disponível")
+    calculation_mode: Optional[CalculationMode] = Field(
+        default=None,
+        description="Opcional; quando omitido, o backend deriva do risco selecionado"
+    )
     demanda_tamanhos: Dict[str, int] = Field(
         ..., 
         description="Demanda de peças por tamanho. Ex: {'2': 15, '4': 20, '6': 10}"
@@ -26,6 +32,7 @@ class DistribuicaoItemRequest(BaseModel):
     """Item individual de uma operação multi-cor de distribuição."""
     nome: str = Field(..., min_length=1, description="Nome final composto da distribuição")
     kg_disponivel: float = Field(..., gt=0, description="Kg de tecido disponível para esta distribuição")
+    calculation_mode: Optional[CalculationMode] = None
     demanda_tamanhos: Dict[str, int] = Field(
         ...,
         description="Demanda desta distribuição por tamanho. Ex: {'2': 15, '4': 20, '6': 10}"
@@ -63,6 +70,8 @@ class RiscoUtilizado(BaseModel):
         description="Quantos de cada tamanho serão produzidos. Ex: {'6': 10, '2': 5}"
     )
     kg_utilizado: float = Field(..., ge=0, description="Kg de tecido gasto neste risco")
+    calculation_mode: CalculationMode = "weight"
+    resource_unit: Literal["kg", "m"] = "kg"
     gramatura_real: float = Field(
         ...,
         gt=0,
@@ -90,6 +99,8 @@ class DistribuicaoResumoConsolidado(BaseModel):
     )
     kg_gasto_total: float = Field(..., ge=0, description="Kg total gasto considerando todas as variantes salvas")
     kg_sobrando_total: float = Field(..., ge=0, description="Kg restante após aplicar a estratégia oficial")
+    calculation_mode: CalculationMode = "weight"
+    resource_unit: Literal["kg", "m"] = "kg"
     total_chapas_total: int = Field(..., ge=0, description="Total consolidado de chapas")
     percentual_utilizacao_total: float = Field(..., ge=0, description="Percentual consolidado de utilização")
 
@@ -113,6 +124,9 @@ class DistribuicaoVariante(BaseModel):
     kg_ajustado: float = Field(..., ge=0, description="Kg ajustado desta variante")
     kg_gasto: float = Field(..., ge=0, description="Kg efetivamente gastos nesta variante")
     kg_sobrando: float = Field(..., ge=0, description="Kg restantes ao final desta variante")
+    calculation_mode: CalculationMode = "weight"
+    resource_unit: Literal["kg", "m"] = "kg"
+    average_unit: Literal["g/peca", "m/peca"] = "g/peca"
     distribuicao_final: Dict[str, int] = Field(
         default_factory=dict,
         description="Produção possível desta variante por tamanho após o ajuste proporcional"
@@ -195,6 +209,14 @@ class DistribuicaoResponse(BaseModel):
     kg_ajustado: float = Field(..., ge=0, description="Kg após descontar perda")
     kg_gasto: float = Field(..., ge=0, description="Kg total gasto na produção")
     kg_sobrando: float = Field(..., ge=0, description="Kg restante após produção")
+    calculation_mode: CalculationMode = "weight"
+    resource_unit: Literal["kg", "m"] = "kg"
+    average_unit: Literal["g/peca", "m/peca"] = "g/peca"
+    available_resource_initial: Optional[float] = None
+    adjusted_resource: Optional[float] = None
+    used_resource: Optional[float] = None
+    remaining_resource: Optional[float] = None
+    average_piece_consumption: Optional[float] = None
     distribuicao_final: Dict[str, int] = Field(
         ..., 
         description="Distribuição possível por tamanho após o ajuste proporcional"

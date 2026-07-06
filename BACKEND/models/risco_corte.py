@@ -1,7 +1,9 @@
 import math
 from pydantic import BaseModel, Field, validator, root_validator
-from typing import Optional, Dict, List, Any
+from typing import Literal, Optional, Dict, List, Any
 from datetime import datetime
+
+CalculationMode = Literal["weight", "length"]
 
 
 class GradeItem(BaseModel):
@@ -137,6 +139,12 @@ class DistribuicaoTamanho(BaseModel):
     )
 
 
+    comprimento_peca_m: Optional[float] = Field(
+        default=None,
+        description="Consumo real em metros/peca deste tamanho especifico (Meia Malha)"
+    )
+
+
 class DebrumIntegradoConfig(BaseModel):
     """Configuração operacional do debrum integrado ao cálculo médio."""
     tipo_debrum: str = Field(
@@ -220,7 +228,13 @@ class CalculoIntermediario(BaseModel):
         ge=0,
         description="Peso adicional do debrum por peça em gramas"
     )
-    peso_medio_final: int = Field(..., description="Peso médio final em gramas (arredondado + 1g)")
+    peso_medio_final: float = Field(..., description="Peso médio final em gramas (arredondado + 1g)")
+    calculation_mode: CalculationMode = Field(default="weight", description="Modo de calculo")
+    resource_unit: Literal["kg", "m"] = Field(default="kg", description="Unidade do recurso")
+    average_unit: Literal["g/peca", "m/peca"] = Field(default="g/peca", description="Unidade da media")
+    average_piece_consumption: Optional[float] = Field(default=None, description="Media final neutra por peca")
+    total_resource_consumption: Optional[float] = Field(default=None, description="Consumo total neutro")
+    margem_final_por_peca: Optional[float] = Field(default=None, description="Margem final por peca")
     gramatura_por_tamanho: Dict[str, float] = Field(
         default_factory=dict,
         description="Gramatura real em gramas/peça, por tamanho. Ex: {'2': 82.5, '12': 195.3}"
@@ -250,7 +264,8 @@ class CalculoIntermediario(BaseModel):
 class RiscoCorteCreate(BaseModel):
     """Model para criação de novo cálculo de risco de corte"""
     nome_arquivo: str = Field(..., min_length=1, max_length=255, description="Nome do arquivo PDF original")
-    gramatura_metro: float = Field(..., gt=0, description="Gramatura do tecido em g/m")
+    gramatura_metro: float = Field(default=0.0, ge=0, description="Gramatura do tecido em g/m")
+    calculation_mode: CalculationMode = Field(default="weight", description="weight = Tecido, length = Meia Malha")
     medidas_por_pagina: List[MedidaPagina] = Field(..., min_length=1, description="Lista de medidas extraídas de cada página")
     distribuicao_tamanhos: List[DistribuicaoTamanho] = Field(..., min_length=1, description="Distribuição agregada de tamanhos")
     pdf_base64: Optional[str] = Field(
@@ -299,7 +314,7 @@ class RiscoCorteResponse(RiscoCorteCreate):
     largura_total_cm: float = Field(..., description="Largura total somada em cm")
     peso_total_kg: float = Field(..., description="Peso total em kg")
     quantidade_total_pecas: int = Field(..., description="Quantidade total de peças")
-    peso_medio_gramas_peca: int = Field(..., description="Peso médio por peça em gramas")
+    peso_medio_gramas_peca: float = Field(..., description="Peso médio por peça em gramas")
     gramatura_por_tamanho: Dict[str, float] = Field(
         default_factory=dict,
         description="Gramatura real por tamanho em gramas/peça"
@@ -307,6 +322,10 @@ class RiscoCorteResponse(RiscoCorteCreate):
     calculos_intermediarios: CalculoIntermediario = Field(..., description="Detalhes dos cálculos intermediários")
     
     # NOVO: Para facilitar distribuição
+    resource_unit: Literal["kg", "m"] = Field(default="kg", description="Unidade de consumo do risco")
+    average_unit: Literal["g/peca", "m/peca"] = Field(default="g/peca", description="Unidade da media por peca")
+    average_piece_consumption: Optional[float] = Field(default=None, description="Media final neutra por peca")
+    total_resource_consumption: Optional[float] = Field(default=None, description="Consumo total neutro")
     paginas_duplas: List[int] = Field(
         default_factory=list,
         description="Índices das páginas com 2 ou mais tamanhos riscados"
@@ -331,8 +350,12 @@ class RiscoCorteListItem(BaseModel):
     nome_arquivo: str
     data_criacao: datetime
     gramatura_metro: float
+    calculation_mode: CalculationMode = "weight"
     quantidade_total_pecas: int
-    peso_medio_gramas_peca: int
+    peso_medio_gramas_peca: float
+    resource_unit: Literal["kg", "m"] = "kg"
+    average_unit: Literal["g/peca", "m/peca"] = "g/peca"
+    average_piece_consumption: Optional[float] = None
     total_paginas: int
     paginas_duplas: List[int] = Field(default_factory=list)
     has_pdf: bool = Field(
@@ -360,7 +383,8 @@ class ModeloGrupo(BaseModel):
 class RiscoCorteMultiplosRequest(BaseModel):
     """Request para calcular peso médio de múltiplos modelos em um único PDF"""
     nome_arquivo: str = Field(..., min_length=1, max_length=255, description="Nome do arquivo PDF original")
-    gramatura_metro: float = Field(..., gt=0, description="Gramatura do tecido em g/m")
+    gramatura_metro: float = Field(default=0.0, ge=0, description="Gramatura do tecido em g/m")
+    calculation_mode: CalculationMode = Field(default="weight", description="weight = Tecido, length = Meia Malha")
     modelos: List[ModeloGrupo] = Field(..., min_length=1, description="Lista de grupos de modelos com suas medidas")
     
     @validator('modelos')
@@ -377,8 +401,12 @@ class RiscoCorteMultiplosItem(BaseModel):
     modelo_base: str = Field(..., description="Nome base do modelo")
     nome_arquivo_completo: str = Field(..., description="Nome do arquivo com identificador do modelo")
     id: int = Field(..., description="ID do registro salvo")
-    peso_medio_gramas_peca: int = Field(..., description="Peso médio por peça em gramas")
+    peso_medio_gramas_peca: float = Field(..., description="Peso médio por peça em gramas")
     quantidade_total_pecas: int = Field(..., description="Quantidade total de peças")
+    calculation_mode: CalculationMode = "weight"
+    resource_unit: Literal["kg", "m"] = "kg"
+    average_unit: Literal["g/peca", "m/peca"] = "g/peca"
+    average_piece_consumption: Optional[float] = None
     quantidade_paginas: int = Field(..., description="Quantidade de páginas usadas no cálculo")
     distribuicao_tamanhos: List[DistribuicaoTamanho] = Field(..., description="Distribuição de tamanhos")
     calculos_intermediarios: CalculoIntermediario = Field(..., description="Detalhes dos cálculos")

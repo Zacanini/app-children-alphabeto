@@ -68,6 +68,7 @@ export function Etapa2Demanda(): React.JSX.Element {
               index={index + 1}
               nomeRisco={riscoSelecionado?.nome || ''}
               gramaturaMetro={riscoSelecionado?.gramatura_metro}
+              calculationMode={riscoSelecionado?.calculation_mode}
               tamanhos={tamanhos}
               onChangeDemanda={(tamanho, value) => handleAlterarDemanda(bloco.id, tamanho, value)}
             />

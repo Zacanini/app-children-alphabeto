@@ -6,7 +6,7 @@ import type {
   RiscoDetalhadoHistorico,
   DistribuicaoHistoricoCreate
 } from '../../../types/distribuicao.types'
-import { calcularTaraPorRolo, obterVariantesResultado } from '../utils'
+import { calcularTaraMeiaMalhaPorRolo, calcularTaraPorRolo, obterVariantesResultado } from '../utils'
 import { montarNomeFinal } from '../../../utils/nome-arquivo'
 
 export function useDistribuicaoCalculo() {
@@ -28,6 +28,11 @@ export function useDistribuicaoCalculo() {
   } = useDistribuicao()
 
   const calcularTaraDoBloco = useCallback((bloco: BlocoDistribuicao): number => {
+    if (riscoSelecionado?.calculation_mode === 'length') {
+      const rollQty = parseInt(bloco.rollQuantity || '0')
+      return (Number.isNaN(rollQty) ? 0 : rollQty) * calcularTaraMeiaMalhaPorRolo()
+    }
+
     if (!riscoSelecionado?.gramatura_metro) {
       return 0
     }
@@ -77,13 +82,18 @@ export function useDistribuicaoCalculo() {
       const kgDisponivelAjustado = kgBase - calcularTaraDoBloco(bloco)
 
       if (Number.isNaN(kgDisponivelAjustado) || kgDisponivelAjustado <= 0) {
-        setErrorMessage('Kg disponível após tara deve ser maior que zero')
+        setErrorMessage(
+          riscoSelecionado.calculation_mode === 'length'
+            ? 'Metragem disponível após tara deve ser maior que zero'
+            : 'Kg disponível após tara deve ser maior que zero'
+        )
         return null
       }
 
       return {
         risco_corte_id: riscoSelecionado.id,
         kg_disponivel: kgDisponivelAjustado,
+        calculation_mode: riscoSelecionado.calculation_mode ?? 'weight',
         demanda_tamanhos: demandaNumeros,
         incluir_redistribuicao_sobra: incluirRedistribuicaoSobra
       }
@@ -109,6 +119,7 @@ export function useDistribuicaoCalculo() {
         return {
           nome: montarNomeFinal(bloco.nome, riscoSelecionado.nome),
           kg_disponivel: request.kg_disponivel,
+          calculation_mode: request.calculation_mode,
           demanda_tamanhos: request.demanda_tamanhos
         }
       })
@@ -191,11 +202,16 @@ export function useDistribuicaoCalculo() {
               .join(', '),
             kg_utilizado: risco.kg_utilizado,
             gramatura_real: risco.gramatura_real,
+            calculation_mode: risco.calculation_mode ?? resultado.calculation_mode,
+            resource_unit: risco.resource_unit ?? resultado.resource_unit,
             eh_distribuicao_dupla: risco.eh_distribuicao_dupla
           })
         )
 
         const dadosHistorico: DistribuicaoHistoricoCreate = {
+          calculation_mode: resultado.calculation_mode ?? riscoSelecionado.calculation_mode ?? 'weight',
+          resource_unit: resultado.resource_unit ?? (riscoSelecionado.calculation_mode === 'length' ? 'm' : 'kg'),
+          average_unit: resultado.average_unit ?? (riscoSelecionado.calculation_mode === 'length' ? 'm/peca' : 'g/peca'),
           risco_corte_id: riscoSelecionado.id,
           nome_arquivo_risco: montarNomeFinal(bloco.nome, riscoSelecionado.nome),
           kg_disponivel_inicial: resultado.kg_disponivel_inicial,

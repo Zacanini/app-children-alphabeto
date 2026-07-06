@@ -28,6 +28,7 @@ from services.debrum_service import (
     ALTURA_PLACA_REAL_CONSUMO_PADRAO_M,
     calcular_debrum,
 )
+from services.consumption_policy import get_consumption_policy
 from utils.text_parser import TextParser
 
 
@@ -188,6 +189,12 @@ class RiscoCorteService:
         self,
         risco_response: RiscoCorteResponse,
     ) -> RiscoCorteResponse:
+        if getattr(risco_response, "calculation_mode", "weight") == "length":
+            risco_response.calculos_intermediarios.debrum_integrado = None
+            risco_response.calculos_intermediarios.debruns_integrados = []
+            risco_response.calculos_intermediarios.peso_debrum_g_peca = 0.0
+            return risco_response
+
         debruns_salvos = self.debrum_repository.listar_por_risk_cut_id(
             risco_response.id,
             source_context=DEBRUM_SOURCE_CONTEXTO_CALCULO_MEDIO,
@@ -267,6 +274,7 @@ class RiscoCorteService:
         paginas_excluidas_lista: Optional[List[int]] = None,
         paginas_originais_mantidas: Optional[List[int]] = None,
         total_paginas_original: Optional[int] = None,
+        calculation_mode: str = "weight",
     ) -> RiscoCorteResponse:
         """
         Calcula o peso médio por peça a partir das medidas extraídas do PDF.
@@ -290,8 +298,13 @@ class RiscoCorteService:
             ValueError: Se gramatura_metro <= 0 ou lista vazia
         """
         # Validações
-        if gramatura_metro <= 0:
-            raise ValueError("Gramatura deve ser maior que zero")
+        policy = get_consumption_policy(calculation_mode)
+        if policy.calculation_mode == "length":
+            if debrum_integrado or debruns_integrados or gramatura_adicional_g_peca:
+                raise ValueError("Meia Malha nao possui Debrum ou gramatura adicional neste momento")
+            gramatura_metro = 0.0
+        else:
+            policy.validate_risk_inputs(gramatura_metro)
         
         if not medidas_por_pagina:
             raise ValueError("Lista de medidas não pode estar vazia")
@@ -345,7 +358,7 @@ class RiscoCorteService:
             comprimento_total_cm += comprimento_arredondado
         
         # 2. Calcular peso total em kg (converter cm -> m e multiplicar pela gramatura g/m, depois para kg)
-        peso_total_kg = (comprimento_total_cm / 100) * gramatura_metro / 1000
+        peso_total_kg = 0.0
         
         # 3. Calcular quantidade total de peças (usando grades ou P para retrocompatibilidade)
         quantidade_total_pecas = 0
@@ -360,25 +373,35 @@ class RiscoCorteService:
         if quantidade_total_pecas == 0:
             raise ValueError("Quantidade total de peças não pode ser zero")
         
-        # 4. Calcular peso médio em gramas
-        peso_medio_gramas = (peso_total_kg * 1000) / quantidade_total_pecas
-        
-        # 5. Arredondar para 2 casas decimais, separar roupa/debrum e somar no final
-        peso_medio_sem_seguranca = round(peso_medio_gramas, 2)
-        peso_roupa_g_peca = int(peso_medio_sem_seguranca + 1)
-
         configs_debrum = self._normalizar_configs_debrum(debrum_integrado, debruns_integrados)
-        debruns_calculados = self._calcular_debruns_integrados(
-            gramatura_metro=gramatura_metro,
-            quantidade_total_pecas=quantidade_total_pecas,
-            configs=configs_debrum,
-        )
+        debruns_calculados: List[DebrumIntegradoCalculo] = []
+        if policy.calculation_mode == "weight":
+            debruns_calculados = self._calcular_debruns_integrados(
+                gramatura_metro=gramatura_metro,
+                quantidade_total_pecas=quantidade_total_pecas,
+                configs=configs_debrum,
+            )
         if debruns_calculados:
             peso_debrum_g_peca, acrescimo_debrum_g = self._somar_peso_debrum(debruns_calculados)
         else:
             peso_debrum_g_peca = round(gramatura_adicional_g_peca, 2)
             acrescimo_debrum_g = int(round(peso_debrum_g_peca))
-        peso_medio_final = peso_roupa_g_peca + acrescimo_debrum_g
+
+        metrics = policy.calculate_risk_metrics(
+            total_length_cm=comprimento_total_cm,
+            total_pieces=quantidade_total_pecas,
+            gramatura_metro=gramatura_metro,
+            extra_piece_consumption=acrescimo_debrum_g,
+        )
+        peso_total_kg = metrics.total_resource
+        peso_medio_sem_seguranca = metrics.average_without_margin
+        peso_medio_final = metrics.average_piece_consumption
+        peso_roupa_g_peca = (
+            int(peso_medio_sem_seguranca + 1)
+            if policy.calculation_mode == "weight"
+            else None
+        )
+
         
         # 6. Calcular distribuição de tamanhos
         distribuicao = self._calcular_distribuicao_tamanhos(medidas_processadas, quantidade_total_pecas)
@@ -397,6 +420,12 @@ class RiscoCorteService:
             debrum_integrado=debruns_calculados[0] if debruns_calculados else None,
             debruns_integrados=debruns_calculados,
             peso_medio_final=peso_medio_final,
+            calculation_mode=policy.calculation_mode,
+            resource_unit=policy.resource_unit,
+            average_unit=policy.average_unit,
+            average_piece_consumption=metrics.average_piece_consumption,
+            total_resource_consumption=metrics.total_resource,
+            margem_final_por_peca=metrics.final_margin_per_piece,
             paginas_excluidas_lista=paginas_excluidas_lista or [],
             paginas_originais_mantidas=paginas_originais_mantidas or [],
             total_paginas_original=total_paginas_original,
@@ -406,6 +435,7 @@ class RiscoCorteService:
         risco_create = RiscoCorteCreate(
             nome_arquivo=nome_arquivo,
             gramatura_metro=gramatura_metro,
+            calculation_mode=policy.calculation_mode,
             medidas_por_pagina=medidas_processadas,
             distribuicao_tamanhos=distribuicao,
             pdf_base64=pdf_base64
@@ -603,6 +633,7 @@ class RiscoCorteService:
         paginas_excluidas_lista: Optional[List[int]] = None,
         paginas_originais_mantidas: Optional[List[int]] = None,
         total_paginas_original: Optional[int] = None,
+        calculation_mode: str = "weight",
     ) -> RiscoCorteMultiplosResponse:
         """
         Calcula o peso médio por peça para múltiplos modelos em um único PDF.
@@ -624,9 +655,11 @@ class RiscoCorteService:
         """
         from utils.pdf_processor import PDFProcessor
 
-        # Validações
-        if gramatura_metro <= 0:
-            raise ValueError("Gramatura deve ser maior que zero")
+        policy = get_consumption_policy(calculation_mode)
+        if policy.calculation_mode == "weight":
+            policy.validate_risk_inputs(gramatura_metro)
+        else:
+            gramatura_metro = 0.0
 
         if not modelos:
             raise ValueError("Lista de modelos não pode estar vazia")
@@ -664,6 +697,8 @@ class RiscoCorteService:
                 if gramaturas_por_modelo
                 else gramatura_metro
             )
+            if policy.calculation_mode == "length":
+                gramatura_modelo = 0.0
 
             # PDF parcial (só as páginas deste modelo) ou None
             pdf_modelo = pdf_por_modelo.get(modelo_grupo.modelo_base) if pdf_base64 else None
@@ -702,6 +737,7 @@ class RiscoCorteService:
                     paginas_excluidas_lista=paginas_excluidas_lista,
                     paginas_originais_mantidas=paginas_originais_mantidas,
                     total_paginas_original=total_paginas_original,
+                    calculation_mode=policy.calculation_mode,
                 )
 
                 # Criar item de resultado
@@ -710,6 +746,10 @@ class RiscoCorteService:
                     nome_arquivo_completo=nome_arquivo_modelo,
                     id=risco_response.id,
                     peso_medio_gramas_peca=risco_response.peso_medio_gramas_peca,
+                    calculation_mode=risco_response.calculation_mode,
+                    resource_unit=risco_response.resource_unit,
+                    average_unit=risco_response.average_unit,
+                    average_piece_consumption=risco_response.average_piece_consumption,
                     quantidade_total_pecas=risco_response.quantidade_total_pecas,
                     quantidade_paginas=modelo_grupo.quantidade_paginas,
                     distribuicao_tamanhos=risco_response.distribuicao_tamanhos,

@@ -20,6 +20,22 @@ function formatNumber(value: number, decimals = 2): string {
   })
 }
 
+function isLengthCalculation(calculos: CalculoIntermediario): boolean {
+  return calculos.calculation_mode === 'length' || calculos.resource_unit === 'm'
+}
+
+function formatAverage(value: number, calculos: CalculoIntermediario): string {
+  return isLengthCalculation(calculos)
+    ? `${formatNumber(value, 3)} m`
+    : `${formatNumber(value, 0)} g`
+}
+
+function formatResource(value: number, calculos: CalculoIntermediario): string {
+  return isLengthCalculation(calculos)
+    ? `${formatNumber(value, 3)} m`
+    : `${formatNumber(value, 3)} kg`
+}
+
 function getPesoRoupa(calculos: CalculoIntermediario): number {
   if (typeof calculos.peso_roupa_g_peca === 'number') {
     return calculos.peso_roupa_g_peca
@@ -30,6 +46,31 @@ function getPesoRoupa(calculos: CalculoIntermediario): number {
 }
 
 function renderBreakdownPesos(calculos: CalculoIntermediario): React.JSX.Element {
+  if (isLengthCalculation(calculos)) {
+    return (
+      <div className="resultado-breakdown-grid">
+        <div className="resultado-breakdown-item">
+          <span className="resultado-breakdown-label">Média sem margem</span>
+          <strong className="resultado-breakdown-value">
+            {formatAverage(calculos.peso_medio_sem_seguranca, calculos)}
+          </strong>
+        </div>
+        <div className="resultado-breakdown-item">
+          <span className="resultado-breakdown-label">Margem final</span>
+          <strong className="resultado-breakdown-value">
+            +{formatNumber(calculos.margem_final_por_peca ?? 0.02, 2)} m
+          </strong>
+        </div>
+        <div className="resultado-breakdown-item is-total">
+          <span className="resultado-breakdown-label">Total usado</span>
+          <strong className="resultado-breakdown-value">
+            {formatAverage(calculos.peso_medio_final, calculos)}
+          </strong>
+        </div>
+      </div>
+    )
+  }
+
   const pesoRoupa = getPesoRoupa(calculos)
   const pesoDebrum = calculos.peso_debrum_g_peca ?? 0
 
@@ -210,7 +251,7 @@ export function Etapa4Resultado({
 
                       <div className="peso-medio-destaque">
                         <div className="peso-valor">
-                          {res.peso_medio_gramas_peca} g
+                          {formatAverage(res.average_piece_consumption ?? res.peso_medio_gramas_peca, res.calculos_intermediarios)}
                         </div>
                         <p className="peso-label">peso médio/peça</p>
                         {renderBreakdownPesos(res.calculos_intermediarios)}
@@ -226,10 +267,13 @@ export function Etapa4Resultado({
                         </p>
                         <p>
                           <strong>Peso total:</strong>{' '}
-                          {(
-                            res.calculos_intermediarios?.peso_total_kg ?? 0
-                          ).toFixed(3)}{' '}
-                          kg
+                          {formatResource(
+                            res.total_resource_consumption ??
+                              res.calculos_intermediarios?.total_resource_consumption ??
+                              res.calculos_intermediarios?.peso_total_kg ??
+                              0,
+                            res.calculos_intermediarios
+                          )}
                         </p>
                         <p>
                           <strong>Qtd peças:</strong>{' '}
@@ -254,7 +298,7 @@ export function Etapa4Resultado({
                   <div className="peso-medio-card">
                     <h4>Peso Final por Peça</h4>
                     <div className="peso-valor">
-                      {r.data.peso_medio_gramas_peca} g
+                      {formatAverage(r.data.average_piece_consumption ?? r.data.peso_medio_gramas_peca, r.data.calculos_intermediarios)}
                     </div>
                     <p className="peso-descricao">
                       Valor final usado na distribuição: roupa + debrum
@@ -271,7 +315,7 @@ export function Etapa4Resultado({
                       </p>
                       <p>
                         <strong>Peso total:</strong>{' '}
-                        {r.data.peso_total_kg.toFixed(3)} kg
+                        {formatResource(r.data.total_resource_consumption ?? r.data.peso_total_kg, r.data.calculos_intermediarios)}
                       </p>
                       <p>
                         <strong>Quantidade de peças:</strong>{' '}
@@ -341,3 +385,4 @@ export function Etapa4Resultado({
     </div>
   )
 }
+

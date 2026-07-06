@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { FiChevronDown, FiChevronRight, FiPlus, FiX } from 'react-icons/fi'
 import { useRiscoCorte } from '../../../contexts/RiscoCorteContext'
 import { montarNomeFinal } from '../../../utils/nome-arquivo'
-import { BlocoGramatura, normalizarDebrunsDoBloco } from '../types'
+import { BlocoGramatura, CalculationMode, normalizarDebrunsDoBloco } from '../types'
 import type { DebrumBlocoConfig } from '../../../types/debrum.types'
 
 interface DebrumPreview {
@@ -97,6 +97,7 @@ interface BlocoGramaturaCardProps {
   /** Indica se o bloco passa na validação atual (controla classe visual). */
   isValido: boolean
   onAlterarNome: (valor: string) => void
+  onAlterarCalculationMode: (modo: CalculationMode) => void
   onAlterarModo: (modo: 'same' | 'different') => void
   onAlterarGramaturaInput: (valor: string) => void
   onAlterarGramaturaDeModelo: (modeloBase: string, valor: string) => void
@@ -121,6 +122,7 @@ export function BlocoGramaturaCard({
   modelosDetectados,
   isValido,
   onAlterarNome,
+  onAlterarCalculationMode,
   onAlterarModo,
   onAlterarGramaturaInput,
   onAlterarGramaturaDeModelo,
@@ -136,9 +138,12 @@ export function BlocoGramaturaCard({
   const idNome = `nome-${bloco.id}`
   const podeRemover = totalBlocos > 1 && !!onRemover
   const gramaturaTecido = parsePositiveNumber(bloco.gramaturaInput)
+  const isLengthMode = bloco.calculationMode === 'length'
   const previewIndisponivel = temMultiplosModelos && bloco.gramaturaMode === 'different'
 
-  const previews: Array<DebrumPreview | null> = previewIndisponivel
+  const previews: Array<DebrumPreview | null> = isLengthMode
+    ? debruns.map(() => null)
+    : previewIndisponivel
     ? debruns.map(() => null)
     : debruns.map(config => calcularPreviewDebrum(gramaturaTecido, config))
 
@@ -234,7 +239,40 @@ export function BlocoGramaturaCard({
           )}
         </div>
 
-        {temMultiplosModelos && modelosDetectados.length > 0 && (
+        <div className="gramatura-mode-toggle">
+          <label className="gramatura-mode-label">Tipo de cálculo:</label>
+          <div className="gramatura-mode-options">
+            <label className={`gramatura-mode-option ${!isLengthMode ? 'active' : ''}`}>
+              <input
+                type="radio"
+                name={`calculationMode-${bloco.id}`}
+                value="weight"
+                checked={!isLengthMode}
+                onChange={() => onAlterarCalculationMode('weight')}
+              />
+              Tecido
+            </label>
+            <label className={`gramatura-mode-option ${isLengthMode ? 'active' : ''}`}>
+              <input
+                type="radio"
+                name={`calculationMode-${bloco.id}`}
+                value="length"
+                checked={isLengthMode}
+                onChange={() => onAlterarCalculationMode('length')}
+              />
+              Meia Malha
+            </label>
+          </div>
+        </div>
+
+        {isLengthMode && (
+          <div className="info-box info-box-compact">
+            Meia Malha calcula o consumo diretamente em metros. A margem atual é
+            +3 cm por folha e +2 cm por peça.
+          </div>
+        )}
+
+        {!isLengthMode && temMultiplosModelos && modelosDetectados.length > 0 && (
           <div className="gramatura-mode-toggle">
             <label className="gramatura-mode-label">Gramatura por referência:</label>
             <div className="gramatura-mode-options">
@@ -270,7 +308,7 @@ export function BlocoGramaturaCard({
           </div>
         )}
 
-        {(!temMultiplosModelos || bloco.gramaturaMode === 'same') && (
+        {!isLengthMode && (!temMultiplosModelos || bloco.gramaturaMode === 'same') && (
           <div className="form-group">
             <label htmlFor={idGramatura}>Gramatura (g/m):</label>
             <div className="gramatura-input-wrapper">
@@ -288,7 +326,7 @@ export function BlocoGramaturaCard({
           </div>
         )}
 
-        {temMultiplosModelos && bloco.gramaturaMode === 'different' && (
+        {!isLengthMode && temMultiplosModelos && bloco.gramaturaMode === 'different' && (
           <div className="gramatura-por-modelo">
             {modelosDetectados.map(modelo => (
               <div
@@ -323,7 +361,7 @@ export function BlocoGramaturaCard({
       </div>
 
       {/* ──── Seção Debrum (mesmo tecido) — suporta N debruns por peça ──── */}
-      <div className="bloco-debrum-section">
+      {!isLengthMode && <div className="bloco-debrum-section">
         <button
           type="button"
           className={`bloco-debrum-toggle ${debrumOpen ? 'open' : ''}`}
@@ -554,7 +592,7 @@ export function BlocoGramaturaCard({
             </div>
           </div>
         )}
-      </div>
+      </div>}
     </div>
   )
 }

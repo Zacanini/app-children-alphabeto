@@ -81,6 +81,7 @@ export function Etapa1Selecao(): React.JSX.Element {
                   totalBlocos={blocosDistribuicao.length}
                   nomeRisco={riscoSelecionado?.nome || ''}
                   gramaturaMetro={riscoSelecionado?.gramatura_metro}
+                  calculationMode={riscoSelecionado?.calculation_mode}
                   onUpdate={(patch) => atualizarBloco(bloco.id, patch)}
                   onRemover={() => removerBloco(bloco.id)}
                   kgInputRef={index === 0 ? kgInputRef : undefined}

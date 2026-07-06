@@ -204,6 +204,9 @@ class DistributionRunRepository:
             kg_ajustado=response.kg_ajustado,
             kg_gasto=response.kg_gasto,
             kg_sobrando=response.kg_sobrando,
+            calculation_mode=response.calculation_mode,
+            resource_unit=response.resource_unit,
+            average_unit=response.average_unit,
             total_chapas=response.total_chapas,
             viabilidade=response.viavel,
             percentual_utilizacao=self._calcular_percentual(response.kg_gasto, response.kg_ajustado),
@@ -227,10 +230,14 @@ class DistributionRunRepository:
         agora = datetime.now().isoformat()
         viavel = 1 if dados.viabilidade else 0
         adjustment_type = self._resolver_adjustment_type(dados.selected_strategy, dados.viabilidade)
-        calculation_mode = self._resolver_calculation_mode(
-            dados.metodo_calculo,
-            dados.tem_pagina_dupla,
-            dados.riscos_detalhados,
+        calculation_mode = (
+            dados.calculation_mode
+            if dados.calculation_mode in ("weight", "length")
+            else self._resolver_calculation_mode(
+                dados.metodo_calculo,
+                dados.tem_pagina_dupla,
+                dados.riscos_detalhados,
+            )
         )
         fabric_name = self._sanitize_fabric_name(dados.fabric_name)
         fabric_name_normalized = self._normalize_fabric_name(dados.fabric_name)
@@ -294,10 +301,14 @@ class DistributionRunRepository:
             variante.tem_pagina_dupla
             or any(risco.eh_distribuicao_dupla for risco in variante.riscos_utilizados)
         )
-        calculation_mode = self._resolver_calculation_mode(
-            variante.metodo_calculo,
-            tem_pagina_dupla,
-            variante.riscos_utilizados,
+        calculation_mode = (
+            variante.calculation_mode
+            if variante.calculation_mode in ("weight", "length")
+            else self._resolver_calculation_mode(
+                variante.metodo_calculo,
+                tem_pagina_dupla,
+                variante.riscos_utilizados,
+            )
         )
         adjustment_type = variante.tipo_ajuste or self._resolver_adjustment_type('base_only', variante.viavel)
         utilization_percent = self._calcular_percentual(variante.kg_gasto, variante.kg_ajustado)
@@ -359,7 +370,7 @@ class DistributionRunRepository:
                 """INSERT INTO distribution_run_variant_size (
                     distribution_run_variant_id, size_code, demanded_qty, produced_qty,
                     piece_weight_g_used, real_consumption_kg, measure_unit
-                ) VALUES (?, ?, ?, ?, ?, ?, 'g')""",
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)""",
                 (
                     variant_id,
                     size_code,
@@ -367,6 +378,7 @@ class DistributionRunRepository:
                     variante.distribuicao_final.get(tamanho, variante.distribuicao_final.get(size_code, 0)),
                     piece_weight_g_used,
                     real_consumption_kg,
+                    "m" if calculation_mode == "length" else "g",
                 ),
             )
 
@@ -522,6 +534,8 @@ class DistributionRunRepository:
 
     @staticmethod
     def _mapear_metodo_calculo(calculation_mode: Optional[str], tem_pagina_dupla: bool) -> Optional[str]:
+        if calculation_mode == 'length':
+            return 'consumo_folha'
         if calculation_mode == 'page' or tem_pagina_dupla:
             return 'consumo_folha'
         if calculation_mode == 'media':
@@ -578,6 +592,9 @@ class DistributionRunRepository:
                 kg_ajustado=dados.kg_ajustado,
                 kg_gasto=dados.kg_gasto,
                 kg_sobrando=dados.kg_sobrando,
+                calculation_mode=dados.calculation_mode,
+                resource_unit=dados.resource_unit,
+                average_unit=dados.average_unit,
                 distribuicao_final=dados.producao_tamanhos,
                 producao_plano_corte=dados.producao_plano_corte_tamanhos or dados.producao_tamanhos,
                 demanda_original=dados.demanda_tamanhos,
@@ -616,6 +633,8 @@ class DistributionRunRepository:
                     quantidade_chapas=risco.quantidade_chapas,
                     distribuicao_produzida=producao,
                     kg_utilizado=risco.kg_utilizado,
+                    calculation_mode=risco.calculation_mode,
+                    resource_unit=risco.resource_unit,
                     gramatura_real=risco.gramatura_real or 0.01,
                     gramatura_por_tamanho_pagina=None,
                     largura=None,
@@ -635,6 +654,8 @@ class DistributionRunRepository:
                     tamanhos_str=', '.join(f"{t} ({q}x)" for t, q in risco.tamanhos_na_pagina.items()),
                     producao_str=', '.join(f"{t}: {q}" for t, q in risco.distribuicao_produzida.items()),
                     kg_utilizado=risco.kg_utilizado,
+                    calculation_mode=getattr(risco, "calculation_mode", "weight"),
+                    resource_unit=getattr(risco, "resource_unit", "kg"),
                     gramatura_real=risco.gramatura_real,
                     eh_distribuicao_dupla=risco.eh_distribuicao_dupla,
                 )
@@ -671,6 +692,8 @@ class DistributionRunRepository:
                         quantidade_chapas=risco.quantidade_chapas,
                         distribuicao_produzida=dict(risco.distribuicao_produzida),
                         kg_utilizado=risco.kg_utilizado,
+                        calculation_mode=getattr(risco, "calculation_mode", "weight"),
+                        resource_unit=getattr(risco, "resource_unit", "kg"),
                         gramatura_real=risco.gramatura_real,
                         gramatura_por_tamanho_pagina=(
                             dict(risco.gramatura_por_tamanho_pagina)
@@ -698,16 +721,28 @@ class DistributionRunRepository:
 
                 total_pecas = sum(existente.distribuicao_produzida.values())
                 if total_pecas > 0:
-                    existente.gramatura_real = round((existente.kg_utilizado / total_pecas) * 1000, 2)
+                    existente.gramatura_real = (
+                        round(existente.kg_utilizado / total_pecas, 4)
+                        if getattr(existente, "calculation_mode", "weight") == "length"
+                        else round((existente.kg_utilizado / total_pecas) * 1000, 2)
+                    )
 
         return [agrupados[numero] for numero in sorted(agrupados.keys())]
 
     @staticmethod
-    def _calcular_media_real_total(kg_total: float, producao_total: Dict[str, int]) -> Optional[float]:
+    def _calcular_media_real_total(
+        kg_total: float,
+        producao_total: Dict[str, int],
+        calculation_mode: str = "weight",
+    ) -> Optional[float]:
         total_pecas = sum(producao_total.values())
         if kg_total <= 0 or total_pecas <= 0:
             return None
-        return round((kg_total / total_pecas) * 1000, 2)
+        return (
+            round(kg_total / total_pecas, 4)
+            if calculation_mode == "length"
+            else round((kg_total / total_pecas) * 1000, 2)
+        )
 
     def _row_to_list_item(self, row: sqlite3.Row) -> DistribuicaoHistoricoListItem:
         return DistribuicaoHistoricoListItem(
@@ -717,6 +752,8 @@ class DistributionRunRepository:
             kg_disponivel_inicial=row['available_kg_initial'],
             kg_gasto=row['used_kg'],
             kg_sobrando=row['remaining_kg'],
+            calculation_mode=row['calculation_mode'] if 'calculation_mode' in row.keys() else 'weight',
+            resource_unit='m' if ('calculation_mode' in row.keys() and row['calculation_mode'] == 'length') else 'kg',
             total_chapas=row['total_sheets'],
             viabilidade=bool(row['is_feasible']),
             percentual_utilizacao=row['utilization_percent'] or 0.0,
@@ -769,7 +806,11 @@ class DistributionRunRepository:
                 sum((variant.consumo_total_real or 0.0) for variant in variantes_oficiais),
                 4,
             )
-            media_real_gramatura = self._calcular_media_real_total(row['used_kg'], producao_plano_corte_tamanhos)
+            media_real_gramatura = self._calcular_media_real_total(
+                row['used_kg'],
+                producao_plano_corte_tamanhos,
+                row['calculation_mode'] if 'calculation_mode' in row.keys() else 'weight',
+            )
             tem_pagina_dupla = any(bool(variant.tem_pagina_dupla) for variant in variantes_oficiais)
         else:
             variante_principal = base_variant or variantes[0]
@@ -792,6 +833,9 @@ class DistributionRunRepository:
             kg_ajustado=row['adjusted_kg'],
             kg_gasto=row['used_kg'],
             kg_sobrando=row['remaining_kg'],
+            calculation_mode=row['calculation_mode'] if 'calculation_mode' in row.keys() else 'weight',
+            resource_unit='m' if ('calculation_mode' in row.keys() and row['calculation_mode'] == 'length') else 'kg',
+            average_unit='m/peca' if ('calculation_mode' in row.keys() and row['calculation_mode'] == 'length') else 'g/peca',
             total_chapas=row['total_sheets'],
             viabilidade=bool(row['is_feasible']),
             percentual_utilizacao=row['utilization_percent'] or 0.0,
@@ -850,6 +894,9 @@ class DistributionRunRepository:
         riscos_utilizados: List[RiscoUtilizado] = []
         producao_plano_corte: Dict[str, int] = {}
         tem_pagina_dupla = bool(variant_row['has_multi_size_page'])
+        calculation_mode = variant_row['calculation_mode'] or 'weight'
+        resource_unit = 'm' if calculation_mode == 'length' else 'kg'
+        average_unit = 'm/peca' if calculation_mode == 'length' else 'g/peca'
         for alloc in alloc_rows:
             prod_size_rows = conn.execute(
                 """SELECT size_code, produced_qty
@@ -875,7 +922,11 @@ class DistributionRunRepository:
             total_pecas_alocacao = sum(prod_dict.values())
             gramatura_real = 0.01
             if total_pecas_alocacao > 0:
-                gramatura_real = round((alloc['used_kg'] / total_pecas_alocacao) * 1000, 2)
+                gramatura_real = (
+                    round(alloc['used_kg'] / total_pecas_alocacao, 4)
+                    if calculation_mode == 'length'
+                    else round((alloc['used_kg'] / total_pecas_alocacao) * 1000, 2)
+                )
 
             gramatura_por_tamanho_pagina = None
             if not bool(alloc['is_multi_size']) and gramatura_real_por_tamanho:
@@ -893,6 +944,8 @@ class DistributionRunRepository:
                     quantidade_chapas=alloc['sheet_qty'],
                     distribuicao_produzida=prod_dict,
                     kg_utilizado=alloc['used_kg'],
+                    calculation_mode=calculation_mode if calculation_mode in ('weight', 'length') else 'weight',
+                    resource_unit=resource_unit,
                     gramatura_real=gramatura_real,
                     gramatura_por_tamanho_pagina=gramatura_por_tamanho_pagina,
                     largura=alloc['width_cm'],
@@ -923,6 +976,9 @@ class DistributionRunRepository:
             kg_ajustado=variant_row['adjusted_kg'],
             kg_gasto=variant_row['used_kg'],
             kg_sobrando=variant_row['remaining_kg'],
+            calculation_mode=calculation_mode if calculation_mode in ('weight', 'length') else 'weight',
+            resource_unit=resource_unit,
+            average_unit=average_unit,
             distribuicao_final=producao,
             producao_plano_corte=producao_plano_corte,
             demanda_original=demanda,
@@ -1034,7 +1090,15 @@ class DistributionRunRepository:
         if not producao_plano_corte:
             producao_plano_corte = dict(producao)
 
-        media_real_gramatura = self._calcular_media_real_total(row['used_kg'], producao_plano_corte) if tem_pagina_dupla else None
+        media_real_gramatura = (
+            self._calcular_media_real_total(
+                row['used_kg'],
+                producao_plano_corte,
+                row['calculation_mode'] if 'calculation_mode' in row.keys() else 'weight',
+            )
+            if tem_pagina_dupla
+            else None
+        )
 
         variante_base = DistribuicaoVariante(
             variant_kind='base',
@@ -1078,6 +1142,9 @@ class DistributionRunRepository:
             kg_ajustado=row['adjusted_kg'],
             kg_gasto=row['used_kg'],
             kg_sobrando=row['remaining_kg'],
+            calculation_mode=row['calculation_mode'] if 'calculation_mode' in row.keys() else 'weight',
+            resource_unit='m' if ('calculation_mode' in row.keys() and row['calculation_mode'] == 'length') else 'kg',
+            average_unit='m/peca' if ('calculation_mode' in row.keys() and row['calculation_mode'] == 'length') else 'g/peca',
             total_chapas=row['total_sheets'],
             viabilidade=bool(row['is_feasible']),
             percentual_utilizacao=row['utilization_percent'] or 0.0,

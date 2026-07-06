@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { useRiscoCorte, MedidaPagina } from '../../../contexts/RiscoCorteContext'
 import {
   BlocoGramatura,
+  CalculationMode,
   GramaturaMode,
   criarBlocoGramaturaVazio
 } from '../types'
@@ -17,6 +18,7 @@ interface UseGramaturaReturn {
   setNomeDoBloco: (blocoId: string, nome: string) => void
   setGramaturaInputDoBloco: (blocoId: string, valor: string) => void
   setGramaturaModeDoBloco: (blocoId: string, mode: GramaturaMode) => void
+  setCalculationModeDoBloco: (blocoId: string, mode: CalculationMode) => void
   setGramaturaDeModeloDoBloco: (blocoId: string, modeloBase: string, valor: string) => void
   setDebrunsDoBloco: (blocoId: string, configs: DebrumBlocoConfig[]) => void
   validarBloco: (bloco: BlocoGramatura) => boolean
@@ -83,6 +85,10 @@ export function useGramatura(): UseGramaturaReturn {
   // -----------------------------------------------------------------
   const validarBloco = useCallback(
     (bloco: BlocoGramatura): boolean => {
+      if (bloco.calculationMode === 'length') {
+        return true
+      }
+
       if (temMultiplosModelos && bloco.gramaturaMode === 'different') {
         return modelosDetectados.every(m => {
           const val = parseFloat(bloco.gramaturasPorModelo[m.modelo_base] ?? '')
@@ -115,6 +121,17 @@ export function useGramatura(): UseGramaturaReturn {
   const setGramaturaModeDoBloco = useCallback(
     (blocoId: string, mode: GramaturaMode) =>
       atualizarBlocoGramatura(blocoId, { gramaturaMode: mode }),
+    [atualizarBlocoGramatura]
+  )
+
+  const setCalculationModeDoBloco = useCallback(
+    (blocoId: string, mode: CalculationMode) =>
+      atualizarBlocoGramatura(blocoId, {
+        calculationMode: mode,
+        ...(mode === 'length'
+          ? { gramaturaInput: '', gramaturasPorModelo: {}, debruns: [], debrum: undefined }
+          : {})
+      }),
     [atualizarBlocoGramatura]
   )
 
@@ -222,7 +239,9 @@ export function useGramatura(): UseGramaturaReturn {
     const b = blocosGramatura[0]
     let primeiraGramatura: number | null = null
     if (b) {
-      if (b.gramaturaMode === 'different') {
+      if (b.calculationMode === 'length') {
+        primeiraGramatura = 0
+      } else if (b.gramaturaMode === 'different') {
         const valores = Object.values(b.gramaturasPorModelo)
           .map(v => parseFloat(v))
           .filter(v => !isNaN(v) && v > 0)
@@ -264,6 +283,7 @@ export function useGramatura(): UseGramaturaReturn {
     setNomeDoBloco,
     setGramaturaInputDoBloco,
     setGramaturaModeDoBloco,
+    setCalculationModeDoBloco,
     setGramaturaDeModeloDoBloco,
     setDebrunsDoBloco,
     validarBloco,

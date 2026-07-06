@@ -2,6 +2,10 @@
  * Tipos TypeScript para o módulo de Distribuição de Tecido
  */
 
+export type CalculationMode = 'weight' | 'length'
+export type ResourceUnit = 'kg' | 'm'
+export type AverageUnit = 'g/peca' | 'm/peca'
+
 // ============================================
 // REQUEST TYPES
 // ============================================
@@ -9,6 +13,7 @@
 export interface DistribuicaoRequest {
   risco_corte_id: number
   kg_disponivel: number
+  calculation_mode?: CalculationMode
   demanda_tamanhos: Record<string, number> // Ex: { "2": 100, "4": 150, "6": 120 }
   incluir_redistribuicao_sobra?: boolean
 }
@@ -16,6 +21,7 @@ export interface DistribuicaoRequest {
 export interface DistribuicaoMultiplaItemRequest {
   nome: string
   kg_disponivel: number
+  calculation_mode?: CalculationMode
   demanda_tamanhos: Record<string, number>
 }
 
@@ -30,6 +36,8 @@ export interface DistribuicaoMultiplaRequest {
 // ============================================
 
 export interface RiscoUtilizado {
+  calculation_mode?: CalculationMode
+  resource_unit?: ResourceUnit
   numero_pagina: number
   tamanhos_na_pagina: Record<string, number> // Ex: { "2": 1, "4": 2 }
   eh_distribuicao_dupla: boolean
@@ -43,6 +51,8 @@ export interface RiscoUtilizado {
 }
 
 export interface DistribuicaoResumoConsolidado {
+  calculation_mode?: CalculationMode
+  resource_unit?: ResourceUnit
   producao_total: Record<string, number>
   producao_plano_corte_total: Record<string, number>
   kg_gasto_total: number
@@ -52,6 +62,9 @@ export interface DistribuicaoResumoConsolidado {
 }
 
 export interface DistribuicaoVariante {
+  calculation_mode?: CalculationMode
+  resource_unit?: ResourceUnit
+  average_unit?: AverageUnit
   variant_kind: 'base' | 'surplus'
   display_order: number
   title: string
@@ -85,6 +98,14 @@ export interface DistribuicaoVariante {
 }
 
 export interface DistribuicaoResponse {
+  calculation_mode?: CalculationMode
+  resource_unit?: ResourceUnit
+  average_unit?: AverageUnit
+  available_resource_initial?: number
+  adjusted_resource?: number
+  used_resource?: number
+  remaining_resource?: number
+  average_piece_consumption?: number
   viavel: boolean
   kg_disponivel_inicial: number
   perda_tecido: number
@@ -140,6 +161,10 @@ export interface DistribuicaoMultiplaResponse {
 export interface RiscoCorteOption {
   id: number
   nome: string
+  calculation_mode?: CalculationMode
+  resource_unit?: ResourceUnit
+  average_unit?: AverageUnit
+  average_piece_consumption?: number
   gramatura_metro: number
   peso_medio_gramas_peca: number
   paginas_count: number
@@ -195,6 +220,8 @@ export interface DistribuicaoWizardState {
 // ============================================
 
 export interface RiscoDetalhadoHistorico {
+  calculation_mode?: CalculationMode
+  resource_unit?: ResourceUnit
   numero_pagina: number
   quantidade_chapas: number
   tamanhos_str: string // Ex: "P (2x), M (1x)"
@@ -205,6 +232,9 @@ export interface RiscoDetalhadoHistorico {
 }
 
 export interface DistribuicaoHistoricoCreate {
+  calculation_mode?: CalculationMode
+  resource_unit?: ResourceUnit
+  average_unit?: AverageUnit
   risco_corte_id: number
   nome_arquivo_risco: string
   kg_disponivel_inicial: number
@@ -233,6 +263,9 @@ export interface DistribuicaoHistoricoCreate {
 }
 
 export interface DistribuicaoHistoricoResponse {
+  calculation_mode?: CalculationMode
+  resource_unit?: ResourceUnit
+  average_unit?: AverageUnit
   id: number
   risco_corte_id: number
   nome_arquivo_risco: string
@@ -263,6 +296,8 @@ export interface DistribuicaoHistoricoResponse {
 }
 
 export interface DistribuicaoHistoricoListItem {
+  calculation_mode?: CalculationMode
+  resource_unit?: ResourceUnit
   id: number
   risco_corte_id: number
   nome_arquivo_risco: string

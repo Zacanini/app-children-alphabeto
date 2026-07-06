@@ -439,10 +439,26 @@
 /* Info Box */
 .info-box {
   background-color: #e7f3ff;
+  color: #333;
   padding: 1.5rem;
   border-radius: 8px;
   border-left: 4px solid var(--primary-color);
   margin: 1.5rem 0;
+}
+
+[data-theme="dark"] .info-box {
+  background-color: var(--card-bg);
+  color: var(--text-color);
+}
+
+[data-theme="dark"] .info-box p {
+  color: var(--text-color);
+}
+
+.info-box-compact {
+  padding: 0.75rem 1rem;
+  margin: 0.75rem 0;
+  font-size: 0.9rem;
 }
 
 .info-box p {

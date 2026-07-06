@@ -54,8 +54,9 @@ export function useRiskPicker() {
     return riscosDisponiveis.filter((risco) => {
       const campos = [
         risco.nome,
+        risco.calculation_mode === 'length' ? 'meia malha metros m' : 'tecido kg gramatura',
         `${risco.gramatura_metro}`,
-        `${risco.peso_medio_gramas_peca}`,
+        `${risco.average_piece_consumption ?? risco.peso_medio_gramas_peca}`,
         `${risco.paginas_count}`,
         risco.tem_distribuicao_dupla ? 'dupla' : 'simples'
       ]

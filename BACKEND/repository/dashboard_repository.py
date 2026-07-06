@@ -28,8 +28,10 @@ class DashboardRepository:
                     (SELECT COUNT(*) FROM risk_cut) AS risk_cut_total,
                     (SELECT COUNT(*) FROM distribution_run) AS distribution_run_total,
                     (SELECT COUNT(*) FROM debrum_run) AS debrum_run_total,
-                    ROUND(COALESCE((SELECT SUM(used_kg) FROM distribution_run), 0), 3) AS used_kg_total,
-                    ROUND(COALESCE((SELECT SUM(remaining_kg) FROM distribution_run), 0), 3) AS remaining_kg_total,
+                    ROUND(COALESCE((SELECT SUM(used_kg) FROM distribution_run WHERE COALESCE(calculation_mode, 'weight') != 'length'), 0), 3) AS used_kg_total,
+                    ROUND(COALESCE((SELECT SUM(remaining_kg) FROM distribution_run WHERE COALESCE(calculation_mode, 'weight') != 'length'), 0), 3) AS remaining_kg_total,
+                    ROUND(COALESCE((SELECT SUM(used_kg) FROM distribution_run WHERE calculation_mode = 'length'), 0), 3) AS used_m_total,
+                    ROUND(COALESCE((SELECT SUM(remaining_kg) FROM distribution_run WHERE calculation_mode = 'length'), 0), 3) AS remaining_m_total,
                     ROUND(COALESCE((SELECT AVG(utilization_percent) FROM distribution_run), 0), 2) AS average_utilization_percent,
                     (
                         SELECT COUNT(*)

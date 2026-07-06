@@ -4,6 +4,8 @@ export interface DashboardTotalsResponse {
   debrum_run_total: number
   used_kg_total: number
   remaining_kg_total: number
+  used_m_total: number
+  remaining_m_total: number
   average_utilization_percent: number
   pending_risks_without_distribution: number
   pending_distributions_without_debrum: number

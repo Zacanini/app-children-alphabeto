@@ -14,6 +14,7 @@ import type { DebrumBlocoConfig } from '../../types/debrum.types'
 
 /** Modo de gramatura dentro de um bloco (replica o toggle existente). */
 export type GramaturaMode = 'same' | 'different'
+export type CalculationMode = 'weight' | 'length'
 
 /**
  * Um bloco de gramatura corresponde a 1 "cor" na operação multi-cor.
@@ -30,6 +31,7 @@ export type GramaturaMode = 'same' | 'different'
 export interface BlocoGramatura {
   id: string
   nome: string
+  calculationMode: CalculationMode
   gramaturaMode: GramaturaMode
   gramaturaInput: string
   gramaturasPorModelo: Record<string, string>
@@ -73,6 +75,7 @@ export function criarBlocoGramaturaVazio(): BlocoGramatura {
   return {
     id: gerarIdLocal(),
     nome: '',
+    calculationMode: 'weight',
     gramaturaMode: 'same',
     gramaturaInput: '',
     gramaturasPorModelo: {}

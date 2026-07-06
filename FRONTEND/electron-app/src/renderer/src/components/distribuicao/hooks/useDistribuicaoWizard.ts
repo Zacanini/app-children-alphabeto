@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo } from 'react'
 import { useDistribuicao } from '../../../contexts/DistribuicaoContext'
-import { calcularTaraPorRolo } from '../utils'
+import { calcularTaraMeiaMalhaPorRolo, calcularTaraPorRolo } from '../utils'
 
 export function useDistribuicaoWizard() {
   const {
@@ -89,9 +89,11 @@ export function useDistribuicaoWizard() {
       return false
     }
 
-    const taraPorRolo = riscoSelecionado?.gramatura_metro
-      ? calcularTaraPorRolo(riscoSelecionado.gramatura_metro)
-      : 1
+    const taraPorRolo = riscoSelecionado?.calculation_mode === 'length'
+      ? calcularTaraMeiaMalhaPorRolo()
+      : riscoSelecionado?.gramatura_metro
+        ? calcularTaraPorRolo(riscoSelecionado.gramatura_metro)
+        : 1
     const kgAposTara = kg - rollQty * taraPorRolo
     return kgAposTara > 0
   }, [blocosDistribuicao, riscoSelecionado])

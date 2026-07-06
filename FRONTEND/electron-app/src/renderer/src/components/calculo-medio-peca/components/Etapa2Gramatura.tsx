@@ -25,6 +25,7 @@ export function Etapa2Gramatura({ gramaturaHook }: Etapa2GramaturaProps): React.
     adicionarBloco,
     removerBloco,
     setNomeDoBloco,
+    setCalculationModeDoBloco,
     setGramaturaModeDoBloco,
     setGramaturaInputDoBloco,
     setGramaturaDeModeloDoBloco,
@@ -68,6 +69,7 @@ export function Etapa2Gramatura({ gramaturaHook }: Etapa2GramaturaProps): React.
             temMultiplosModelos={temMultiplosModelos}
             modelosDetectados={modelosDetectados}
             isValido={validarBloco(bloco)}
+            onAlterarCalculationMode={modo => setCalculationModeDoBloco(bloco.id, modo)}
             onAlterarNome={valor => setNomeDoBloco(bloco.id, valor)}
             onAlterarModo={modo => setGramaturaModeDoBloco(bloco.id, modo)}
             onAlterarGramaturaInput={valor =>

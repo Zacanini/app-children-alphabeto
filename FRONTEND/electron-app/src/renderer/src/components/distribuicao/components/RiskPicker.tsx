@@ -49,6 +49,12 @@ export function RiskPicker({
     'Os dados agora ficam separados por contexto: identificação no topo e métricas em chips logo abaixo.',
 }: RiskPickerProps): React.JSX.Element {
   const emptySubtitleText = emptySubtitle ?? `${riscosDisponiveis.length} riscos disponíveis`
+  const getRiskModeLabel = (risco: RiscoCorteOption): string =>
+    risco.calculation_mode === 'length' ? 'Meia Malha' : 'Tecido'
+  const getAverageLabel = (risco: RiscoCorteOption): string =>
+    risco.calculation_mode === 'length'
+      ? `${(risco.average_piece_consumption ?? risco.peso_medio_gramas_peca).toFixed(3)} m/peça`
+      : `${risco.peso_medio_gramas_peca} g/peça`
 
   return (
     <div className="form-group">
@@ -73,8 +79,11 @@ export function RiskPicker({
                 <strong className="risk-picker-title">{riscoSelecionadoResumo.arquivo}</strong>
                 <span className="risk-picker-subtitle">{riscoSelecionadoResumo.referencia || 'Sem referência complementar'}</span>
                 <div className="risk-picker-meta">
-                  <span className="risk-chip">{riscoSelecionado.gramatura_metro} g/m</span>
-                  <span className="risk-chip">{riscoSelecionado.peso_medio_gramas_peca} g/peça</span>
+                  <span className="risk-chip">{getRiskModeLabel(riscoSelecionado)}</span>
+                  {riscoSelecionado.calculation_mode !== 'length' && (
+                    <span className="risk-chip">{riscoSelecionado.gramatura_metro} g/m</span>
+                  )}
+                  <span className="risk-chip">{getAverageLabel(riscoSelecionado)}</span>
                   <span className="risk-chip">{riscoSelecionado.paginas_count} páginas</span>
                   {riscoSelecionado.tem_distribuicao_dupla && <span className="risk-chip accent">Dupla</span>}
                 </div>
@@ -133,8 +142,11 @@ export function RiskPicker({
                       </div>
                       <span className="risk-option-subtitle">{identificacao.referencia || 'Sem referência complementar'}</span>
                       <div className="risk-option-meta">
-                        <span className="risk-chip">{risco.gramatura_metro} g/m</span>
-                        <span className="risk-chip">{risco.peso_medio_gramas_peca} g/peça</span>
+                        <span className="risk-chip">{getRiskModeLabel(risco)}</span>
+                        {risco.calculation_mode !== 'length' && (
+                          <span className="risk-chip">{risco.gramatura_metro} g/m</span>
+                        )}
+                        <span className="risk-chip">{getAverageLabel(risco)}</span>
                         <span className="risk-chip">{risco.paginas_count} páginas</span>
                         {risco.tem_distribuicao_dupla && <span className="risk-chip accent">Distribuição dupla</span>}
                       </div>
@@ -156,3 +168,4 @@ export function RiskPicker({
     </div>
   )
 }
+

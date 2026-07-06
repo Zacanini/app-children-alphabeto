@@ -62,6 +62,7 @@ const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
 })
 
 const formatKg = (value: number): string => `${decimalFormatter.format(value)} kg`
+const formatMeters = (value: number): string => `${decimalFormatter.format(value)} m`
 const formatPercent = (value: number): string => `${decimalFormatter.format(value)}%`
 const formatPieces = (value: number): string => `${numberFormatter.format(value)} pçs`
 const formatDateTime = (value: string): string => dateFormatter.format(new Date(value))
@@ -235,13 +236,19 @@ function DashboardHome({ onNavigate }: DashboardHomeProps): React.JSX.Element {
               tone="warning"
             />
             <DashboardMetricCard
-              label="Consumo total"
+              label="Consumo em kg"
               value={formatKg(summary.totals.used_kg_total)}
               helper={`${summary.totals.distinct_fabric_count} tecidos distintos · ${summary.totals.missing_fabric_name_count} sem nome`}
               tone="success"
             />
             <DashboardMetricCard
-              label="Sobra total"
+              label="Consumo em metros"
+              value={formatMeters(summary.totals.used_m_total ?? 0)}
+              helper={`${formatMeters(summary.totals.remaining_m_total ?? 0)} de sobra em Meia Malha`}
+              tone="info"
+            />
+            <DashboardMetricCard
+              label="Sobra em kg"
               value={formatKg(summary.totals.remaining_kg_total)}
               helper="Tecido ainda não convertido em corte"
               tone="warning"

@@ -18,6 +18,7 @@ Date: 2026-01-04
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 import math
+from services.consumption_policy import get_consumption_policy
 
 
 def _arredondar_chapas(valor: float) -> int:
@@ -59,7 +60,8 @@ class AlocadorRiscos:
     def __init__(self, gramatura_peca: float, kg_disponivel: float,
                  gramatura_por_tamanho: Optional[Dict[int, float]] = None,
                  gramatura_metro: float = 0.0,
-                 usar_kg_por_pagina: bool = False):
+                 usar_kg_por_pagina: bool = False,
+                 calculation_mode: str = "weight"):
         """
         Inicializa o alocador.
 
@@ -75,6 +77,8 @@ class AlocadorRiscos:
         self.gramatura_por_tamanho = gramatura_por_tamanho or {}
         self.gramatura_metro = gramatura_metro
         self.usar_kg_por_pagina = usar_kg_por_pagina
+        self.calculation_mode = calculation_mode or "weight"
+        self.consumption_policy = get_consumption_policy(self.calculation_mode)
         self._kg_gasto_acumulado = 0.0  # Rastreia kg gasto durante alocação
         self._debug = True  # Ativar logs de debug
     
@@ -106,6 +110,8 @@ class AlocadorRiscos:
     
     def _calcular_kg(self, num_pecas: int) -> float:
         """Calcula kg para um número de peças (usando média como fallback)."""
+        if self.calculation_mode == "length":
+            return num_pecas * self.gramatura_peca
         return (num_pecas * self.gramatura_peca) / 1000
     
     def _calcular_kg_composicao(self, producao: Dict[int, int]) -> float:
@@ -154,13 +160,11 @@ class AlocadorRiscos:
     def _calcular_kg_pagina(self, chapas: int, comprimento_bruto: float) -> float:
         """Calcula kg pela folha inteira: chapas × (ceil(comp)+3)/100 × gram_metro / 1000.
         Usado quando PDF tem páginas duplas (comprimento compartilhado entre tamanhos)."""
-        comprimento_arred = math.ceil(comprimento_bruto) + 3
-        return chapas * (comprimento_arred / 100) * self.gramatura_metro / 1000
+        return self.consumption_policy.sheet_consumption(chapas, comprimento_bruto, self.gramatura_metro)
 
     def _chapas_que_cabem_no_kg_pagina(self, comprimento_bruto: float) -> int:
         """Quantas chapas cabem no kg restante usando cálculo por página inteira."""
-        comprimento_arred = math.ceil(comprimento_bruto) + 3
-        kg_por_chapa = (comprimento_arred / 100) * self.gramatura_metro / 1000
+        kg_por_chapa = self.consumption_policy.sheet_consumption(1, comprimento_bruto, self.gramatura_metro)
         if kg_por_chapa <= 0:
             return 0
         return int(self._kg_restante() / kg_por_chapa)

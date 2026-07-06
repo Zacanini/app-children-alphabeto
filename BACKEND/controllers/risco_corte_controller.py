@@ -18,13 +18,15 @@ from services.risco_corte_service import RiscoCorteService, get_risco_corte_serv
 from middlewares.auth_middleware import get_current_user
 from models.user import TokenData
 from pydantic import BaseModel, Field
+from typing import Literal
 
 
 # Request models
 class CalcularPesoMedioRequest(BaseModel):
     """Request para cálculo de peso médio"""
     nome_arquivo: str = Field(..., min_length=1, max_length=255, description="Nome do arquivo PDF")
-    gramatura_metro: float = Field(..., gt=0, description="Gramatura do tecido em g/m")
+    gramatura_metro: float = Field(default=0.0, ge=0, description="Gramatura do tecido em g/m")
+    calculation_mode: Literal["weight", "length"] = Field(default="weight", description="weight = Tecido, length = Meia Malha")
     medidas_por_pagina: List[MedidaPagina] = Field(..., min_length=1, description="Medidas extraídas do PDF")
     pdf_base64: str | None = Field(
         default=None,
@@ -60,7 +62,8 @@ class CalcularPesoMedioRequest(BaseModel):
 class CalcularPesoMedioMultiplosRequest(BaseModel):
     """Request para cálculo de peso médio de múltiplos modelos"""
     nome_arquivo: str = Field(..., min_length=1, max_length=255, description="Nome do arquivo PDF original")
-    gramatura_metro: float = Field(..., gt=0, description="Gramatura do tecido em g/m (fallback global)")
+    gramatura_metro: float = Field(default=0.0, ge=0, description="Gramatura do tecido em g/m (fallback global)")
+    calculation_mode: Literal["weight", "length"] = Field(default="weight", description="weight = Tecido, length = Meia Malha")
     modelos: List[ModeloGrupo] = Field(..., min_length=1, description="Lista de grupos de modelos com suas medidas")
     pdf_base64: str | None = Field(
         default=None,
@@ -139,7 +142,8 @@ async def calcular_peso_medio(
             gramatura_adicional_g_peca=request.gramatura_adicional_g_peca or 0.0,
             paginas_excluidas_lista=request.paginas_excluidas_lista,
             paginas_originais_mantidas=request.paginas_originais_mantidas,
-            total_paginas_original=request.total_paginas_original
+            total_paginas_original=request.total_paginas_original,
+            calculation_mode=request.calculation_mode,
         )
         return resultado
 
@@ -194,7 +198,8 @@ async def calcular_peso_medio_multiplos_modelos(
             gramatura_adicional_g_peca=request.gramatura_adicional_g_peca or 0.0,
             paginas_excluidas_lista=request.paginas_excluidas_lista,
             paginas_originais_mantidas=request.paginas_originais_mantidas,
-            total_paginas_original=request.total_paginas_original
+            total_paginas_original=request.total_paginas_original,
+            calculation_mode=request.calculation_mode,
         )
         return resultado
     
