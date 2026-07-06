@@ -79,6 +79,7 @@ class AlocadorRiscos:
         self.usar_kg_por_pagina = usar_kg_por_pagina
         self.calculation_mode = calculation_mode or "weight"
         self.consumption_policy = get_consumption_policy(self.calculation_mode)
+        self._unit = self.consumption_policy.resource_unit  # 'kg' ou 'm' (apenas para logs)
         self._kg_gasto_acumulado = 0.0  # Rastreia kg gasto durante alocação
         self._debug = True  # Ativar logs de debug
     
@@ -249,7 +250,7 @@ class AlocadorRiscos:
             chapas_que_cabem = self._chapas_que_cabem_no_kg_composicao(pagina.tamanhos_pecas_por_chapa)
         chapas_a_cortar = min(chapas_desejadas, chapas_que_cabem)
 
-        self._log(f"Página {pagina.numero} (dupla): limite kg -> chapas_que_cabem={chapas_que_cabem}, "
+        self._log(f"Página {pagina.numero} (dupla): limite {self._unit} -> chapas_que_cabem={chapas_que_cabem}, "
                   f"chapas_a_cortar={chapas_a_cortar}")
 
         if chapas_a_cortar <= 0:
@@ -281,7 +282,7 @@ class AlocadorRiscos:
         self._kg_gasto_acumulado += kg
 
         self._log(f"Página {pagina.numero} (dupla): {chapas_a_cortar} chapas, "
-                  f"produz {producao}, kg={kg:.2f}, kg_acumulado={self._kg_gasto_acumulado:.2f}")
+                  f"produz {producao}, gasto={kg:.2f} {self._unit}, acumulado={self._kg_gasto_acumulado:.2f} {self._unit}")
 
         return ResultadoAlocacao(
             numero_pagina=pagina.numero,
@@ -343,7 +344,7 @@ class AlocadorRiscos:
                   f"chapas_a_cortar={chapas_a_cortar}")
         
         if chapas_a_cortar <= 0:
-            self._log(f"Página {pagina.numero} (simples, tam {tamanho}): sem kg disponível, pulando")
+            self._log(f"Página {pagina.numero} (simples, tam {tamanho}): sem {self._unit} disponível, pulando")
             return None
         
         # Produção física
@@ -381,7 +382,7 @@ class AlocadorRiscos:
         
         self._log(f"Página {pagina.numero} (simples, tam {tamanho}): {chapas_a_cortar} chapas, "
                   f"produz {producao_fisica}, excesso={excesso}, absorvido={excesso_absorvido}, "
-                  f"kg={kg:.2f}, kg_acumulado={self._kg_gasto_acumulado:.2f}")
+                  f"gasto={kg:.2f} {self._unit}, acumulado={self._kg_gasto_acumulado:.2f} {self._unit}")
         
         return ResultadoAlocacao(
             numero_pagina=pagina.numero,
@@ -467,7 +468,7 @@ class AlocadorRiscos:
         self._log(f"=== INICIANDO ALOCAÇÃO ===")
         self._log(f"Quotas: {quotas}")
         self._log(f"Páginas: {len(paginas)}")
-        self._log(f"Kg disponível: {self.kg_disponivel:.2f}")
+        self._log(f"Recurso disponível: {self.kg_disponivel:.2f} {self._unit}")
         
         # Resetar kg gasto acumulado
         self._kg_gasto_acumulado = 0.0
@@ -519,8 +520,8 @@ class AlocadorRiscos:
         self._log(f"Alocações: {len(alocacoes)}")
         self._log(f"Total chapas: {total_chapas}")
         self._log(f"Produção real: {producao_real} = {sum(producao_real.values())} peças")
-        self._log(f"Kg gasto: {kg_gasto:.2f}")
-        self._log(f"Kg viável: {kg_viavel}")
+        self._log(f"Recurso gasto: {kg_gasto:.2f} {self._unit}")
+        self._log(f"Recurso viável: {kg_viavel}")
         self._log(f"Saldo não alocado: {saldo_nao_alocado}")
         self._log(f"Excesso total: {excesso_total}")
         

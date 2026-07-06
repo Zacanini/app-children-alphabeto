@@ -685,8 +685,8 @@ class DistribuicaoService:
         
         print(f"[DEBUG] === GERANDO PLANO DE CORTE (Motor Inteligente) ===")
         print(f"[DEBUG] Quotas calculadas: {quotas}")
-        print(f"[DEBUG] Gramatura por peça (média): {gramatura_real_peca:.2f}g")
-        print(f"[DEBUG] Kg disponível: {kg_disponivel_ajustado:.2f}kg")
+        print(f"[DEBUG] Media por peça: {gramatura_real_peca:.4f} {policy.average_unit}")
+        print(f"[DEBUG] Recurso disponível: {kg_disponivel_ajustado:.2f} {policy.resource_unit}")
         
         # Obter gramatura por tamanho — apenas informacional no fluxo unificado
         gram_por_tam: Dict[int, float] = {}
@@ -791,8 +791,8 @@ class DistribuicaoService:
         print(f"[DEBUG] Riscos gerados: {len(riscos_utilizados)}")
         print(f"[DEBUG] Total de chapas: {total_chapas}")
         print(f"[DEBUG] Produção real: {producao_real} = {total_pecas_produzidas} peças")
-        print(f"[DEBUG] Kg gasto: {kg_gasto_teorico:.2f}")
-        print(f"[DEBUG] Kg disponível: {kg_disponivel_ajustado:.2f}")
+        print(f"[DEBUG] Recurso gasto: {kg_gasto_teorico:.2f} {policy.resource_unit}")
+        print(f"[DEBUG] Recurso disponível: {kg_disponivel_ajustado:.2f} {policy.resource_unit}")
         
         # Retornar resultado com as quotas proporcionais exatas
         plano_corte_aproximado = total_distribuido < total_desejado
@@ -1448,7 +1448,7 @@ class DistribuicaoService:
                 policy.calculation_mode,
             )
             if media_real_gramatura is not None:
-                print(f"[DEBUG] Média real gramatura: {media_real_gramatura} g/peça")
+                print(f"[DEBUG] Média real: {media_real_gramatura} {policy.average_unit}")
                 gramatura_real = media_real_gramatura
 
         base_response = DistribuicaoResponse(
@@ -1473,7 +1473,7 @@ class DistribuicaoService:
             total_chapas=resultado['total_chapas'],
             risco_corte_id=request.risco_corte_id,
             nome_risco=risco.nome_arquivo,
-            gramatura_metro=risco.gramatura_metro,
+            gramatura_metro=risco.gramatura_metro or None,
             houve_ajuste=houve_ajuste,
             tipo_ajuste=tipo_ajuste,
             gramatura_peca_inicial=risco.peso_medio_gramas_peca,
@@ -1647,7 +1647,7 @@ class DistribuicaoService:
             total_chapas=total_chapas_total,
             risco_corte_id=request.risco_corte_id,
             nome_risco=risco.nome_arquivo,
-            gramatura_metro=risco.gramatura_metro,
+            gramatura_metro=risco.gramatura_metro or None,
             houve_ajuste=True,
             tipo_ajuste='redistribuicao_sobra',
             gramatura_peca_inicial=base_response.gramatura_peca_inicial,

@@ -46,7 +46,7 @@ export function DemandaBlocoCard({
         </div>
 
         <div className="demanda-bloco-resumo">
-          <span>{kgLiquido.toFixed(2)} {resourceUnit} l�quidos</span>
+          <span>{kgLiquido.toFixed(2)} {resourceUnit} líquidos</span>
           <span>{rollNumero} rolo{rollNumero === 1 ? '' : 's'}</span>
           <span>{totalDemanda.toLocaleString('pt-BR')} peças</span>
         </div>

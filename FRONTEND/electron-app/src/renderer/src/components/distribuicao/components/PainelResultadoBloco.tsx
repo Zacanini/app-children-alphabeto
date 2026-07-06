@@ -24,6 +24,12 @@ export function PainelResultadoBloco({
   const [collapsedPlanoCorte, setCollapsedPlanoCorte] = useState(true)
   const consolidado = resultado.consolidado_final
 
+  const isLength = resultado.calculation_mode === 'length'
+  const unit = resultado.resource_unit ?? (isLength ? 'm' : 'kg')
+  const unitLabel = isLength ? 'Metros' : 'Kg'
+  const avgUnit = isLength ? 'm/peça' : 'g/peça'
+  const formatarMedia = (valor: number): string => (isLength ? valor.toFixed(4) : valor.toFixed(1))
+
   useEffect(() => {
     setActiveVariantIndex(0)
     setCollapsedPlanoCorte(true)
@@ -89,7 +95,11 @@ export function PainelResultadoBloco({
   const podeRedistribuirSobra = resultado.kg_sobrando > 0 && !resultado.has_surplus_variant
   const mediaReferenciaSobra = resultado.media_real_gramatura ?? resultado.gramatura_peca_real
   const estimativaPecasSobra = mediaReferenciaSobra
-    ? Math.floor((resultado.kg_sobrando * 1000) / mediaReferenciaSobra)
+    ? Math.floor(
+        isLength
+          ? resultado.kg_sobrando / mediaReferenciaSobra
+          : (resultado.kg_sobrando * 1000) / mediaReferenciaSobra
+      )
     : null
 
   const estadoVisual = (() => {
@@ -125,12 +135,12 @@ export function PainelResultadoBloco({
               </span>
             </div>
             <div className="resumo-item resumo-item-destaque">
-              <span className="resumo-label">Kg Gasto Total:</span>
-              <span className="resumo-value highlight">{consolidado.kg_gasto_total.toFixed(2)} kg</span>
+              <span className="resumo-label">{unitLabel} Gasto Total:</span>
+              <span className="resumo-value highlight">{consolidado.kg_gasto_total.toFixed(2)} {unit}</span>
             </div>
             <div className="resumo-item">
-              <span className="resumo-label">Kg Sobrando Final:</span>
-              <span className="resumo-value">{consolidado.kg_sobrando_total.toFixed(2)} kg</span>
+              <span className="resumo-label">{unitLabel} Sobrando Final:</span>
+              <span className="resumo-value">{consolidado.kg_sobrando_total.toFixed(2)} {unit}</span>
             </div>
             <div className="resumo-item">
               <span className="resumo-label">Folhas Totais:</span>
@@ -207,8 +217,8 @@ export function PainelResultadoBloco({
             <h3>{varianteAtiva.viavel ? 'Tecido Suficiente' : 'Tecido Insuficiente — Redistribuição Aplicada'}</h3>
             <p style={{ margin: '0.25rem 0' }}>
               <strong>{totalPlanoCorte.toLocaleString('pt-BR')}</strong> peças no plano
-              {' · '}<strong>{varianteAtiva.kg_gasto.toFixed(2)}</strong> kg gastos
-              {' · '}<strong>{varianteAtiva.kg_sobrando.toFixed(2)}</strong> kg sobrando
+              {' · '}<strong>{varianteAtiva.kg_gasto.toFixed(2)}</strong> {unit} gastos
+              {' · '}<strong>{varianteAtiva.kg_sobrando.toFixed(2)}</strong> {unit} sobrando
               {' · '}{percentualUtilizado}% utilização
             </p>
             <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.5rem' }}>
@@ -250,8 +260,8 @@ export function PainelResultadoBloco({
             <h4>{resultado.viavel ? 'Redistribuir a sobra de tecido' : 'Reaproveitar saldo restante'}</h4>
             <p>
               {resultado.viavel
-                ? <>A distribuição base deixou <strong>{resultado.kg_sobrando.toFixed(2)} kg</strong> disponíveis.</>
-                : <>Mesmo após a redistribuição proporcional, restaram <strong>{resultado.kg_sobrando.toFixed(2)} kg</strong> de tecido.</>}
+                ? <>A distribuição base deixou <strong>{resultado.kg_sobrando.toFixed(2)} {unit}</strong> disponíveis.</>
+                : <>Mesmo após a redistribuição proporcional, restaram <strong>{resultado.kg_sobrando.toFixed(2)} {unit}</strong> de tecido.</>}
               {estimativaPecasSobra != null && estimativaPecasSobra > 0 && (
                 <>
                   {' '}Pela média ponderada atual, isso equivale a cerca de <strong>{estimativaPecasSobra}</strong> peças extras,
@@ -292,7 +302,7 @@ export function PainelResultadoBloco({
             >
               {variante.title}
               <span style={{ display: 'block', fontSize: '0.75rem', fontWeight: 400, color: 'var(--text-secondary, #6c757d)' }}>
-                {Object.values(variante.producao_plano_corte).reduce((s, v) => s + v, 0)} peças no plano · {variante.kg_gasto.toFixed(2)} kg
+                {Object.values(variante.producao_plano_corte).reduce((s, v) => s + v, 0)} peças no plano · {variante.kg_gasto.toFixed(2)} {unit}
               </span>
             </button>
           ))}
@@ -407,26 +417,26 @@ export function PainelResultadoBloco({
         <h4>Resumo de Consumo</h4>
         <div className="resumo-grid">
           <div className="resumo-item">
-            <span className="resumo-label">Kg Disponível Inicial:</span>
-            <span className="resumo-value">{varianteAtiva.kg_disponivel_inicial.toFixed(2)} kg</span>
+            <span className="resumo-label">{unitLabel} Disponível Inicial:</span>
+            <span className="resumo-value">{varianteAtiva.kg_disponivel_inicial.toFixed(2)} {unit}</span>
           </div>
           {taraCalculada > 0 && (
             <div className="resumo-item">
               <span className="resumo-label">Tara ({parseInt(rollQuantity || '0')} rolos):</span>
-              <span className="resumo-value">{taraCalculada.toFixed(2)} kg</span>
+              <span className="resumo-value">{taraCalculada.toFixed(2)} {unit}</span>
             </div>
           )}
           <div className="resumo-item">
-            <span className="resumo-label">Kg Ajustado (após tara):</span>
-            <span className="resumo-value">{varianteAtiva.kg_ajustado.toFixed(2)} kg</span>
+            <span className="resumo-label">{unitLabel} Ajustado (após tara):</span>
+            <span className="resumo-value">{varianteAtiva.kg_ajustado.toFixed(2)} {unit}</span>
           </div>
           <div className="resumo-item">
-            <span className="resumo-label">Kg Gasto:</span>
-            <span className="resumo-value highlight">{varianteAtiva.kg_gasto.toFixed(2)} kg</span>
+            <span className="resumo-label">{unitLabel} Gasto:</span>
+            <span className="resumo-value highlight">{varianteAtiva.kg_gasto.toFixed(2)} {unit}</span>
           </div>
           <div className="resumo-item">
-            <span className="resumo-label">Kg Sobrando:</span>
-            <span className="resumo-value">{varianteAtiva.kg_sobrando.toFixed(2)} kg</span>
+            <span className="resumo-label">{unitLabel} Sobrando:</span>
+            <span className="resumo-value">{varianteAtiva.kg_sobrando.toFixed(2)} {unit}</span>
           </div>
           <div className="resumo-item">
             <span className="resumo-label">Folhas:</span>
@@ -445,7 +455,7 @@ export function PainelResultadoBloco({
           {varianteAtiva.gramatura_peca_real != null && (
             <div className="resumo-item resumo-item-destaque">
               <span className="resumo-label">Média ponderada (produção):</span>
-              <span className="resumo-value">{varianteAtiva.gramatura_peca_real.toFixed(1)} g/peça</span>
+              <span className="resumo-value">{formatarMedia(varianteAtiva.gramatura_peca_real)} {avgUnit}</span>
             </div>
           )}
           {varianteAtiva.pecas_possiveis_media != null && (
@@ -455,7 +465,7 @@ export function PainelResultadoBloco({
                 {varianteAtiva.pecas_possiveis_media.toLocaleString('pt-BR')} peças
                 {varianteAtiva.gramatura_peca_inicial && (
                   <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginLeft: '6px' }}>
-                    ({varianteAtiva.gramatura_peca_inicial}g/peça)
+                    ({varianteAtiva.gramatura_peca_inicial} {avgUnit})
                   </span>
                 )}
               </span>
@@ -473,12 +483,12 @@ export function PainelResultadoBloco({
           <div className="resumo-grid consumo-real-dupla-grid">
             <div className="resumo-item resumo-item-destaque">
               <span className="resumo-label">Consumo Total Real:</span>
-              <span className="resumo-value highlight">{varianteAtiva.consumo_total_real!.toFixed(2)} kg</span>
+              <span className="resumo-value highlight">{varianteAtiva.consumo_total_real!.toFixed(2)} {unit}</span>
             </div>
             {varianteAtiva.media_real_gramatura != null && (
               <div className="resumo-item resumo-item-destaque">
                 <span className="resumo-label">Média Real (ponderada):</span>
-                <span className="resumo-value">{varianteAtiva.media_real_gramatura.toFixed(1)} g/peça</span>
+                <span className="resumo-value">{formatarMedia(varianteAtiva.media_real_gramatura)} {avgUnit}</span>
               </div>
             )}
             <div className="resumo-item">
@@ -553,7 +563,7 @@ export function PainelResultadoBloco({
                       <span className="stat-valor">{risco.quantidade_chapas}</span>
                     </div>
                     <div className="stat-pill">
-                      <span className="stat-label">Kg Utilizado</span>
+                      <span className="stat-label">{unitLabel} Utilizado</span>
                       <span className="stat-valor">{risco.kg_utilizado.toFixed(2)}</span>
                     </div>
                   </div>
