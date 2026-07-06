@@ -89,6 +89,7 @@ class DashboardService:
             risk_cut_id=item['risk_cut_id'],
             file_name=item['file_name'],
             average_piece_weight_g=item['average_piece_weight_g'],
+            calculation_mode=item['calculation_mode'] if item.get('calculation_mode') in ('weight', 'length') else 'weight',
             total_pages=item['total_pages'],
             multi_size_pages=item['multi_size_pages'],
             has_distribution=bool(item['has_distribution']),

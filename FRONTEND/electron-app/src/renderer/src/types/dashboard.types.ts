@@ -52,6 +52,7 @@ export interface DashboardRecentRisk {
   risk_cut_id: number
   file_name: string
   average_piece_weight_g: number
+  calculation_mode?: 'weight' | 'length'
   total_pages: number
   multi_size_pages: number
   has_distribution: boolean

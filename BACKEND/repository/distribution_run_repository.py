@@ -533,6 +533,12 @@ class DistributionRunRepository:
         return 'weight'
 
     @staticmethod
+    def _normalizar_calculation_mode(row: sqlite3.Row) -> str:
+        """Normaliza valores legados da coluna ('page', 'media') para o contrato atual."""
+        valor = row['calculation_mode'] if 'calculation_mode' in row.keys() else 'weight'
+        return valor if valor in ('weight', 'length') else 'weight'
+
+    @staticmethod
     def _mapear_metodo_calculo(calculation_mode: Optional[str], tem_pagina_dupla: bool) -> Optional[str]:
         if calculation_mode == 'length':
             return 'consumo_folha'
@@ -752,8 +758,8 @@ class DistributionRunRepository:
             kg_disponivel_inicial=row['available_kg_initial'],
             kg_gasto=row['used_kg'],
             kg_sobrando=row['remaining_kg'],
-            calculation_mode=row['calculation_mode'] if 'calculation_mode' in row.keys() else 'weight',
-            resource_unit='m' if ('calculation_mode' in row.keys() and row['calculation_mode'] == 'length') else 'kg',
+            calculation_mode=self._normalizar_calculation_mode(row),
+            resource_unit='m' if self._normalizar_calculation_mode(row) == 'length' else 'kg',
             total_chapas=row['total_sheets'],
             viabilidade=bool(row['is_feasible']),
             percentual_utilizacao=row['utilization_percent'] or 0.0,
@@ -809,7 +815,7 @@ class DistributionRunRepository:
             media_real_gramatura = self._calcular_media_real_total(
                 row['used_kg'],
                 producao_plano_corte_tamanhos,
-                row['calculation_mode'] if 'calculation_mode' in row.keys() else 'weight',
+                self._normalizar_calculation_mode(row),
             )
             tem_pagina_dupla = any(bool(variant.tem_pagina_dupla) for variant in variantes_oficiais)
         else:
@@ -833,9 +839,9 @@ class DistributionRunRepository:
             kg_ajustado=row['adjusted_kg'],
             kg_gasto=row['used_kg'],
             kg_sobrando=row['remaining_kg'],
-            calculation_mode=row['calculation_mode'] if 'calculation_mode' in row.keys() else 'weight',
-            resource_unit='m' if ('calculation_mode' in row.keys() and row['calculation_mode'] == 'length') else 'kg',
-            average_unit='m/peca' if ('calculation_mode' in row.keys() and row['calculation_mode'] == 'length') else 'g/peca',
+            calculation_mode=self._normalizar_calculation_mode(row),
+            resource_unit='m' if self._normalizar_calculation_mode(row) == 'length' else 'kg',
+            average_unit='m/peca' if self._normalizar_calculation_mode(row) == 'length' else 'g/peca',
             total_chapas=row['total_sheets'],
             viabilidade=bool(row['is_feasible']),
             percentual_utilizacao=row['utilization_percent'] or 0.0,
@@ -1142,9 +1148,9 @@ class DistributionRunRepository:
             kg_ajustado=row['adjusted_kg'],
             kg_gasto=row['used_kg'],
             kg_sobrando=row['remaining_kg'],
-            calculation_mode=row['calculation_mode'] if 'calculation_mode' in row.keys() else 'weight',
-            resource_unit='m' if ('calculation_mode' in row.keys() and row['calculation_mode'] == 'length') else 'kg',
-            average_unit='m/peca' if ('calculation_mode' in row.keys() and row['calculation_mode'] == 'length') else 'g/peca',
+            calculation_mode=self._normalizar_calculation_mode(row),
+            resource_unit='m' if self._normalizar_calculation_mode(row) == 'length' else 'kg',
+            average_unit='m/peca' if self._normalizar_calculation_mode(row) == 'length' else 'g/peca',
             total_chapas=row['total_sheets'],
             viabilidade=bool(row['is_feasible']),
             percentual_utilizacao=row['utilization_percent'] or 0.0,

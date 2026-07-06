@@ -268,10 +268,11 @@ function HistoricoRiscos(): React.JSX.Element {
                 </th>
                 <th>ID</th>
                 <th>Arquivo</th>
+                <th>Tipo</th>
                 <th>Data</th>
                 <th>Gramatura (g/m)</th>
                 <th>Qtd Peças</th>
-                <th>Peso Médio (g)</th>
+                <th>Média/Peça</th>
                 <th>PDF</th>
                 <th>Ações</th>
               </tr>
@@ -288,10 +289,14 @@ function HistoricoRiscos(): React.JSX.Element {
                   </td>
                   <td>{risco.id}</td>
                   <td className="arquivo-cell">{risco.nome_arquivo}</td>
+                  <td>{risco.calculation_mode === 'length' ? 'Meia Malha' : 'Tecido'}</td>
                   <td>{formatarData(risco.data_criacao)}</td>
-                  <td>{risco.gramatura_metro}</td>
+                  <td>{risco.calculation_mode === 'length' ? '—' : risco.gramatura_metro}</td>
                   <td>{risco.quantidade_total_pecas}</td>
-                  <td className="peso-cell">{risco.peso_medio_gramas_peca}g</td>
+                  <td className="peso-cell">
+                    {risco.peso_medio_gramas_peca}
+                    {risco.calculation_mode === 'length' ? ' m' : 'g'}
+                  </td>
                   <td className="pdf-cell">
                     {risco.has_pdf ? (
                       <button
@@ -349,9 +354,17 @@ function HistoricoRiscos(): React.JSX.Element {
                     <span className="info-value">{formatarData(selectedRisco.data_criacao)}</span>
                   </div>
                   <div className="info-item">
-                    <span className="info-label">Gramatura:</span>
-                    <span className="info-value">{selectedRisco.gramatura_metro} g/m</span>
+                    <span className="info-label">Tipo:</span>
+                    <span className="info-value">
+                      {selectedRisco.calculation_mode === 'length' ? 'Meia Malha' : 'Tecido'}
+                    </span>
                   </div>
+                  {selectedRisco.calculation_mode !== 'length' && (
+                    <div className="info-item">
+                      <span className="info-label">Gramatura:</span>
+                      <span className="info-value">{selectedRisco.gramatura_metro} g/m</span>
+                    </div>
+                  )}
                   <div className="info-item">
                     <span className="info-label">Páginas:</span>
                     <span className="info-value">{selectedRisco.medidas_por_pagina.length}</span>
@@ -362,9 +375,17 @@ function HistoricoRiscos(): React.JSX.Element {
               {/* Resultado Destaque */}
               <section className="modal-section destaque">
                 <div className="resultado-principal">
-                  <h4>Peso Médio por Peça</h4>
-                  <div className="peso-grande">{selectedRisco.peso_medio_gramas_peca}g</div>
+                  <h4>
+                    {selectedRisco.calculation_mode === 'length'
+                      ? 'Consumo Médio por Peça'
+                      : 'Peso Médio por Peça'}
+                  </h4>
+                  <div className="peso-grande">
+                    {selectedRisco.peso_medio_gramas_peca}
+                    {selectedRisco.calculation_mode === 'length' ? ' m' : 'g'}
+                  </div>
                 </div>
+                {selectedRisco.calculation_mode !== 'length' && (
                 <div className="peso-breakdown-grid">
                   <div className="peso-breakdown-card">
                     <span>Roupa</span>
@@ -388,6 +409,7 @@ function HistoricoRiscos(): React.JSX.Element {
                     <small>Peso médio final utilizado nas contas</small>
                   </div>
                 </div>
+                )}
               </section>
 
               {/* Cálculos Intermediários */}

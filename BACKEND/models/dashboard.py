@@ -59,7 +59,8 @@ class DashboardFabricConsumptionItem(BaseModel):
 class DashboardRecentRisk(BaseModel):
     risk_cut_id: int
     file_name: str
-    average_piece_weight_g: int = Field(..., ge=0)
+    average_piece_weight_g: float = Field(..., ge=0)
+    calculation_mode: Literal['weight', 'length'] = 'weight'
     total_pages: int = Field(..., ge=0)
     multi_size_pages: int = Field(..., ge=0)
     has_distribution: bool

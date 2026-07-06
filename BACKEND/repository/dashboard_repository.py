@@ -184,6 +184,7 @@ class DashboardRepository:
                     rc.id AS risk_cut_id,
                     rc.file_name,
                     rc.average_piece_weight_g,
+                    rc.calculation_mode,
                     rc.created_at,
                     COUNT(rcp.id) AS total_pages,
                     COALESCE(SUM(CASE WHEN rcp.has_multi_size = 1 THEN 1 ELSE 0 END), 0) AS multi_size_pages,
@@ -192,7 +193,7 @@ class DashboardRepository:
                     ) THEN 1 ELSE 0 END AS has_distribution
                 FROM risk_cut rc
                 LEFT JOIN risk_cut_page rcp ON rcp.risk_cut_id = rc.id
-                GROUP BY rc.id, rc.file_name, rc.average_piece_weight_g, rc.created_at
+                GROUP BY rc.id, rc.file_name, rc.average_piece_weight_g, rc.calculation_mode, rc.created_at
                 ORDER BY rc.created_at DESC
                 LIMIT ?
                 """,

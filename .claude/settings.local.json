@@ -15,7 +15,11 @@
       "Bash(git rm *)",
       "Bash(grep -iE '\\\\.\\(pyc|exe|db\\)$|__pycache__')",
       "Bash(python -c ' *)",
-      "Bash(python \"C:\\\\Users\\\\laris\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-laris-matheus-app-children-alphabeto\\\\61b6554a-c887-4b2e-aa7c-3c27865e1985\\\\scratchpad\\\\fix_mojibake.py\")"
+      "Bash(python \"C:\\\\Users\\\\laris\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-laris-matheus-app-children-alphabeto\\\\61b6554a-c887-4b2e-aa7c-3c27865e1985\\\\scratchpad\\\\fix_mojibake.py\")",
+      "Bash(python -)",
+      "Bash(./venv/Scripts/python.exe -)",
+      "Bash(npm run *)",
+      "Bash(./venv/Scripts/python.exe -m pytest -q)"
     ]
   }
 }

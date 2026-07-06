@@ -83,6 +83,10 @@ class DistribuicaoService {
         nome: risco.nome_arquivo,
         gramatura_metro: risco.gramatura_metro,
         peso_medio_gramas_peca: risco.peso_medio_gramas_peca,
+        calculation_mode: risco.calculation_mode || 'weight',
+        resource_unit: risco.resource_unit,
+        average_unit: risco.average_unit,
+        average_piece_consumption: risco.average_piece_consumption,
         paginas_count: risco.total_paginas || 0,
         tem_distribuicao_dupla: risco.paginas_duplas?.length > 0 || false
       }))

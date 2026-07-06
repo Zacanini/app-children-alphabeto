@@ -367,7 +367,8 @@ function RecentRisksPanel({ risks }: { risks: DashboardRecentRisk[] }): React.JS
           <div>
             <strong>{risk.file_name}</strong>
             <span>
-              {risk.total_pages} páginas · {risk.multi_size_pages} multi-tamanho · {risk.average_piece_weight_g} g/peça
+              {risk.total_pages} páginas · {risk.multi_size_pages} multi-tamanho ·{' '}
+              {risk.average_piece_weight_g} {risk.calculation_mode === 'length' ? 'm/peça' : 'g/peça'}
             </span>
           </div>
           <div className="dashboard-list-meta">
