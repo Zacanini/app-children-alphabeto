@@ -50,7 +50,7 @@ export function RiskPicker({
 }: RiskPickerProps): React.JSX.Element {
   const emptySubtitleText = emptySubtitle ?? `${riscosDisponiveis.length} riscos disponíveis`
   const getRiskModeLabel = (risco: RiscoCorteOption): string =>
-    risco.calculation_mode === 'length' ? 'Meia Malha' : 'Tecido'
+    risco.calculation_mode === 'length' ? 'Tecido' : 'Malha'
   const getAverageLabel = (risco: RiscoCorteOption): string =>
     risco.calculation_mode === 'length'
       ? `${(risco.average_piece_consumption ?? risco.peso_medio_gramas_peca).toFixed(3)} m/peça`

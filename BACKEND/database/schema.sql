@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS risk_cut (
     total_weight_kg         REAL NOT NULL,          -- peso total do risco em kg
     total_pieces            INTEGER NOT NULL,       -- total de pecas no risco
     average_piece_weight_g  INTEGER NOT NULL,       -- gramatura MEDIA: round(total_kg*1000/pecas) + 1g
-    calculation_mode        TEXT NOT NULL DEFAULT 'weight', -- 'weight' (gramatura) | 'length' (malha, futuro)
+    calculation_mode        TEXT NOT NULL DEFAULT 'weight', -- 'weight' (gramatura) | 'length' (tecido)
     source_pdf_id           INTEGER,               -- FK para risk_cut_file (opcional)
     created_at              TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (source_pdf_id) REFERENCES risk_cut_file(id)
@@ -67,7 +67,7 @@ CREATE TABLE IF NOT EXISTS risk_cut_size_summary (
     total_quantity  INTEGER NOT NULL,              -- total de pecas desse tamanho no risco
     percentage      REAL NOT NULL,                 -- percentual sobre o total de pecas
     piece_weight_g  REAL,                          -- gramatura REAL por peca (g) — preenchida futuramente
-    piece_length_cm REAL,                          -- cm por peca (modo malha, futuro)
+    piece_length_cm REAL,                          -- cm por peca (modo tecido)
     FOREIGN KEY (risk_cut_id) REFERENCES risk_cut(id) ON DELETE CASCADE,
     UNIQUE (risk_cut_id, size_code)
 );
@@ -176,7 +176,7 @@ CREATE TABLE IF NOT EXISTS distribution_run (
     is_feasible          INTEGER NOT NULL DEFAULT 1, -- 1=viavelk, 0=redistribuido
     utilization_percent  REAL,                     -- % de aproveitamento
     adjustment_type      TEXT,                     -- 'none' | 'redistribution'
-    calculation_mode     TEXT NOT NULL DEFAULT 'weight', -- 'weight' | 'length' (malha, futuro)
+    calculation_mode     TEXT NOT NULL DEFAULT 'weight', -- 'weight' | 'length' (tecido)
     selected_strategy    TEXT NOT NULL DEFAULT 'base_only', -- 'base_only' | 'base_plus_surplus'
     has_surplus_variant  INTEGER NOT NULL DEFAULT 0,
     color_name           TEXT,                              -- nome da cor (ex: 'branco', 'azul')
@@ -259,7 +259,7 @@ CREATE TABLE IF NOT EXISTS distribution_run_size (
     demanded_qty         INTEGER NOT NULL,          -- demanda informada pelo usuario
     produced_qty         INTEGER NOT NULL,          -- producao calculada pelo motor
     piece_weight_g_used  REAL,                      -- gramatura efetivamente usada (g)
-    piece_length_cm_used REAL,                      -- cm usado (modo malha, futuro)
+    piece_length_cm_used REAL,                      -- cm usado (modo tecido)
     measure_unit         TEXT NOT NULL DEFAULT 'g', -- 'g' ou 'cm'
     FOREIGN KEY (distribution_run_id) REFERENCES distribution_run(id) ON DELETE CASCADE,
     UNIQUE (distribution_run_id, size_code)

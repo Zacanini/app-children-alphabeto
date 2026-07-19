@@ -244,13 +244,13 @@ function DashboardHome({ onNavigate }: DashboardHomeProps): React.JSX.Element {
             <DashboardMetricCard
               label="Consumo em metros"
               value={formatMeters(summary.totals.used_m_total ?? 0)}
-              helper={`${formatMeters(summary.totals.remaining_m_total ?? 0)} de sobra em Meia Malha`}
+              helper={`${formatMeters(summary.totals.remaining_m_total ?? 0)} de sobra em Tecido`}
               tone="info"
             />
             <DashboardMetricCard
               label="Sobra em kg"
               value={formatKg(summary.totals.remaining_kg_total)}
-              helper="Tecido ainda não convertido em corte"
+              helper="Malha ainda não convertida em corte"
               tone="warning"
             />
             <DashboardMetricCard

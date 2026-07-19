@@ -22,7 +22,9 @@
       "Bash(./venv/Scripts/python.exe -m pytest -q)",
       "Bash(venv/Scripts/python.exe -)",
       "Bash(BACKEND/venv/Scripts/python.exe -)",
-      "Bash(venv/Scripts/python.exe -m pytest -q)"
+      "Bash(venv/Scripts/python.exe -m pytest -q)",
+      "Bash(python3 -)",
+      "Bash(node -e ' *)"
     ]
   }
 }

@@ -1,4 +1,4 @@
-# Plano de Implementacao - Meia Malha
+# Plano de Implementacao - Tecido
 
 Status: aguardando aprovacao antes de implementacao.
 
@@ -12,13 +12,13 @@ Objetivo:
 
 Tarefas:
 
-- Registrar que Meia Malha tera margem final por peca alem dos `+3 cm` por folha.
-- Registrar margem final de Meia Malha como `2 cm por peca` (`0,02 m/peca`).
+- Registrar que Tecido tera margem final por peca alem dos `+3 cm` por folha.
+- Registrar margem final de Tecido como `2 cm por peca` (`0,02 m/peca`).
 - Criar a margem como constante/configuracao facil de localizar, com comentario para troca futura se o cliente solicitar.
 - Registrar tara de `1m por rolo`.
-- Registrar que a entrada da Distribuicao em Meia Malha sera a metragem disponivel bruta, com desconto de tara pelo sistema.
+- Registrar que a entrada da Distribuicao em Tecido sera a metragem disponivel bruta, com desconto de tara pelo sistema.
 - Registrar que dashboards de kg e metros serao separados.
-- Confirmar que Debrum fica indisponivel em Meia Malha.
+- Confirmar que Debrum fica indisponivel em Tecido.
 - Confirmar que a Distribuicao deve derivar o modo do risco selecionado.
 
 Dependencias:
@@ -29,7 +29,7 @@ Dependencias:
 Riscos:
 
 - Implementar margem/unidade errada e contaminar historicos.
-- Criar UI ambigua entre Tecido e Meia Malha.
+- Criar UI ambigua entre Malha e Tecido.
 
 Criterios de aceite:
 
@@ -46,7 +46,7 @@ Estrategia de rollback:
 
 Objetivo:
 
-- Introduzir a base conceitual de `calculation_mode` e unidade sem alterar comportamento de tecido.
+- Introduzir a base conceitual de `calculation_mode` e unidade sem alterar comportamento de malha.
 
 Tarefas:
 
@@ -70,7 +70,7 @@ Criterios de aceite:
 - Backend consegue representar `weight` e `length` nos models.
 - Frontend consegue carregar um risco com modo.
 - Registros antigos continuam assumidos como `weight`.
-- Nenhum calculo de tecido muda.
+- Nenhum calculo de malha muda.
 
 Estrategia de rollback:
 
@@ -87,8 +87,8 @@ Tarefas:
 
 - Criar interface/base de `ConsumptionPolicy`.
 - Implementar `WeightConsumptionPolicy` com a regra atual.
-- Implementar `LengthConsumptionPolicy` para Meia Malha.
-- Definir constante de margem final de Meia Malha como `0,02 m/peca`, com comentario claro para manutencao futura.
+- Implementar `LengthConsumptionPolicy` para Tecido.
+- Definir constante de margem final de Tecido como `0,02 m/peca`, com comentario claro para manutencao futura.
 - Cobrir calculos de media, margem final por peca, consumo por folha, capacidade e sobra.
 - Adicionar testes unitarios das policies.
 
@@ -98,13 +98,13 @@ Dependencias:
 
 Riscos:
 
-- Reescrever formula atual e gerar regressao em tecido.
+- Reescrever formula atual e gerar regressao em malha.
 - Divergencia de arredondamento em relacao ao comportamento validado.
 
 Criterios de aceite:
 
-- Testes de tecido reproduzem resultados atuais.
-- Testes de Meia Malha calculam metros, aplicam margem final por peca e nao dependem de gramatura.
+- Testes de malha reproduzem resultados atuais.
+- Testes de Tecido calculam metros, aplicam margem final por peca e nao dependem de gramatura.
 - Policies nao acessam UI nem persistencia.
 
 Estrategia de rollback:
@@ -124,7 +124,7 @@ Tarefas:
 - Preservar fluxo atual para `weight`.
 - Implementar fluxo `length` sem gramatura e sem Debrum.
 - Persistir `calculation_mode`.
-- Persistir total e media de Meia Malha em campos adequados ou mapeados.
+- Persistir total e media de Tecido em campos adequados ou mapeados.
 - Adaptar listagem/detalhe de risco.
 - Criar testes de risco `length`.
 
@@ -135,14 +135,14 @@ Dependencias:
 Riscos:
 
 - Campos legados obrigatorios no schema exigirem valores artificiais.
-- Historico de riscos exibir valores incorretos para Meia Malha.
+- Historico de riscos exibir valores incorretos para Tecido.
 - Debrum ser criado por engano.
 
 Criterios de aceite:
 
-- Risco de tecido continua calculando igual.
-- Risco de Meia Malha calcula total em metros e media final em m/peca com margem por peca.
-- Risco de Meia Malha nao aceita Debrum.
+- Risco de malha continua calculando igual.
+- Risco de Tecido calcula total em metros e media final em m/peca com margem por peca.
+- Risco de Tecido nao aceita Debrum.
 - Risco `length` aparece na listagem com unidade correta.
 
 Estrategia de rollback:
@@ -231,7 +231,7 @@ Estrategia de rollback:
 
 Objetivo:
 
-- Expor o toggle `Tecido | Meia Malha` no fluxo de calculo.
+- Expor o toggle `Malha | Tecido` no fluxo de calculo.
 
 Tarefas:
 
@@ -258,7 +258,7 @@ Criterios de aceite:
 - Toggle define modo do risco.
 - `weight` mantem experiencia atual.
 - `length` nao mostra campo de gramatura nem Debrum.
-- Resultado de Meia Malha mostra m e m/peca.
+- Resultado de Tecido mostra m e m/peca.
 
 Estrategia de rollback:
 
@@ -289,7 +289,7 @@ Riscos:
 
 - Salvar historico com unidade errada.
 - PDF anotado ou historico continuar exibindo kg.
-- Usuario confundir risco de tecido com Meia Malha.
+- Usuario confundir risco de malha com Tecido.
 
 Criterios de aceite:
 
@@ -330,8 +330,8 @@ Riscos:
 
 Criterios de aceite:
 
-- PDF de tecido continua em kg.
-- PDF de Meia Malha sai em metros.
+- PDF de malha continua em kg.
+- PDF de Tecido sai em metros.
 - Dashboard exibe agregados separados para kg e metros.
 - Debrum nao processa riscos `length`.
 
@@ -344,12 +344,12 @@ Estrategia de rollback:
 
 Objetivo:
 
-- Garantir que o sistema atual permanece estavel e que Meia Malha esta correta.
+- Garantir que o sistema atual permanece estavel e que Tecido esta correta.
 
 Tarefas:
 
 - Rodar testes backend existentes.
-- Criar/rodar testes novos de Meia Malha.
+- Criar/rodar testes novos de Tecido.
 - Testar manualmente fluxo Calculo Medio `weight`.
 - Testar manualmente fluxo Calculo Medio `length`.
 - Testar Distribuicao `weight` com sobra.
@@ -368,12 +368,12 @@ Riscos:
 Criterios de aceite:
 
 - Todos os testes relevantes passam.
-- Tecido atual preserva resultados conhecidos.
-- Meia Malha fecha em metros ponta a ponta.
+- Malha atual preserva resultados conhecidos.
+- Tecido fecha em metros ponta a ponta.
 - Nenhuma tela mostra unidade errada para o modo.
 
 Estrategia de rollback:
 
-- Desabilitar UI de Meia Malha.
+- Desabilitar UI de Tecido.
 - Manter alteracoes internas aditivas se nao afetarem `weight`.
 - Reverter commits da feature se houver regressao critica.

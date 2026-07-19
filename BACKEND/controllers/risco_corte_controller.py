@@ -26,7 +26,7 @@ class CalcularPesoMedioRequest(BaseModel):
     """Request para cálculo de peso médio"""
     nome_arquivo: str = Field(..., min_length=1, max_length=255, description="Nome do arquivo PDF")
     gramatura_metro: float = Field(default=0.0, ge=0, description="Gramatura do tecido em g/m")
-    calculation_mode: Literal["weight", "length"] = Field(default="weight", description="weight = Tecido, length = Meia Malha")
+    calculation_mode: Literal["weight", "length"] = Field(default="weight", description="weight = Malha, length = Tecido")
     medidas_por_pagina: List[MedidaPagina] = Field(..., min_length=1, description="Medidas extraídas do PDF")
     pdf_base64: str | None = Field(
         default=None,
@@ -63,7 +63,7 @@ class CalcularPesoMedioMultiplosRequest(BaseModel):
     """Request para cálculo de peso médio de múltiplos modelos"""
     nome_arquivo: str = Field(..., min_length=1, max_length=255, description="Nome do arquivo PDF original")
     gramatura_metro: float = Field(default=0.0, ge=0, description="Gramatura do tecido em g/m (fallback global)")
-    calculation_mode: Literal["weight", "length"] = Field(default="weight", description="weight = Tecido, length = Meia Malha")
+    calculation_mode: Literal["weight", "length"] = Field(default="weight", description="weight = Malha, length = Tecido")
     modelos: List[ModeloGrupo] = Field(..., min_length=1, description="Lista de grupos de modelos com suas medidas")
     pdf_base64: str | None = Field(
         default=None,

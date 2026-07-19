@@ -301,7 +301,7 @@ class RiscoCorteService:
         policy = get_consumption_policy(calculation_mode)
         if policy.calculation_mode == "length":
             if debrum_integrado or debruns_integrados or gramatura_adicional_g_peca:
-                raise ValueError("Meia Malha nao possui Debrum ou gramatura adicional neste momento")
+                raise ValueError("Tecido nao possui Debrum ou gramatura adicional neste momento")
             gramatura_metro = 0.0
         else:
             policy.validate_risk_inputs(gramatura_metro)

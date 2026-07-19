@@ -1,12 +1,12 @@
-# Arquitetura - Modulo Meia Malha
+# Arquitetura - Modulo Tecido
 
 Status: aguardando aprovacao antes de implementacao.
 
-Este documento e a fonte da verdade para a implementacao do suporte a Meia Malha no sistema Children (Alphabeto). Ele descreve o funcionamento final esperado da feature, as decisoes tecnicas aprovadas e os limites de negocio que devem orientar qualquer alteracao futura.
+Este documento e a fonte da verdade para a implementacao do suporte a Tecido no sistema Children (Alphabeto). Ele descreve o funcionamento final esperado da feature, as decisoes tecnicas aprovadas e os limites de negocio que devem orientar qualquer alteracao futura.
 
 ## 1. Objetivo
 
-Adicionar suporte a um novo modo de calculo chamado `Meia Malha`, no qual o consumo deixa de ser calculado por peso e passa a ser calculado diretamente por comprimento.
+Adicionar suporte a um novo modo de calculo chamado `Tecido`, no qual o consumo deixa de ser calculado por peso e passa a ser calculado diretamente por comprimento.
 
 Modo atual:
 
@@ -14,7 +14,7 @@ Modo atual:
 metros do risco -> gramas -> kg
 ```
 
-Modo Meia Malha:
+Modo Tecido:
 
 ```text
 metros do risco -> metros medios por peca
@@ -26,14 +26,14 @@ A solucao deve reutilizar os fluxos existentes de Calculo Medio e Distribuicao, 
 
 ### 2.1 Um unico fluxo com modos de calculo
 
-Nao sera criado um modulo separado completo para Meia Malha. O sistema tera um fluxo unico parametrizado por `calculation_mode`.
+Nao sera criado um modulo separado completo para Tecido. O sistema tera um fluxo unico parametrizado por `calculation_mode`.
 
 Valores previstos:
 
 | Valor | Significado |
 |---|---|
-| `weight` | Tecido atual, calculado por gramatura, gramas e kg |
-| `length` | Meia Malha, calculada por metros |
+| `weight` | Malha atual, calculado por gramatura, gramas e kg |
+| `length` | Tecido, calculada por metros |
 
 Quando `calculation_mode` nao existir em registros antigos, o sistema deve assumir `weight`.
 
@@ -92,19 +92,19 @@ Mesmo assim, muitos campos persistidos ainda possuem nomes de peso, como `availa
 Decisao: na primeira implementacao, manter compatibilidade com o schema existente, mas introduzir campos/DTOs semanticamente claros na camada de modelo e API sempre que possivel. A persistencia pode continuar usando colunas legadas internamente, desde que:
 
 - `calculation_mode` seja salvo corretamente;
-- `measure_unit` seja salvo como `g` para tecido e `m` para Meia Malha;
+- `measure_unit` seja salvo como `g` para malha e `m` para Tecido;
 - a UI nunca exiba `kg` ou `g/peca` para registros `length`;
 - os nomes tecnicos legados fiquem isolados em mappers/repositories.
 
-### 2.5 Unidade canonica para Meia Malha
+### 2.5 Unidade canonica para Tecido
 
-A unidade de negocio exibida para Meia Malha sera metro (`m`).
+A unidade de negocio exibida para Tecido sera metro (`m`).
 
 Para precisao interna, o backend pode calcular em metros como `float`, usando os comprimentos extraidos do PDF convertidos de cm para m.
 
 Campos de exibicao:
 
-| Conceito | Tecido (`weight`) | Meia Malha (`length`) |
+| Conceito | Malha (`weight`) | Tecido (`length`) |
 |---|---|---|
 | Entrada do calculo medio | gramatura `g/m` | nenhuma gramatura |
 | Total do risco | `kg` | `m` |
@@ -117,12 +117,12 @@ Campos de exibicao:
 
 ### 2.6 Margem de seguranca
 
-Regra atual de tecido:
+Regra atual de malha:
 
 - cada folha recebe `ceil(COMPRIMENTO) + 3 cm`;
 - a media final recebe `+1 g`.
 
-Regra proposta para Meia Malha:
+Regra proposta para Tecido:
 
 - manter `ceil(COMPRIMENTO) + 3 cm` por folha;
 - aplicar margem final de `2 cm por peca` (`0,02 m/peca`), alem dos `+3 cm` por folha;
@@ -133,29 +133,29 @@ Comentario para implementacao: marcar a constante da margem como algo facil de l
 
 ### 2.7 Debrum
 
-No primeiro momento, Meia Malha nao possui Debrum.
+No primeiro momento, Tecido nao possui Debrum.
 
 Decisoes:
 
 - ocultar/desabilitar configuracao de Debrum quando `calculation_mode = length`;
 - backend deve rejeitar ou ignorar payload de Debrum no modo `length`;
 - fechamento pos-distribuicao de Debrum deve continuar exclusivo para riscos `weight`;
-- nenhum registro `debrum_run` deve ser criado para risco Meia Malha.
+- nenhum registro `debrum_run` deve ser criado para risco Tecido.
 
 ### 2.8 UI/UX
 
 O Calculo Medio tera um toggle de modo:
 
 ```text
-Tecido | Meia Malha
+Malha | Tecido
 ```
 
 O toggle define o `calculation_mode` do risco antes do calculo.
 
 Comportamento:
 
-- `Tecido`: fluxo atual, com gramatura, Debrum e resultados em kg/g.
-- `Meia Malha`: sem gramatura, sem Debrum, resultados em metros.
+- `Malha`: fluxo atual, com gramatura, Debrum e resultados em kg/g.
+- `Tecido`: sem gramatura, sem Debrum, resultados em metros.
 
 Na Distribuicao, o modo deve ser derivado do risco selecionado. O usuario nao deve conseguir distribuir um risco `weight` como `length` ou o inverso.
 
@@ -196,7 +196,7 @@ O consolidado multi-cor tambem deve respeitar a unidade de cada historico. PDFs 
 
 ## 3. Funcionamento Final - Calculo Medio
 
-### 3.1 Modo Tecido
+### 3.1 Modo Malha
 
 Permanece igual ao fluxo atual.
 
@@ -227,7 +227,7 @@ Saidas:
 - paginas simples/duplas;
 - Debrum, quando houver.
 
-### 3.2 Modo Meia Malha
+### 3.2 Modo Tecido
 
 Entradas:
 
@@ -256,7 +256,7 @@ Saidas:
 
 ## 4. Funcionamento Final - Distribuicao
 
-### 4.1 Modo Tecido
+### 4.1 Modo Malha
 
 Permanece igual ao fluxo atual:
 
@@ -266,7 +266,7 @@ Permanece igual ao fluxo atual:
 - plano por folha calcula kg por folha;
 - sobra e redistribuicao usam kg.
 
-### 4.2 Modo Meia Malha
+### 4.2 Modo Tecido
 
 Entradas:
 
@@ -282,7 +282,7 @@ tara_m = quantidade_rolos * 1m
 metros_ajustados = metros_disponiveis - tara_m
 ```
 
-Regra: a entrada de Meia Malha na Distribuicao segue o mesmo comportamento do tecido. O usuario informa a metragem disponivel bruta, e o sistema desconta a tara antes do calculo.
+Regra: a entrada de Tecido na Distribuicao segue o mesmo comportamento do malha. O usuario informa a metragem disponivel bruta, e o sistema desconta a tara antes do calculo.
 
 Capacidade inicial:
 
@@ -364,19 +364,19 @@ Frontend:
 
 ## 7. Regras de Compatibilidade
 
-- Nenhum calculo existente de tecido deve mudar.
+- Nenhum calculo existente de malha deve mudar.
 - Registros antigos devem ser tratados como `weight`.
 - Historicos antigos devem continuar abrindo.
-- PDF anotado atual deve continuar exibindo kg para tecido.
+- PDF anotado atual deve continuar exibindo kg para malha.
 - Debrum atual deve continuar funcionando em `weight`.
-- Meia Malha nao deve criar, calcular ou fechar Debrum.
+- Tecido nao deve criar, calcular ou fechar Debrum.
 
 ## 8. Decisoes de Negocio
 
 Decisoes aprovadas:
 
-1. Meia Malha deve ter margem final por peca alem dos `+3 cm` por folha.
-2. A tara de Meia Malha e exatamente `1m por rolo`.
-3. A entrada de Meia Malha na Distribuicao e a metragem disponivel bruta; o sistema desconta a tara, igual ao fluxo de tecido em kg.
+1. Tecido deve ter margem final por peca alem dos `+3 cm` por folha.
+2. A tara de Tecido e exatamente `1m por rolo`.
+3. A entrada de Tecido na Distribuicao e a metragem disponivel bruta; o sistema desconta a tara, igual ao fluxo de malha em kg.
 4. Dashboards devem ser separados para kg e metros, sem agregados mistos.
-5. A margem final inicial de Meia Malha sera `2 cm por peca` (`0,02 m/peca`), devendo ficar em constante/configuracao facil de localizar para troca futura.
+5. A margem final inicial de Tecido sera `2 cm por peca` (`0,02 m/peca`), devendo ficar em constante/configuracao facil de localizar para troca futura.

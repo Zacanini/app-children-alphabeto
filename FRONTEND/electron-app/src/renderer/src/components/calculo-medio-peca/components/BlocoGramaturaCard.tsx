@@ -250,7 +250,7 @@ export function BlocoGramaturaCard({
                 checked={!isLengthMode}
                 onChange={() => onAlterarCalculationMode('weight')}
               />
-              Tecido
+              Malha
             </label>
             <label className={`gramatura-mode-option ${isLengthMode ? 'active' : ''}`}>
               <input
@@ -260,14 +260,14 @@ export function BlocoGramaturaCard({
                 checked={isLengthMode}
                 onChange={() => onAlterarCalculationMode('length')}
               />
-              Meia Malha
+              Tecido
             </label>
           </div>
         </div>
 
         {isLengthMode && (
           <div className="info-box info-box-compact">
-            Meia Malha calcula o consumo diretamente em metros. A margem atual é
+            Tecido calcula o consumo diretamente em metros. A margem atual é
             +3 cm por folha e +2 cm por peça.
           </div>
         )}

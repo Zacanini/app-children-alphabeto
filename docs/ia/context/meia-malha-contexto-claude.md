@@ -1,4 +1,4 @@
-# Contexto Claude Code - Meia Malha
+# Contexto Claude Code - Tecido
 
 Status: documentacao inicial criada; implementacao nao iniciada.
 
@@ -10,10 +10,10 @@ Status: documentacao inicial criada; implementacao nao iniciada.
 
 ## Resumo da arquitetura
 
-- Nao criar modulo duplicado para Meia Malha.
+- Nao criar modulo duplicado para Tecido.
 - Usar fluxo unico com `calculation_mode`.
-- `weight` = tecido atual em gramatura/g/kg.
-- `length` = Meia Malha em metros.
+- `weight` = malha atual em gramatura/g/kg.
+- `length` = Tecido em metros.
 - Isolar formulas em `ConsumptionPolicy`.
 - Reaproveitar alocacao fisica de paginas/chapas.
 - Distribuicao deve derivar o modo do risco selecionado.
@@ -22,24 +22,24 @@ Status: documentacao inicial criada; implementacao nao iniciada.
 
 - Criar primeiro apenas documentos.
 - Nao implementar codigo antes da aprovacao do usuario.
-- Meia Malha nao tera Debrum no primeiro momento.
-- UI pode usar toggle `Tecido | Meia Malha` no Calculo Medio.
+- Tecido nao tera Debrum no primeiro momento.
+- UI pode usar toggle `Malha | Tecido` no Calculo Medio.
 - Na Distribuicao, modo deve vir do risco.
-- Meia Malha tera margem final por peca alem dos `+3 cm` por folha.
-- Margem final inicial de Meia Malha sera `2 cm por peca` (`0,02 m/peca`).
-- Tara de Meia Malha sera `1m por rolo`.
-- Entrada da Distribuicao em Meia Malha sera metragem disponivel bruta, com tara descontada pelo sistema.
+- Tecido tera margem final por peca alem dos `+3 cm` por folha.
+- Margem final inicial de Tecido sera `2 cm por peca` (`0,02 m/peca`).
+- Tara de Tecido sera `1m por rolo`.
+- Entrada da Distribuicao em Tecido sera metragem disponivel bruta, com tara descontada pelo sistema.
 - Dashboards de kg e metros devem ser separados.
 
 ## Regras de negocio importantes
 
-- Tecido atual nao pode mudar.
+- Malha atual nao pode mudar.
 - Registros antigos devem ser tratados como `weight`.
-- Meia Malha nao converte para peso.
-- Meia Malha calcula: `total_m = soma(ceil(COMPRIMENTO)+3) / 100`.
-- Media Meia Malha: `media_m_peca = (total_m / total_pecas) + 0,02`.
+- Tecido nao converte para peso.
+- Tecido calcula: `total_m = soma(ceil(COMPRIMENTO)+3) / 100`.
+- Media Tecido: `media_m_peca = (total_m / total_pecas) + 0,02`.
 - Implementar a margem como constante facil de buscar, por exemplo `MEIA_MALHA_MARGEM_FINAL_M_PECA = 0.02`, com comentario informando que pode mudar se o cliente solicitar.
-- Tara Meia Malha: `1m por rolo`.
+- Tara Tecido: `1m por rolo`.
 - Debrum deve ficar oculto/rejeitado em `length`.
 
 ## Arquivos principais
@@ -88,4 +88,4 @@ Frontend:
 - Schema ja possui `calculation_mode`, mas codigo ainda nao usa `length`.
 - PDF annotator escreve `Kg Utilizado` fixo.
 - Frontend esta fortemente acoplado a kg/g nos tipos e labels.
-- Debrum integrado depende de gramatura e deve ser bloqueado em Meia Malha.
+- Debrum integrado depende de gramatura e deve ser bloqueado em Tecido.

@@ -289,7 +289,7 @@ function HistoricoRiscos(): React.JSX.Element {
                   </td>
                   <td>{risco.id}</td>
                   <td className="arquivo-cell">{risco.nome_arquivo}</td>
-                  <td>{risco.calculation_mode === 'length' ? 'Meia Malha' : 'Tecido'}</td>
+                  <td>{risco.calculation_mode === 'length' ? 'Tecido' : 'Malha'}</td>
                   <td>{formatarData(risco.data_criacao)}</td>
                   <td>{risco.calculation_mode === 'length' ? '—' : risco.gramatura_metro}</td>
                   <td>{risco.quantidade_total_pecas}</td>
@@ -356,7 +356,7 @@ function HistoricoRiscos(): React.JSX.Element {
                   <div className="info-item">
                     <span className="info-label">Tipo:</span>
                     <span className="info-value">
-                      {selectedRisco.calculation_mode === 'length' ? 'Meia Malha' : 'Tecido'}
+                      {selectedRisco.calculation_mode === 'length' ? 'Tecido' : 'Malha'}
                     </span>
                   </div>
                   {selectedRisco.calculation_mode !== 'length' && (

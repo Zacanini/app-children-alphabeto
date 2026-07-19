@@ -141,7 +141,7 @@ class DistribuicaoTamanho(BaseModel):
 
     comprimento_peca_m: Optional[float] = Field(
         default=None,
-        description="Consumo real em metros/peca deste tamanho especifico (Meia Malha)"
+        description="Consumo real em metros/peca deste tamanho especifico (Tecido)"
     )
 
 
@@ -265,7 +265,7 @@ class RiscoCorteCreate(BaseModel):
     """Model para criação de novo cálculo de risco de corte"""
     nome_arquivo: str = Field(..., min_length=1, max_length=255, description="Nome do arquivo PDF original")
     gramatura_metro: float = Field(default=0.0, ge=0, description="Gramatura do tecido em g/m")
-    calculation_mode: CalculationMode = Field(default="weight", description="weight = Tecido, length = Meia Malha")
+    calculation_mode: CalculationMode = Field(default="weight", description="weight = Malha, length = Tecido")
     medidas_por_pagina: List[MedidaPagina] = Field(..., min_length=1, description="Lista de medidas extraídas de cada página")
     distribuicao_tamanhos: List[DistribuicaoTamanho] = Field(..., min_length=1, description="Distribuição agregada de tamanhos")
     pdf_base64: Optional[str] = Field(
@@ -384,7 +384,7 @@ class RiscoCorteMultiplosRequest(BaseModel):
     """Request para calcular peso médio de múltiplos modelos em um único PDF"""
     nome_arquivo: str = Field(..., min_length=1, max_length=255, description="Nome do arquivo PDF original")
     gramatura_metro: float = Field(default=0.0, ge=0, description="Gramatura do tecido em g/m")
-    calculation_mode: CalculationMode = Field(default="weight", description="weight = Tecido, length = Meia Malha")
+    calculation_mode: CalculationMode = Field(default="weight", description="weight = Malha, length = Tecido")
     modelos: List[ModeloGrupo] = Field(..., min_length=1, description="Lista de grupos de modelos com suas medidas")
     
     @validator('modelos')
