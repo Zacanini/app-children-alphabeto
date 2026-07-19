@@ -57,7 +57,9 @@ class DebrumRunCreate(BaseModel):
     pecas_por_tira: Optional[int] = Field(default=None, description="None em Ribana (sem peças por tira)")
     pecas_por_placa: Optional[int] = Field(default=None)
     placas_necessarias: Optional[float] = Field(default=None)
-    placas_para_consumo: Optional[int] = Field(default=None)
+    placas_para_consumo: Optional[float] = Field(
+        default=None, description="Fechado em meias placas (regra da meia placa)"
+    )
     pecas_produzidas_exatas: Optional[float] = Field(default=None)
     pecas_produzidas_sugeridas: Optional[int] = Field(default=None)
     peso_placa_real_g: Optional[float] = Field(default=None)
@@ -85,7 +87,7 @@ class DebrumRunResponse(BaseModel):
     pecas_por_tira: Optional[int] = None  # None em Ribana
     pecas_por_placa: int
     placas_necessarias: Optional[float]
-    placas_para_consumo: Optional[int]
+    placas_para_consumo: Optional[float]
     pecas_produzidas_exatas: Optional[float]
     pecas_produzidas_sugeridas: Optional[int]
     peso_placa_real_g: Optional[float]

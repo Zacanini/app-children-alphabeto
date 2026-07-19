@@ -423,8 +423,13 @@ function HistoricoRiscos(): React.JSX.Element {
                     </span>
                   </div>
                   <div className="info-item">
-                    <span className="info-label">Peso Total:</span>
-                    <span className="info-value">{selectedRisco.peso_total_kg.toFixed(3)} kg</span>
+                    <span className="info-label">
+                      {selectedRisco.calculation_mode === 'length' ? 'Metragem Total:' : 'Peso Total:'}
+                    </span>
+                    <span className="info-value">
+                      {selectedRisco.peso_total_kg.toFixed(3)}{' '}
+                      {selectedRisco.calculation_mode === 'length' ? 'm' : 'kg'}
+                    </span>
                   </div>
                   <div className="info-item">
                     <span className="info-label">Quantidade Total:</span>

@@ -1823,3 +1823,263 @@
   }
 }
 
+
+/* === Resultado compacto (Etapa 4 redesign) === */
+.resultado-card {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 1rem 1.25rem;
+  text-align: left;
+}
+
+.resultado-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.resultado-card-id {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.resultado-card-id h4 {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resultado-tipo-badge {
+  font-size: 0.72rem;
+  padding: 2px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.resultado-tipo-badge.is-tecido {
+  background-color: rgba(66, 165, 245, 0.15);
+  color: var(--color-info);
+}
+
+.resultado-tipo-badge.is-malha {
+  background-color: rgba(102, 187, 106, 0.15);
+  color: var(--color-success);
+}
+
+.resultado-card-pecas {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.resultado-hero {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+
+.resultado-hero-valor {
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--color-primary);
+  line-height: 1.1;
+}
+
+.resultado-hero-label {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.resultado-equacao {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  font-size: 0.85rem;
+  margin-bottom: 0.9rem;
+}
+
+.equacao-chip {
+  background-color: var(--bg-secondary);
+  border-radius: 8px;
+  padding: 0.35rem 0.65rem;
+  color: var(--text-secondary);
+}
+
+.equacao-chip strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.equacao-chip.is-total {
+  background-color: rgba(255, 138, 101, 0.15);
+  color: var(--color-primary);
+}
+
+.equacao-chip.is-total strong {
+  color: var(--color-primary);
+}
+
+.equacao-operador {
+  color: var(--text-tertiary);
+  font-size: 0.85rem;
+}
+
+.resultado-fatos-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 0.5rem 1rem;
+  font-size: 0.85rem;
+}
+
+.resultado-fatos-grid.com-divisor {
+  border-top: 1px solid var(--border-color);
+  padding-top: 0.7rem;
+}
+
+.resultado-fatos-grid .fato {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.resultado-fatos-grid .fato-label {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.resultado-fatos-grid .fato strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.resultado-debrum-details {
+  border-top: 1px solid var(--border-color);
+  margin-top: 0.7rem;
+  padding-top: 0.55rem;
+}
+
+.resultado-debrum-details summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  user-select: none;
+}
+
+.resultado-debrum-details summary:hover {
+  color: var(--text-primary);
+}
+
+.resultado-debrum-details .resultado-debrum-meta {
+  padding-top: 0.7rem;
+}
+
+.resultado-debrum-details .resultado-debrum-item + .resultado-debrum-item {
+  border-top: 1px dashed var(--border-color);
+  margin-top: 0.7rem;
+  padding-top: 0.7rem;
+}
+
+/* === Revisão compacta (Etapa 3 redesign) === */
+.revisao-card {
+  margin-bottom: 1rem;
+}
+
+.revisao-fatos .fato strong {
+  font-size: 1.05rem;
+}
+
+.revisao-tamanhos,
+.revisao-gramaturas {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin-top: 0.9rem;
+  font-size: 0.85rem;
+}
+
+.tamanho-chip {
+  background-color: var(--bg-secondary);
+  border-radius: 999px;
+  padding: 0.25rem 0.75rem;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+}
+
+.tamanho-chip strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.tamanho-chip small {
+  color: var(--text-tertiary);
+  font-size: 0.72rem;
+}
+
+.revisao-tabela-wrapper {
+  margin-top: 0.9rem;
+  overflow-x: auto;
+}
+
+.revisao-tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.revisao-tabela th {
+  text-align: left;
+  font-weight: 400;
+  color: var(--text-secondary);
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.revisao-tabela td {
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid var(--border-color-light);
+  color: var(--text-primary);
+}
+
+.revisao-tabela .col-pagina {
+  color: var(--text-secondary);
+}
+
+.revisao-tabela tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.revisao-tabela tfoot td {
+  border-top: 1px solid var(--border-color);
+  border-bottom: none;
+  font-weight: 600;
+  padding: 0.55rem 0.6rem;
+}
+
+.revisao-nota {
+  margin: 0.7rem 0 0;
+  font-size: 0.78rem;
+  color: var(--text-tertiary);
+}
+
+.revisao-tabs {
+  margin-top: 0.9rem;
+}
+
+.revisao-modelo-conteudo {
+  margin-top: 0.7rem;
+}

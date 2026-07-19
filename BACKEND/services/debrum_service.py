@@ -10,6 +10,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from typing import Optional
 
 from models.debrum import DebrumRunCreate
+from utils.placas import arredondar_placas_meia
 
 
 ALTURA_PLACA_OPERACIONAL_PADRAO_M = 1.15
@@ -104,12 +105,14 @@ def calcular_debrum(dados: DebrumRunCreate) -> dict:
     Comum aos dois tipos:
         placas_necessarias = total_pecas / pecas_por_placa
         pecas_produzidas_exatas = round(placas_necessarias, 2) × pecas_por_placa
-        pecas_produzidas_sugeridas = ceil(placas_necessarias) × pecas_por_placa
+        pecas_produzidas_sugeridas = floor(placas_para_consumo × pecas_por_placa)
 
     Peso técnico e consumo/peso (opcional):
         peso_placa_real_g = altura_placa_real_m × gramatura_linear_g_m
         peso_unitario_tecnico_g = peso_placa_real_g / pecas_por_placa
-        placas_para_consumo = ceil(placas_necessarias)
+        placas_para_consumo = arredondar_placas_meia(placas_necessarias)
+            # regra da meia placa (reunião 16/07/2026):
+            # fração ≤ 0,5 sobe para 0,5; fração > 0,5 sobe para o inteiro seguinte
         peso_total_placas_g = placas_para_consumo × altura_placa_real_m × gramatura_linear_g_m
         gramatura_por_peca_g = peso_total_placas_g / total_pecas
 
@@ -139,8 +142,11 @@ def calcular_debrum(dados: DebrumRunCreate) -> dict:
         placas_exatas_exibidas * pecas_por_placa,
         2,
     )
-    pecas_produzidas_sugeridas = math.ceil(placas_necessarias) * pecas_por_placa
-    placas_para_consumo = math.ceil(placas_necessarias)
+    placas_para_consumo = arredondar_placas_meia(placas_necessarias)
+    # Meia placa produz metade das peças; trunca para não sugerir peça fracionária.
+    pecas_produzidas_sugeridas = math.floor(
+        placas_para_consumo * pecas_por_placa + DIVISAO_OPERACIONAL_TOLERANCIA
+    )
     altura_placa_real_m = dados.altura_placa_real_m or ALTURA_PLACA_REAL_CONSUMO_PADRAO_M
 
     gramatura_por_peca_g: Optional[float] = None

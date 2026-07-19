@@ -59,7 +59,15 @@ Consumo rateado do lote/plano:
 
 ```text
 placas_necessarias = total_pecas / pecas_por_placa
-placas_para_consumo = ceil(placas_necessarias)
+placas_para_consumo = arredondar_placas_meia(placas_necessarias)
+```
+
+Regra da meia placa (definida na reunião com a Alphabeto em 16/07/2026): a placa pode ser cortada pela metade, então o consumo fecha em passos de 0,5 placa, sempre para cima.
+
+```text
+fração ≤ 0,5 → sobe para X,5   (ex.: 5,2 → 5,5)
+fração > 0,5 → sobe para X+1   (ex.: 5,7 → 6,0)
+valor inteiro → mantém          (ex.: 5,0 → 5,0)
 peso_total_placas_g = placas_para_consumo * peso_placa_real_g
 gramatura_por_peca_g = peso_total_placas_g / total_pecas
 ```
@@ -141,7 +149,7 @@ Exemplo com `492 peças` no plano:
 ```text
 pecas_por_placa = 102
 peso_placa_real_g = 405
-placas_para_consumo = ceil(492 / 102) = 5
+placas_para_consumo = arredondar_placas_meia(492 / 102 = 4,82) = 5
 peso_total_placas_g = 5 * 405 = 2025 g
 gramatura_por_peca_g = 2025 / 492 = 4,12 g
 ```

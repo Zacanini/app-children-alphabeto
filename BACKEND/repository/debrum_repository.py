@@ -10,6 +10,7 @@ from typing import List, Optional
 
 from models.debrum import DebrumRunCreate, DebrumRunResponse
 from utils.paths import get_database_path
+from utils.placas import arredondar_placas_meia
 
 
 DEBRUM_SOURCE_CONTEXTO_CALCULO_MEDIO = "calculo_medio_mesmo_tecido"
@@ -260,7 +261,7 @@ class DebrumRepository:
         ).fetchall()
 
         for row in rows:
-            placas_para_consumo = math.ceil(row["placas_necessarias"])
+            placas_para_consumo = arredondar_placas_meia(row["placas_necessarias"])
             altura_placa_real_m = row["altura_placa_real_m"] or 1.35
             gramatura_linear_g_m = _normalizar_gramatura_linear_g_m(
                 row["gramatura_linear_g_m"]

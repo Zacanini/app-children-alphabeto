@@ -187,7 +187,7 @@ class DebrumIntegradoCalculo(BaseModel):
     pecas_por_tira: Optional[int] = Field(default=None, ge=0, description="Quantidade de peças por tira (None em Ribana)")
     pecas_por_placa: int = Field(..., ge=0, description="Quantidade de peças por placa")
     placas_necessarias: Optional[float] = Field(default=None, ge=0, description="Quantidade exata de placas")
-    placas_para_consumo: Optional[int] = Field(default=None, ge=0, description="Quantidade inteira de placas usada no consumo")
+    placas_para_consumo: Optional[float] = Field(default=None, ge=0, description="Placas usadas no consumo, fechadas em meias placas")
     pecas_produzidas_exatas: Optional[float] = Field(default=None, ge=0, description="Produção exata exibida")
     pecas_produzidas_sugeridas: Optional[int] = Field(default=None, ge=0, description="Produção sugerida inteira")
     peso_placa_real_g: Optional[float] = Field(default=None, ge=0, description="Peso de uma placa real de debrum")

@@ -178,11 +178,12 @@ class TestRiscoCorteService:
         assert resultado.calculos_intermediarios.debrum_integrado is not None
         assert resultado.calculos_intermediarios.debrum_integrado.altura_placa_real_m == pytest.approx(1.35)
         assert resultado.calculos_intermediarios.debrum_integrado.gramatura_linear_g_m == pytest.approx(160.0)
-        assert resultado.calculos_intermediarios.debrum_integrado.placas_para_consumo == 1
+        # Regra da meia placa: lote pequeno fecha em 0,5 placa (antes: 1 inteira).
+        assert resultado.calculos_intermediarios.debrum_integrado.placas_para_consumo == 0.5
         assert resultado.calculos_intermediarios.debrum_integrado.peso_placa_real_g == pytest.approx(216.0)
         assert resultado.calculos_intermediarios.debrum_integrado.peso_unitario_tecnico_g == pytest.approx(2.84)
-        assert resultado.calculos_intermediarios.debrum_integrado.peso_total_placas_g == pytest.approx(216.0)
-        assert resultado.calculos_intermediarios.debrum_integrado.gramatura_por_peca_g == pytest.approx(54.0)
+        assert resultado.calculos_intermediarios.debrum_integrado.peso_total_placas_g == pytest.approx(108.0)
+        assert resultado.calculos_intermediarios.debrum_integrado.gramatura_por_peca_g == pytest.approx(27.0)
         assert resultado.calculos_intermediarios.debrum_integrado.pecas_por_placa == 76
         assert resultado.calculos_intermediarios.debrum_integrado.debrum_run_id == 1
         assert len(debrum_repository.created_runs) == 1
