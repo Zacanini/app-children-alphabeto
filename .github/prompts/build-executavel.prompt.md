@@ -120,3 +120,35 @@ Se o usuário pedir, as seguintes pastas podem ser removidas após o build:
 - O Electron passa `APP_CHILDREN_USER_DATA_DIR` como variável de ambiente para o backend saber onde persistir o banco.
 - O backend inicia em `127.0.0.1:8000` e o Electron faz polling no `/health` até obter resposta OK antes de abrir a janela.
 - O `console=False` no spec faz o backend rodar sem janela de terminal visível.
+
+---
+
+## Fase 4 — Publicar uma atualização (auto-update)
+
+A partir desta versão, o app instalado no cliente **verifica e instala atualizações sozinho** ao abrir — não é mais necessário reenviar o instalador manualmente a cada versão. Isso usa o `electron-updater` apontando para GitHub Releases do repositório privado `Zacanini/app-children-alphabeto`.
+
+**Antes da primeira publicação, configure uma vez:**
+
+1. Crie um arquivo `FRONTEND\electron-app\.env` (nunca commitado) com o token de leitura embutido no app, a partir de `.env.example`:
+   ```
+   MAIN_VITE_GH_UPDATE_TOKEN=<token fine-grained, só-leitura, restrito a este repo>
+   ```
+2. Em uma variável de ambiente `GH_TOKEN` (não em arquivo — só na sessão do terminal), configure um token **com permissão de escrita** (Contents: Read and write) para publicar releases:
+   ```powershell
+   $env:GH_TOKEN = "<token de publicação>"
+   ```
+
+**Para publicar uma nova versão:**
+
+1. Suba o número de versão em `FRONTEND\electron-app\package.json` (`"version"`) — o auto-update só detecta versões maiores que a instalada.
+2. Rode as Fases 1 a 3 normalmente para gerar o backend e testar localmente.
+3. Publique a release (build + upload do instalador + `latest.yml` para o GitHub Releases):
+   ```powershell
+   cd FRONTEND\electron-app
+   npm run release:win
+   ```
+4. Confirme em `https://github.com/Zacanini/app-children-alphabeto/releases` que a nova release foi criada com o instalador anexado.
+
+O Felipe não precisa fazer nada: na próxima vez que abrir o app, ele verifica a atualização em segundo plano, baixa e pergunta se quer reiniciar para aplicar. O banco de dados fica em `AppData`, fora da pasta de instalação, e não é afetado pela atualização.
+
+**Importante — mudanças de schema:** como o banco persiste entre versões, qualquer alteração de schema deve ser aditiva e compatível com dados existentes (`ALTER TABLE ... ADD COLUMN`, nunca `DROP`/renomear em produção sem migração), seguindo o padrão já usado nos repositórios (`_ensure_schema`).

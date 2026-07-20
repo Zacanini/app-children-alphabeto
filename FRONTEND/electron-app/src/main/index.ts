@@ -4,6 +4,7 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon_alphabeto.png?asset'
 import { spawn, ChildProcess, execSync } from 'child_process'
 import { existsSync } from 'fs'
+import { autoUpdater } from 'electron-updater'
 
 // Variável global para manter referência ao processo do backend
 let backendProcess: ChildProcess | null = null;
@@ -111,6 +112,73 @@ async function startBackend(): Promise<void> {
   }
 }
 
+// === Atualização automática (electron-updater) ===
+//
+// O app instalado no cliente busca releases no GitHub. Como o repositório é
+// privado, precisamos de um token de LEITURA embutido no build (variável
+// MAIN_VITE_GH_UPDATE_TOKEN, injetada pelo electron-vite a partir de um
+// arquivo .env local — nunca commitado). Esse token é diferente do GH_TOKEN
+// usado na máquina do desenvolvedor para PUBLICAR releases (esse tem
+// permissão de escrita e nunca é embutido no app).
+function configurarAutoUpdate(): void {
+  const updateToken = import.meta.env.MAIN_VITE_GH_UPDATE_TOKEN
+
+  if (!updateToken) {
+    console.warn('[AutoUpdate] MAIN_VITE_GH_UPDATE_TOKEN não configurado — atualização automática desabilitada.')
+    return
+  }
+
+  autoUpdater.setFeedURL({
+    provider: 'github',
+    owner: 'Zacanini',
+    repo: 'app-children-alphabeto',
+    private: true,
+    token: updateToken
+  })
+
+  autoUpdater.autoDownload = true
+  autoUpdater.autoInstallOnAppQuit = true
+
+  autoUpdater.on('checking-for-update', () => {
+    console.log('[AutoUpdate] Verificando atualizações...')
+  })
+
+  autoUpdater.on('update-available', (info) => {
+    console.log('[AutoUpdate] Atualização disponível:', info.version)
+  })
+
+  autoUpdater.on('update-not-available', () => {
+    console.log('[AutoUpdate] App já está na versão mais recente.')
+  })
+
+  autoUpdater.on('error', (err) => {
+    console.error('[AutoUpdate] Erro ao verificar/baixar atualização:', err)
+  })
+
+  autoUpdater.on('update-downloaded', (info) => {
+    console.log('[AutoUpdate] Atualização baixada:', info.version)
+    dialog
+      .showMessageBox({
+        type: 'info',
+        title: 'Atualização disponível',
+        message: `Uma nova versão (${info.version}) foi baixada.`,
+        detail: 'Reinicie o aplicativo para aplicar a atualização. Seus dados não são afetados.',
+        buttons: ['Reiniciar agora', 'Depois'],
+        defaultId: 0,
+        cancelId: 1
+      })
+      .then(({ response }) => {
+        if (response === 0) {
+          autoUpdater.quitAndInstall()
+        }
+      })
+  })
+
+  autoUpdater.checkForUpdates().catch((err) => {
+    console.error('[AutoUpdate] Falha ao iniciar verificação:', err)
+  })
+}
+
 function createWindow(): void {
   // Create the browser window.
   const mainWindow = new BrowserWindow({
@@ -179,6 +247,10 @@ app.whenReady().then(async () => {
   }
 
   createWindow()
+
+  if (app.isPackaged) {
+    configurarAutoUpdate()
+  }
 
   app.on('activate', function () {
     // On macOS it's common to re-create a window in the app when the

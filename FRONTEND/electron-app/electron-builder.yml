@@ -43,5 +43,9 @@ appImage:
   artifactName: ${name}-${version}.${ext}
 npmRebuild: false
 publish:
-  provider: generic
-  url: https://example.com/auto-updates
+  provider: github
+  owner: Zacanini
+  repo: app-children-alphabeto
+  private: true
+  # Token de publicação (escrita) fica em GH_TOKEN na máquina do
+  # desenvolvedor ao rodar `npm run release:win` — nunca é embutido no app.

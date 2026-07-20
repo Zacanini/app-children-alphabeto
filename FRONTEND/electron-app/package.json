@@ -1,6 +1,6 @@
 {
   "name": "alphabeto-sgrc",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Alphabeto SGRC - sistema de gestao de risco, corte e distribuicao",
   "main": "./out/main/index.js",
   "author": "example.com",
@@ -18,6 +18,7 @@
     "postinstall": "electron-builder install-app-deps",
     "build:unpack": "npm run build && electron-builder --dir",
     "build:win": "npm run build && electron-builder --win",
+    "release:win": "npm run build && electron-builder --win --publish always",
     "build:mac": "electron-vite build && electron-builder --mac",
     "build:linux": "electron-vite build && electron-builder --linux"
   },

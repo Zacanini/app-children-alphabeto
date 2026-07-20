@@ -1,3 +1,5 @@
-provider: generic
-url: https://example.com/auto-updates
+provider: github
+owner: Zacanini
+repo: app-children-alphabeto
+private: true
 updaterCacheDirName: electron-app-updater

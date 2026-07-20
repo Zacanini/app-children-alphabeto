@@ -4,3 +4,8 @@ out
 .DS_Store
 .eslintcache
 *.log*
+
+# Tokens locais (nunca commitar)
+.env
+.env.*
+!.env.example
