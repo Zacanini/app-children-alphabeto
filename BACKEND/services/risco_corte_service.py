@@ -567,18 +567,36 @@ class RiscoCorteService:
         
         return resultado
     
-    def buscar_historico(self, limite: int = 100, offset: int = 0):
+    def buscar_historico(
+        self,
+        limite: int = 100,
+        offset: int = 0,
+        q: str | None = None,
+        mode: str | None = None,
+        data_inicio: str | None = None,
+        data_fim: str | None = None,
+    ):
         """
         Busca histórico de riscos de corte calculados
-        
+
         Args:
             limite: Número máximo de registros
             offset: Offset para paginação
-        
+            q: Busca livre pelo nome do arquivo
+            mode: 'weight' (malha) ou 'length' (tecido)
+            data_inicio/data_fim: intervalo inclusivo (YYYY-MM-DD)
+
         Returns:
             Lista de RiscoCorteListItem
         """
-        return self.repository.listar_todos(limite, offset)
+        return self.repository.listar_todos(
+            limite,
+            offset,
+            q=q,
+            mode=mode,
+            data_inicio=data_inicio,
+            data_fim=data_fim,
+        )
     
     def buscar_por_id(self, risco_id: int):
         """

@@ -131,6 +131,7 @@ export function Debrum(): React.JSX.Element {
             riscosDisponiveis={riscosDisponiveis}
             distribuicoesDisponiveis={distribuicoesDisponiveis}
             onDeletar={handleDeletar}
+            onBuscar={carregarHistorico}
           />
         </div>
       )}

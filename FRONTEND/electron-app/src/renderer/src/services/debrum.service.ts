@@ -31,6 +31,10 @@ class DebrumService {
     risk_cut_id?: number
     distribution_run_id?: number
     source_context?: string
+    q?: string
+    tipo_debrum?: string
+    data_inicio?: string
+    data_fim?: string
     limite?: number
     offset?: number
   }): Promise<DebrumRunResponse[]> {

@@ -11,6 +11,7 @@ from typing import List, Optional
 from models.debrum import DebrumRunCreate, DebrumRunResponse
 from utils.paths import get_database_path
 from utils.placas import arredondar_placas_meia
+from utils.historico_filtros import clausulas_busca_historico
 
 
 DEBRUM_SOURCE_CONTEXTO_CALCULO_MEDIO = "calculo_medio_mesmo_tecido"
@@ -532,23 +533,39 @@ class DebrumRepository:
         risk_cut_id: Optional[int] = None,
         distribution_run_id: Optional[int] = None,
         source_context: Optional[str] = None,
+        q: Optional[str] = None,
+        tipo_debrum: Optional[str] = None,
+        data_inicio: Optional[str] = None,
+        data_fim: Optional[str] = None,
         limite: int = 100,
         offset: int = 0,
     ) -> List[DebrumRunResponse]:
+        """Lista debruns com filtros opcionais.
+
+        `q` busca no label, observações e nome do arquivo do risco vinculado.
+        """
         with self._get_connection() as conn:
             self._ensure_schema(conn)
-            where_clauses = []
-            params: list = []
+            where_clauses, params = clausulas_busca_historico(
+                q,
+                colunas_texto=["d.label", "d.observacoes", "rc.file_name"],
+                coluna_data="d.created_at",
+                data_inicio=data_inicio,
+                data_fim=data_fim,
+            )
 
             if risk_cut_id is not None:
-                where_clauses.append("risk_cut_id = ?")
+                where_clauses.append("d.risk_cut_id = ?")
                 params.append(risk_cut_id)
             if distribution_run_id is not None:
-                where_clauses.append("distribution_run_id = ?")
+                where_clauses.append("d.distribution_run_id = ?")
                 params.append(distribution_run_id)
             if source_context is not None:
-                where_clauses.append("source_context = ?")
+                where_clauses.append("d.source_context = ?")
                 params.append(source_context)
+            if tipo_debrum:
+                where_clauses.append("COALESCE(d.tipo_debrum, 'aberto') = ?")
+                params.append(tipo_debrum)
 
             where_sql = ""
             if where_clauses:
@@ -556,7 +573,10 @@ class DebrumRepository:
 
             params += [limite, offset]
             rows = conn.execute(
-                f"SELECT * FROM debrum_run {where_sql} ORDER BY created_at DESC LIMIT ? OFFSET ?",
+                f"""SELECT d.* FROM debrum_run d
+                    LEFT JOIN risk_cut rc ON rc.id = d.risk_cut_id
+                    {where_sql}
+                    ORDER BY d.created_at DESC LIMIT ? OFFSET ?""",
                 params,
             ).fetchall()
             return [self._row_to_response(r) for r in rows]

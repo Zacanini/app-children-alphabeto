@@ -141,10 +141,16 @@ class DistribuicaoService {
   /**
    * Lista o histórico de distribuições
    */
-  async listarHistorico(limit: number = 100, offset: number = 0): Promise<DistribuicaoHistoricoListItem[]> {
+  async listarHistorico(
+    limit: number = 100,
+    offset: number = 0,
+    filtros?: { q?: string; mode?: string; data_inicio?: string; data_fim?: string },
+    signal?: AbortSignal
+  ): Promise<DistribuicaoHistoricoListItem[]> {
     try {
       const response = await api.get<DistribuicaoHistoricoListItem[]>('/distribuicao/historico', {
-        params: { limit, offset }
+        params: { limit, offset, ...filtros },
+        signal
       })
       return response.data
     } catch (error) {

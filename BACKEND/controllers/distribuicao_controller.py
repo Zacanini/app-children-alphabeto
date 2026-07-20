@@ -7,7 +7,7 @@ import logging
 
 from fastapi import APIRouter, HTTPException, status, Depends, Body
 from fastapi.responses import JSONResponse
-from typing import Dict, List
+from typing import Dict, List, Optional
 from pydantic import BaseModel
 
 from models.distribuicao import (
@@ -305,21 +305,35 @@ async def salvar_distribuicao(
 async def listar_historico(
     limit: int = 100,
     offset: int = 0,
+    q: Optional[str] = None,
+    mode: Optional[str] = None,
+    data_inicio: Optional[str] = None,
+    data_fim: Optional[str] = None,
     current_user: TokenData = Depends(get_current_user),
     distribuicao_historico_repo: DistributionRunRepository = Depends(get_distribution_run_repository)
 ):
     """
     Lista o histórico de distribuições ordenado por data (mais recente primeiro).
-    
+
     **Parâmetros:**
     - `limit`: Quantidade máxima de registros (padrão: 100)
     - `offset`: Offset para paginação (padrão: 0)
-    
+    - `q`: Busca livre por nome do risco, tecido ou cor (case-insensitive)
+    - `mode`: 'weight' (malha) ou 'length' (tecido)
+    - `data_inicio`/`data_fim`: intervalo inclusivo (YYYY-MM-DD)
+
     **Retorno:**
     - Lista resumida de distribuições
     """
     try:
-        historico = distribuicao_historico_repo.listar(limit=limit, offset=offset)
+        historico = distribuicao_historico_repo.listar(
+            limit=limit,
+            offset=offset,
+            q=q,
+            mode=mode,
+            data_inicio=data_inicio,
+            data_fim=data_fim,
+        )
         return historico
         
     except Exception as e:

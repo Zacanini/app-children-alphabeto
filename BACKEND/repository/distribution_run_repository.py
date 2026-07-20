@@ -18,6 +18,7 @@ from models.distribuicao_historico import (
     RiscoDetalhadoHistorico,
 )
 from utils.paths import get_database_path
+from utils.historico_filtros import clausulas_busca_historico
 
 
 VARIANT_SCHEMA_SQL = """
@@ -417,15 +418,45 @@ class DistributionRunRepository:
             conn.commit()
             return cur.rowcount > 0
 
-    def listar(self, limit: int = 100, offset: int = 0) -> List[DistribuicaoHistoricoListItem]:
+    def listar(
+        self,
+        limit: int = 100,
+        offset: int = 0,
+        q: Optional[str] = None,
+        mode: Optional[str] = None,
+        data_inicio: Optional[str] = None,
+        data_fim: Optional[str] = None,
+    ) -> List[DistribuicaoHistoricoListItem]:
+        """Lista o histórico com filtros opcionais.
+
+        `q` busca no nome do risco, nome do tecido (normalizado) e cor.
+        """
+        clauses, params = clausulas_busca_historico(
+            q,
+            colunas_texto=[
+                "rc.file_name",
+                "dr.fabric_name_normalized",
+                "dr.fabric_name",
+                "dr.color_name",
+            ],
+            coluna_data="dr.created_at",
+            data_inicio=data_inicio,
+            data_fim=data_fim,
+        )
+        if mode:
+            clauses.append("COALESCE(dr.calculation_mode, 'weight') = ?")
+            params.append(mode)
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+
         with self._get_connection() as conn:
             rows = conn.execute(
-                """SELECT dr.*, rc.file_name AS nome_arquivo_risco
+                f"""SELECT dr.*, rc.file_name AS nome_arquivo_risco
                    FROM distribution_run dr
                    JOIN risk_cut rc ON rc.id = dr.risk_cut_id
+                   {where_sql}
                    ORDER BY dr.created_at DESC
                    LIMIT ? OFFSET ?""",
-                (limit, offset),
+                (*params, limit, offset),
             ).fetchall()
 
         return [self._row_to_list_item(row) for row in rows]

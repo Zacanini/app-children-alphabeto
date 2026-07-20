@@ -2,15 +2,15 @@
  * Componente para visualizar o histórico de riscos de corte calculados
  */
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import { isAxiosError } from 'axios'
 import api from '../services/api.service'
 import { RiscoCorteListItem, RiscoCorteResponse } from '../contexts/RiscoCorteContext'
+import { FiltrosHistorico, useHistoricoFiltros } from '../hooks/useHistoricoFiltros'
+import { HistoricoFiltrosBar } from './HistoricoFiltrosBar'
 import '../styles/components/HistoricoRiscos.css'
 
 function HistoricoRiscos(): React.JSX.Element {
-  const [historico, setHistorico] = useState<RiscoCorteListItem[]>([])
-  const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
   const [selectedRisco, setSelectedRisco] = useState<RiscoCorteResponse | null>(null)
@@ -22,6 +22,44 @@ function HistoricoRiscos(): React.JSX.Element {
   const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [isDeleting, setIsDeleting] = useState(false)
 
+  const buscarPagina = useCallback(
+    async (
+      filtros: FiltrosHistorico,
+      limite: number,
+      offset: number,
+      signal: AbortSignal
+    ): Promise<RiscoCorteListItem[]> => {
+      const response = await api.get<RiscoCorteListItem[]>('/api/riscos-corte/historico', {
+        params: {
+          limite,
+          offset,
+          q: filtros.q.trim() || undefined,
+          mode: filtros.tipo || undefined,
+          data_inicio: filtros.dataInicio || undefined,
+          data_fim: filtros.dataFim || undefined
+        },
+        signal
+      })
+      return response.data
+    },
+    []
+  )
+
+  const {
+    itens: historico,
+    setItens: setHistorico,
+    loading,
+    error: fetchError,
+    filtros,
+    setFiltro,
+    limparFiltros,
+    temFiltrosAtivos,
+    temMais,
+    carregandoMais,
+    carregarMais,
+    recarregar
+  } = useHistoricoFiltros<RiscoCorteListItem>(buscarPagina)
+
   useEffect(() => {
     if (successMessage) {
       const timer = setTimeout(() => setSuccessMessage(''), 4000)
@@ -29,29 +67,6 @@ function HistoricoRiscos(): React.JSX.Element {
     }
     return undefined
   }, [successMessage])
-
-  // Carregar histórico ao montar componente
-  useEffect(() => {
-    carregarHistorico()
-  }, [])
-
-  const carregarHistorico = async (): Promise<void> => {
-    setLoading(true)
-    setError('')
-
-    try {
-      const response = await api.get<RiscoCorteListItem[]>('/api/riscos-corte/historico')
-      setHistorico(response.data)
-    } catch (err) {
-      if (isAxiosError(err)) {
-        setError(err.response?.data?.detail || 'Erro ao carregar histórico')
-      } else {
-        setError('Erro desconhecido ao carregar histórico')
-      }
-    } finally {
-      setLoading(false)
-    }
-  }
 
   const abrirDetalhes = async (id: number): Promise<void> => {
     setLoadingDetalhes(true)
@@ -221,7 +236,7 @@ function HistoricoRiscos(): React.JSX.Element {
               {isDeleting ? 'Deletando...' : `Deletar ${selectedIds.length} selecionado(s)`}
             </button>
           )}
-          <button onClick={carregarHistorico} className="btn-refresh" disabled={loading}>
+          <button onClick={recarregar} className="btn-refresh" disabled={loading}>
             {loading ? 'Carregando...' : 'Atualizar'}
           </button>
         </div>
@@ -243,7 +258,19 @@ function HistoricoRiscos(): React.JSX.Element {
         </div>
       )}
 
-      {error && <div className="error-message">{error}</div>}
+      {(error || fetchError) && <div className="error-message">{error || fetchError}</div>}
+
+      <HistoricoFiltrosBar
+        filtros={filtros}
+        setFiltro={setFiltro}
+        limparFiltros={limparFiltros}
+        temFiltrosAtivos={temFiltrosAtivos}
+        placeholder="Buscar pelo nome do arquivo..."
+        tipoOptions={[
+          { value: 'weight', label: 'Malha' },
+          { value: 'length', label: 'Tecido' }
+        ]}
+      />
 
       {loading && !historico.length ? (
         <div className="loading-state">
@@ -251,8 +278,14 @@ function HistoricoRiscos(): React.JSX.Element {
         </div>
       ) : historico.length === 0 ? (
         <div className="empty-state">
-          <p>Nenhum risco de corte calculado ainda.</p>
-          <p>Use o módulo Cálculo Médio por Peça para criar seu primeiro registro.</p>
+          {temFiltrosAtivos ? (
+            <p>Nenhum registro encontrado com esses filtros.</p>
+          ) : (
+            <>
+              <p>Nenhum risco de corte calculado ainda.</p>
+              <p>Use o módulo Cálculo Médio por Peça para criar seu primeiro registro.</p>
+            </>
+          )}
         </div>
       ) : (
         <div className="historico-table-container">
@@ -326,6 +359,16 @@ function HistoricoRiscos(): React.JSX.Element {
               ))}
             </tbody>
           </table>
+          {temMais && (
+            <button
+              type="button"
+              className="historico-carregar-mais"
+              onClick={carregarMais}
+              disabled={carregandoMais}
+            >
+              {carregandoMais ? 'Carregando...' : 'Carregar mais'}
+            </button>
+          )}
         </div>
       )}
 

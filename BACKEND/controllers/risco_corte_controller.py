@@ -220,22 +220,31 @@ async def calcular_peso_medio_multiplos_modelos(
 async def listar_historico(
     limite: int = 100,
     offset: int = 0,
+    q: Optional[str] = None,
+    mode: Optional[str] = None,
+    data_inicio: Optional[str] = None,
+    data_fim: Optional[str] = None,
     current_user: TokenData = Depends(get_current_user),
     risco_corte_service: RiscoCorteService = Depends(get_risco_corte_service)
 ):
     """
     Lista o histórico de riscos de corte calculados.
-    
+
     **Parâmetros:**
     - limite: Número máximo de registros (default: 100)
     - offset: Offset para paginação (default: 0)
-    
+    - q: Busca livre pelo nome do arquivo (case-insensitive)
+    - mode: 'weight' (malha) ou 'length' (tecido)
+    - data_inicio/data_fim: intervalo inclusivo (YYYY-MM-DD)
+
     **Retorna:**
     - Lista simplificada com informações principais de cada risco
     - Ordenada por data de criação (mais recente primeiro)
     """
     try:
-        historico = risco_corte_service.buscar_historico(limite, offset)
+        historico = risco_corte_service.buscar_historico(
+            limite, offset, q=q, mode=mode, data_inicio=data_inicio, data_fim=data_fim
+        )
         return historico
     
     except Exception as e:
@@ -263,7 +272,12 @@ async def listar_riscos(
     - Lista simplificada com informações principais de cada risco
     - Ordenada por data de criação (mais recente primeiro)
     """
-    return await listar_historico(limite, offset, current_user, risco_corte_service)
+    return await listar_historico(
+        limite=limite,
+        offset=offset,
+        current_user=current_user,
+        risco_corte_service=risco_corte_service,
+    )
 
 
 @router.get("/{risco_id}", response_model=RiscoCorteResponse)

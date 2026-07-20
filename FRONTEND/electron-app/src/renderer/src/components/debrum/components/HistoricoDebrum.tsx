@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { FiEye, FiTrash2 } from 'react-icons/fi'
 import type { DebrumHistoricoFiltros, DebrumRunResponse } from '../../../types/debrum.types'
 import type {
@@ -15,8 +15,14 @@ const EMPTY_FILTROS: DebrumHistoricoFiltros = {
   larguraViesMin: '',
   larguraViesMax: '',
   totalPecasMin: '',
-  totalPecasMax: ''
+  totalPecasMax: '',
+  q: '',
+  tipoDebrum: '',
+  dataInicio: '',
+  dataFim: ''
 }
+
+const BUSCA_DEBOUNCE_MS = 300
 
 const DISTRIBUICAO_OBSERVACAO_RE = /distribuicao #(\d+)/i
 
@@ -26,6 +32,13 @@ interface HistoricoDebrumProps {
   riscosDisponiveis: RiscoCorteOption[]
   distribuicoesDisponiveis: DistribuicaoHistoricoListItem[]
   onDeletar: (id: number) => void
+  /** Recarrega o histórico no backend com os filtros de busca ao vivo. */
+  onBuscar?: (filtros?: {
+    q?: string
+    tipo_debrum?: string
+    data_inicio?: string
+    data_fim?: string
+  }) => void
 }
 
 function formatarData(iso: string): string {
@@ -119,10 +132,32 @@ export function HistoricoDebrum({
   isLoading,
   riscosDisponiveis,
   distribuicoesDisponiveis,
-  onDeletar
+  onDeletar,
+  onBuscar
 }: HistoricoDebrumProps): React.JSX.Element {
   const [itemSelecionado, setItemSelecionado] = useState<DebrumRunResponse | null>(null)
   const [filtros, setFiltros] = useState<DebrumHistoricoFiltros>(EMPTY_FILTROS)
+
+  // Busca ao vivo: os campos q/tipo/datas são resolvidos no backend, com
+  // debounce para não disparar uma request por tecla.
+  const primeiraBuscaRef = useRef(true)
+  useEffect(() => {
+    if (!onBuscar) return undefined
+    if (primeiraBuscaRef.current) {
+      primeiraBuscaRef.current = false
+      return undefined
+    }
+    const timer = setTimeout(() => {
+      onBuscar({
+        q: filtros.q.trim() || undefined,
+        tipo_debrum: filtros.tipoDebrum || undefined,
+        data_inicio: filtros.dataInicio || undefined,
+        data_fim: filtros.dataFim || undefined
+      })
+    }, BUSCA_DEBOUNCE_MS)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filtros.q, filtros.tipoDebrum, filtros.dataInicio, filtros.dataFim])
 
   const riscosPorId = useMemo(
     () => new Map(riscosDisponiveis.map((risco) => [risco.id, risco])),
@@ -238,7 +273,7 @@ export function HistoricoDebrum({
     )
   }
 
-  if (historico.length === 0) {
+  if (historico.length === 0 && !temFiltrosAtivos) {
     return (
       <div className="debrum-empty-state debrum-surface-card">
         <strong>Nenhum cálculo salvo ainda.</strong>
@@ -278,6 +313,50 @@ export function HistoricoDebrum({
         </div>
 
         <div className="debrum-history-filter-grid">
+          <div className="form-group">
+            <label htmlFor="debrum-hist-busca">Buscar</label>
+            <input
+              id="debrum-hist-busca"
+              type="text"
+              value={filtros.q}
+              onChange={(event) => atualizarFiltro({ q: event.target.value })}
+              placeholder="Nome do risco, label ou observações"
+            />
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="debrum-hist-tipo">Tipo</label>
+            <select
+              id="debrum-hist-tipo"
+              value={filtros.tipoDebrum}
+              onChange={(event) => atualizarFiltro({ tipoDebrum: event.target.value })}
+            >
+              <option value="">Todos os tipos</option>
+              <option value="aberto">Aberto</option>
+              <option value="ribana">Ribana</option>
+            </select>
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="debrum-hist-data-inicio">De</label>
+            <input
+              id="debrum-hist-data-inicio"
+              type="date"
+              value={filtros.dataInicio}
+              onChange={(event) => atualizarFiltro({ dataInicio: event.target.value })}
+            />
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="debrum-hist-data-fim">Até</label>
+            <input
+              id="debrum-hist-data-fim"
+              type="date"
+              value={filtros.dataFim}
+              onChange={(event) => atualizarFiltro({ dataFim: event.target.value })}
+            />
+          </div>
+
           <div className="form-group">
             <label htmlFor="debrum-hist-risk">Risco</label>
             <select

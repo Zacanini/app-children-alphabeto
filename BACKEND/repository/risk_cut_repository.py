@@ -22,6 +22,7 @@ from models.risco_corte import (
     CalculoIntermediario,
 )
 from utils.paths import get_database_path
+from utils.historico_filtros import clausulas_busca_historico
 
 
 DEBRUM_SOURCE_CONTEXTO_CALCULO_MEDIO = "calculo_medio_mesmo_tecido"
@@ -193,11 +194,35 @@ class RiskCutRepository:
 
             return self._montar_response(conn, row)
 
-    def listar_todos(self, limite: int = 100, offset: int = 0) -> List[RiscoCorteListItem]:
-        """Lista riscos para exibição na tela (sem carregar páginas/PDF)."""
+    def listar_todos(
+        self,
+        limite: int = 100,
+        offset: int = 0,
+        q: Optional[str] = None,
+        mode: Optional[str] = None,
+        data_inicio: Optional[str] = None,
+        data_fim: Optional[str] = None,
+    ) -> List[RiscoCorteListItem]:
+        """Lista riscos para exibição na tela (sem carregar páginas/PDF).
+
+        Filtros opcionais: `q` (nome do arquivo), `mode` ('weight' | 'length')
+        e intervalo de datas inclusivo sobre created_at.
+        """
+        clauses, params = clausulas_busca_historico(
+            q,
+            colunas_texto=["rc.file_name"],
+            coluna_data="rc.created_at",
+            data_inicio=data_inicio,
+            data_fim=data_fim,
+        )
+        if mode:
+            clauses.append("COALESCE(rc.calculation_mode, 'weight') = ?")
+            params.append(mode)
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+
         with self._get_connection() as conn:
             rows = conn.execute(
-                """SELECT
+                f"""SELECT
                     rc.id, rc.file_name, rc.created_at, rc.fabric_weight_gm2, rc.calculation_mode,
                     rc.total_pieces, rc.average_piece_weight_g,
                     COUNT(DISTINCT rcp.id) AS total_paginas,
@@ -205,10 +230,11 @@ class RiskCutRepository:
                 FROM risk_cut rc
                 LEFT JOIN risk_cut_page rcp ON rcp.risk_cut_id = rc.id
                 LEFT JOIN risk_cut_file rf ON rf.id = rc.source_pdf_id
+                {where_sql}
                 GROUP BY rc.id
                 ORDER BY rc.created_at DESC
                 LIMIT ? OFFSET ?""",
-                (limite, offset),
+                (*params, limite, offset),
             ).fetchall()
 
             result = []

@@ -2,13 +2,15 @@
  * Componente para visualizar o histórico de distribuições de tecido
  */
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import distribuicaoService from '../services/distribuicao.service'
 import type {
   DistribuicaoHistoricoListItem,
   DistribuicaoHistoricoResponse,
   DistribuicaoVariante
 } from '../types/distribuicao.types'
+import { FiltrosHistorico, useHistoricoFiltros } from '../hooks/useHistoricoFiltros'
+import { HistoricoFiltrosBar } from './HistoricoFiltrosBar'
 import '../styles/components/HistoricoDistribuicao.css'
 
 const ORDEM_TAMANHOS: Record<string, number> = {
@@ -135,8 +137,6 @@ const obterVariantesHistorico = (
 }
 
 function HistoricoDistribuicao(): React.JSX.Element {
-  const [historico, setHistorico] = useState<DistribuicaoHistoricoListItem[]>([])
-  const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
   const [selectedItem, setSelectedItem] = useState<DistribuicaoHistoricoResponse | null>(null)
@@ -145,6 +145,42 @@ function HistoricoDistribuicao(): React.JSX.Element {
   const [downloadingId, setDownloadingId] = useState<number | null>(null)
   const [activeVariantIndex, setActiveVariantIndex] = useState(0)
 
+  const buscarPagina = useCallback(
+    async (
+      filtros: FiltrosHistorico,
+      limite: number,
+      offset: number,
+      signal: AbortSignal
+    ): Promise<DistribuicaoHistoricoListItem[]> =>
+      distribuicaoService.listarHistorico(
+        limite,
+        offset,
+        {
+          q: filtros.q.trim() || undefined,
+          mode: filtros.tipo || undefined,
+          data_inicio: filtros.dataInicio || undefined,
+          data_fim: filtros.dataFim || undefined
+        },
+        signal
+      ),
+    []
+  )
+
+  const {
+    itens: historico,
+    setItens: setHistorico,
+    loading,
+    error: fetchError,
+    filtros,
+    setFiltro,
+    limparFiltros,
+    temFiltrosAtivos,
+    temMais,
+    carregandoMais,
+    carregarMais,
+    recarregar
+  } = useHistoricoFiltros<DistribuicaoHistoricoListItem>(buscarPagina)
+
   useEffect(() => {
     if (successMessage) {
       const timer = setTimeout(() => setSuccessMessage(''), 4000)
@@ -152,25 +188,6 @@ function HistoricoDistribuicao(): React.JSX.Element {
     }
     return undefined
   }, [successMessage])
-
-  // Carregar histórico ao montar componente
-  useEffect(() => {
-    carregarHistorico()
-  }, [])
-
-  const carregarHistorico = async (): Promise<void> => {
-    setLoading(true)
-    setError('')
-
-    try {
-      const dados = await distribuicaoService.listarHistorico()
-      setHistorico(dados)
-    } catch (err: any) {
-      setError(err.message || 'Erro ao carregar histórico')
-    } finally {
-      setLoading(false)
-    }
-  }
 
   const abrirDetalhes = async (id: number): Promise<void> => {
     setLoadingDetalhes(true)
@@ -361,10 +378,22 @@ function HistoricoDistribuicao(): React.JSX.Element {
     <div className="historico-distribuicao">
       <div className="historico-header">
         <h2>Histórico de Distribuições</h2>
-        <button onClick={carregarHistorico} className="btn-refresh" disabled={loading}>
+        <button onClick={recarregar} className="btn-refresh" disabled={loading}>
           {loading ? 'Carregando...' : 'Atualizar'}
         </button>
       </div>
+
+      <HistoricoFiltrosBar
+        filtros={filtros}
+        setFiltro={setFiltro}
+        limparFiltros={limparFiltros}
+        temFiltrosAtivos={temFiltrosAtivos}
+        placeholder="Buscar por risco, tecido ou cor..."
+        tipoOptions={[
+          { value: 'weight', label: 'Malha' },
+          { value: 'length', label: 'Tecido' }
+        ]}
+      />
 
       {successMessage && (
         <div className="success-message" style={{ background: 'var(--color-success-bg, #d4edda)', color: 'var(--color-success-text, #155724)', padding: '12px 16px', borderRadius: '8px', marginBottom: '16px', fontWeight: 500 }}>
@@ -372,9 +401,9 @@ function HistoricoDistribuicao(): React.JSX.Element {
         </div>
       )}
 
-      {error && (
+      {(error || fetchError) && (
         <div className="error-message">
-          {error}
+          {error || fetchError}
         </div>
       )}
 
@@ -384,8 +413,14 @@ function HistoricoDistribuicao(): React.JSX.Element {
         </div>
       ) : historico.length === 0 ? (
         <div className="empty-state">
-          <p>Nenhuma distribuição salva ainda.</p>
-          <p>Use o módulo "Distribuição de Tecido" para calcular e salvar uma distribuição.</p>
+          {temFiltrosAtivos ? (
+            <p>Nenhuma distribuição encontrada com esses filtros.</p>
+          ) : (
+            <>
+              <p>Nenhuma distribuição salva ainda.</p>
+              <p>Use o módulo "Distribuição de Tecido" para calcular e salvar uma distribuição.</p>
+            </>
+          )}
         </div>
       ) : (
         <div className="historico-table-container">
@@ -634,6 +669,16 @@ function HistoricoDistribuicao(): React.JSX.Element {
               })}
             </tbody>
           </table>
+          {temMais && (
+            <button
+              type="button"
+              className="historico-carregar-mais"
+              onClick={carregarMais}
+              disabled={carregandoMais}
+            >
+              {carregandoMais ? 'Carregando...' : 'Carregar mais'}
+            </button>
+          )}
         </div>
       )}
 

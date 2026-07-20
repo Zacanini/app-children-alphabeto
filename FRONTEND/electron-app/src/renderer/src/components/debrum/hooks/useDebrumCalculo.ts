@@ -276,7 +276,12 @@ interface UseDebrumCalculoReturn {
   setInput: (patch: Partial<DebrumInput>) => void
   handleSalvar: () => Promise<void>
   handleDeletar: (id: number) => Promise<void>
-  carregarHistorico: () => Promise<void>
+  carregarHistorico: (filtros?: {
+    q?: string
+    tipo_debrum?: string
+    data_inicio?: string
+    data_fim?: string
+  }) => Promise<void>
 }
 
 export function useDebrumCalculo(): UseDebrumCalculoReturn {
@@ -574,21 +579,29 @@ export function useDebrumCalculo(): UseDebrumCalculoReturn {
     }
   }, [])
 
-  const carregarHistorico = useCallback(async () => {
-    setIsLoadingHistorico(true)
-    setErrorMsg(null)
-    try {
-      const [data] = await Promise.all([
-        debrumService.listar({ limite: 500 }),
-        carregarOpcoesVinculo(),
-      ])
-      setHistorico(data)
-    } catch {
-      setErrorMsg('Erro ao carregar histórico de debrum.')
-    } finally {
-      setIsLoadingHistorico(false)
-    }
-  }, [carregarOpcoesVinculo])
+  const carregarHistorico = useCallback(
+    async (filtros?: {
+      q?: string
+      tipo_debrum?: string
+      data_inicio?: string
+      data_fim?: string
+    }) => {
+      setIsLoadingHistorico(true)
+      setErrorMsg(null)
+      try {
+        const [data] = await Promise.all([
+          debrumService.listar({ limite: 500, ...filtros }),
+          carregarOpcoesVinculo(),
+        ])
+        setHistorico(data)
+      } catch {
+        setErrorMsg('Erro ao carregar histórico de debrum.')
+      } finally {
+        setIsLoadingHistorico(false)
+      }
+    },
+    [carregarOpcoesVinculo]
+  )
 
   return {
     input,

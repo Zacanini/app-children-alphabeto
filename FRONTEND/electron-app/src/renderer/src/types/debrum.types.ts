@@ -96,6 +96,11 @@ export interface DebrumHistoricoFiltros {
   larguraViesMax: string
   totalPecasMin: string
   totalPecasMax: string
+  /** Filtros resolvidos no backend (busca ao vivo). */
+  q: string
+  tipoDebrum: string
+  dataInicio: string
+  dataFim: string
 }
 
 /** Configuração de UM debrum integrado dentro de um BlocoGramatura (a peça pode ter vários). */
