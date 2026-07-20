@@ -8,6 +8,7 @@ import HistoricoDistribuicao from './HistoricoDistribuicao'
 import Distribuicao from './Distribuicao'
 import Debrum from './debrum/Debrum'
 import DashboardHome from './dashboard/DashboardHome'
+import AppUpdateSettings from './AppUpdateSettings'
 import ThemeToggle from './ThemeToggle'
 import logoSvg from '../assets/logo.svg'
 import '../styles/components/Dashboard.css'
@@ -213,7 +214,7 @@ function Dashboard(): React.JSX.Element {
                   <h3 className="card-title">Configurações do Sistema</h3>
                 </div>
                 <div className="card-body">
-                  <p>Módulo de configurações em desenvolvimento...</p>
+                  <AppUpdateSettings />
                 </div>
               </div>
             )}

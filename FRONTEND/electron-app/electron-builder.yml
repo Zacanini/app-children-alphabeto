@@ -15,6 +15,9 @@ win:
   executableName: alphabeto-sgrc
   icon: resources/icon_alphabeto.ico
 nsis:
+  oneClick: true
+  perMachine: false
+  allowElevation: false
   artifactName: ${name}-${version}-setup.${ext}
   shortcutName: ${productName}
   uninstallDisplayName: ${productName}
@@ -47,5 +50,6 @@ publish:
   owner: Zacanini
   repo: app-children-alphabeto
   private: true
+  releaseType: release
   # Token de publicação (escrita) fica em GH_TOKEN na máquina do
   # desenvolvedor ao rodar `npm run release:win` — nunca é embutido no app.

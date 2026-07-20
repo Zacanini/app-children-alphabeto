@@ -8,6 +8,22 @@ import { autoUpdater } from 'electron-updater'
 
 // Variável global para manter referência ao processo do backend
 let backendProcess: ChildProcess | null = null;
+type UpdateStatus = 'idle' | 'checking' | 'available' | 'downloading' | 'downloaded' | 'up-to-date' | 'error' | 'unavailable'
+
+interface UpdateState {
+  status: UpdateStatus
+  message: string
+  version?: string
+  percent?: number
+}
+
+let updateState: UpdateState = {
+  status: 'idle',
+  message: 'Atualizações ainda não foram verificadas.'
+}
+let autoUpdateConfigured = false
+let updateCheckInProgress = false
+let updateDownloadInProgress = false
 const BACKEND_HOST = '127.0.0.1';
 const BACKEND_PORT = '8000';
 const BACKEND_HEALTHCHECK_URL = `http://${BACKEND_HOST}:${BACKEND_PORT}/health`;
@@ -16,6 +32,38 @@ const BACKEND_POLL_INTERVAL_MS = 500;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function publicarStatusAtualizacao(novoEstado: UpdateState): void {
+  updateState = novoEstado
+  for (const window of BrowserWindow.getAllWindows()) {
+    window.webContents.send('app-update:status', updateState)
+  }
+}
+
+async function verificarAtualizacao(): Promise<UpdateState> {
+  if (!app.isPackaged || !autoUpdateConfigured) {
+    publicarStatusAtualizacao({
+      status: 'unavailable',
+      message: 'As atualizações estão disponíveis apenas no aplicativo instalado.'
+    })
+    return updateState
+  }
+
+  if (updateCheckInProgress || updateDownloadInProgress) {
+    return updateState
+  }
+
+  updateCheckInProgress = true
+  try {
+    await autoUpdater.checkForUpdates()
+  } catch {
+    // O evento `error` centraliza a mensagem segura para a interface.
+  } finally {
+    updateCheckInProgress = false
+  }
+
+  return updateState
 }
 
 async function waitForBackendReady(): Promise<void> {
@@ -124,6 +172,10 @@ function configurarAutoUpdate(): void {
   const updateToken = import.meta.env.MAIN_VITE_GH_UPDATE_TOKEN
 
   if (!updateToken) {
+    publicarStatusAtualizacao({
+      status: 'unavailable',
+      message: 'Atualização automática não configurada neste pacote.'
+    })
     console.warn('[AutoUpdate] MAIN_VITE_GH_UPDATE_TOKEN não configurado — atualização automática desabilitada.')
     return
   }
@@ -138,24 +190,54 @@ function configurarAutoUpdate(): void {
 
   autoUpdater.autoDownload = true
   autoUpdater.autoInstallOnAppQuit = true
+  autoUpdateConfigured = true
 
   autoUpdater.on('checking-for-update', () => {
+    publicarStatusAtualizacao({ status: 'checking', message: 'Buscando atualizações...' })
     console.log('[AutoUpdate] Verificando atualizações...')
   })
 
   autoUpdater.on('update-available', (info) => {
+    updateDownloadInProgress = true
+    publicarStatusAtualizacao({
+      status: 'available',
+      version: info.version,
+      message: `Atualização ${info.version} encontrada. Iniciando download...`
+    })
     console.log('[AutoUpdate] Atualização disponível:', info.version)
   })
 
   autoUpdater.on('update-not-available', () => {
+    publicarStatusAtualizacao({ status: 'up-to-date', message: 'Você já está na versão mais recente.' })
     console.log('[AutoUpdate] App já está na versão mais recente.')
   })
 
+  autoUpdater.on('download-progress', (progress) => {
+    publicarStatusAtualizacao({
+      status: 'downloading',
+      version: updateState.version,
+      percent: progress.percent,
+      message: `Baixando atualização: ${Math.round(progress.percent)}%`
+    })
+  })
+
   autoUpdater.on('error', (err) => {
+    updateDownloadInProgress = false
+    publicarStatusAtualizacao({
+      status: 'error',
+      message: 'Não foi possível verificar ou baixar a atualização. Tente novamente.'
+    })
     console.error('[AutoUpdate] Erro ao verificar/baixar atualização:', err)
   })
 
   autoUpdater.on('update-downloaded', (info) => {
+    updateDownloadInProgress = false
+    publicarStatusAtualizacao({
+      status: 'downloaded',
+      version: info.version,
+      percent: 100,
+      message: `A atualização ${info.version} foi baixada e está pronta para instalar.`
+    })
     console.log('[AutoUpdate] Atualização baixada:', info.version)
     dialog
       .showMessageBox({
@@ -174,9 +256,7 @@ function configurarAutoUpdate(): void {
       })
   })
 
-  autoUpdater.checkForUpdates().catch((err) => {
-    console.error('[AutoUpdate] Falha ao iniciar verificação:', err)
-  })
+  void verificarAtualizacao()
 }
 
 function createWindow(): void {
@@ -236,6 +316,8 @@ app.whenReady().then(async () => {
 
   // IPC test
   ipcMain.on('ping', () => console.log('pong'))
+  ipcMain.handle('app-update:get-status', () => updateState)
+  ipcMain.handle('app-update:check', () => verificarAtualizacao())
 
   // INICIE O BACKEND AQUI antes de criar a janela
   // Use SKIP_BACKEND=true para desenvolvimento com backend manual
