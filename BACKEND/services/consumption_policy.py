@@ -17,9 +17,9 @@ ResourceUnit = Literal["kg", "m"]
 AverageUnit = Literal["g/peca", "m/peca"]
 
 
-# Margem final aprovada para Meia Malha: 2 cm por peca.
+# Margem final aprovada para Meia Malha: 1 cm por peca.
 # Se o cliente pedir outro valor, alterar esta constante.
-MEIA_MALHA_MARGEM_FINAL_M_PECA = 0.02
+MEIA_MALHA_MARGEM_FINAL_M_PECA = 0.01
 MEIA_MALHA_TARA_M_POR_ROLO = 1.0
 
 

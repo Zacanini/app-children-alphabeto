@@ -14,9 +14,16 @@ from utils.placas import arredondar_placas_meia
 
 
 ALTURA_PLACA_OPERACIONAL_PADRAO_M = 1.15
-ALTURA_PLACA_REAL_CONSUMO_PADRAO_M = 1.35
+ALTURA_PLACA_REAL_CONSUMO_PADRAO_M = 1.35  # Aberto
+ALTURA_PLACA_REAL_CONSUMO_RIBANA_M = 1.30  # Ribana (aprovado com Felipe/Alphabeto, reuniao 29/07/2026)
 LIMITE_GRAMATURA_LINEAR_EM_KG_M = 10
 DIVISAO_OPERACIONAL_TOLERANCIA = 1e-9
+
+
+def resolver_altura_real_consumo_padrao(tipo_debrum: Optional[str]) -> float:
+    """Altura real para consumo quando o cliente nao informa o valor explicitamente."""
+    tipo = (tipo_debrum or "aberto").strip().lower()
+    return ALTURA_PLACA_REAL_CONSUMO_RIBANA_M if tipo == "ribana" else ALTURA_PLACA_REAL_CONSUMO_PADRAO_M
 
 
 def arredondar_decimal(valor: float, casas: int = 2) -> float:
@@ -147,7 +154,7 @@ def calcular_debrum(dados: DebrumRunCreate) -> dict:
     pecas_produzidas_sugeridas = math.floor(
         placas_para_consumo * pecas_por_placa + DIVISAO_OPERACIONAL_TOLERANCIA
     )
-    altura_placa_real_m = dados.altura_placa_real_m or ALTURA_PLACA_REAL_CONSUMO_PADRAO_M
+    altura_placa_real_m = dados.altura_placa_real_m or resolver_altura_real_consumo_padrao(tipo_debrum)
 
     gramatura_por_peca_g: Optional[float] = None
     peso_total_placas_g: Optional[float] = None

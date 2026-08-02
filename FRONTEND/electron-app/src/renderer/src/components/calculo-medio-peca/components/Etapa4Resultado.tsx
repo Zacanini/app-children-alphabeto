@@ -72,7 +72,7 @@ function EquacaoChips({ calculos }: { calculos: CalculoIntermediario }): React.J
         </span>
         <span className="equacao-operador">+</span>
         <span className="equacao-chip">
-          margem <strong>{formatNumber(calculos.margem_final_por_peca ?? 0.02, 2)} m</strong>
+          margem <strong>{formatNumber(calculos.margem_final_por_peca ?? 0.01, 2)} m</strong>
         </span>
         <span className="equacao-operador">=</span>
         <span className="equacao-chip is-total">

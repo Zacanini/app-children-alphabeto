@@ -11,6 +11,7 @@ import type {
 } from '../types/distribuicao.types'
 import { FiltrosHistorico, useHistoricoFiltros } from '../hooks/useHistoricoFiltros'
 import { HistoricoFiltrosBar } from './HistoricoFiltrosBar'
+import { quebrarNomeRisco } from './distribuicao/utils'
 import '../styles/components/HistoricoDistribuicao.css'
 
 const ORDEM_TAMANHOS: Record<string, number> = {
@@ -76,21 +77,34 @@ const extrairRotulosUnicos = (valores: Array<string | null | undefined>): string
   return resultado
 }
 
-const renderBadgesDistribuicao = (
-  item: Pick<DistribuicaoHistoricoListItem, 'color_name' | 'fabric_name'>
-): React.JSX.Element | null => {
-  const colorName = item.color_name?.trim()
-  const fabricName = item.fabric_name?.trim()
-
-  if (!colorName && !fabricName) {
-    return null
-  }
+const renderArquivoCell = (
+  item: Pick<DistribuicaoHistoricoListItem, 'nome_arquivo_risco'>
+): React.JSX.Element => {
+  const { arquivo, referencia } = quebrarNomeRisco(item.nome_arquivo_risco)
 
   return (
-    <span className="arquivo-cell-badges">
-      {colorName ? <span className="badge badge-secondary">{colorName}</span> : null}
-      {fabricName ? <span className="badge badge-info">{fabricName}</span> : null}
-    </span>
+    <div className="arquivo-cell-stack" title={item.nome_arquivo_risco}>
+      <strong>{arquivo}</strong>
+      {referencia && <small>{referencia}</small>}
+    </div>
+  )
+}
+
+const renderCorCell = (item: Pick<DistribuicaoHistoricoListItem, 'color_name'>): React.JSX.Element => {
+  const colorName = item.color_name?.trim()
+  return colorName ? (
+    <span className="badge badge-secondary" title={colorName}>{colorName}</span>
+  ) : (
+    <span className="cell-empty">—</span>
+  )
+}
+
+const renderTecidoCell = (item: Pick<DistribuicaoHistoricoListItem, 'fabric_name'>): React.JSX.Element => {
+  const fabricName = item.fabric_name?.trim()
+  return fabricName ? (
+    <span className="badge badge-info" title={fabricName}>{fabricName}</span>
+  ) : (
+    <span className="cell-empty">—</span>
   )
 }
 
@@ -428,6 +442,8 @@ function HistoricoDistribuicao(): React.JSX.Element {
             <colgroup>
               <col className="col-id" />
               <col className="col-risco" />
+              <col className="col-cor" />
+              <col className="col-tecido" />
               <col className="col-data" />
               <col className="col-kg" />
               <col className="col-kg" />
@@ -442,6 +458,8 @@ function HistoricoDistribuicao(): React.JSX.Element {
               <tr>
                 <th>ID</th>
                 <th>Risco</th>
+                <th>Cor</th>
+                <th>Tecido</th>
                 <th>Data</th>
                 <th>Kg Disp.</th>
                 <th>Kg Gasto</th>
@@ -468,7 +486,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
                     <React.Fragment key={`group-${gid}`}>
                       {/* Linha cabeçalho do grupo */}
                       <tr className="group-header-row" onClick={() => toggleGroup(gid, groupItems)}>
-                        <td colSpan={11}>
+                        <td colSpan={13}>
                           <div className="group-header-content">
                             {/* Lado esquerdo: info do grupo */}
                             <div className="group-header-left">
@@ -536,9 +554,10 @@ function HistoricoDistribuicao(): React.JSX.Element {
                             </div>
                           </td>
                           <td className="arquivo-cell">
-                            {renderBadgesDistribuicao(item)}
-                            {item.nome_arquivo_risco}
+                            {renderArquivoCell(item)}
                           </td>
+                          <td className="cor-cell">{renderCorCell(item)}</td>
+                          <td className="tecido-cell">{renderTecidoCell(item)}</td>
                           <td>{formatarData(item.data_criacao)}</td>
                           <td>{formatKg(item.kg_disponivel_inicial)}</td>
                           <td>{formatKg(item.kg_gasto)}</td>
@@ -606,9 +625,10 @@ function HistoricoDistribuicao(): React.JSX.Element {
                   <tr key={item.id}>
                     <td>{item.id}</td>
                     <td className="arquivo-cell">
-                      {renderBadgesDistribuicao(item)}
-                      {item.nome_arquivo_risco}
+                      {renderArquivoCell(item)}
                     </td>
+                    <td className="cor-cell">{renderCorCell(item)}</td>
+                    <td className="tecido-cell">{renderTecidoCell(item)}</td>
                     <td>{formatarData(item.data_criacao)}</td>
                     <td>{formatKg(item.kg_disponivel_inicial)}</td>
                     <td>{formatKg(item.kg_gasto)}</td>

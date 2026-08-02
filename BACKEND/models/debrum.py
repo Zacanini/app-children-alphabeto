@@ -15,9 +15,13 @@ class DebrumRunCreate(BaseModel):
     )
     altura_placa_m: float = Field(..., gt=0, description="Altura da placa em metros")
     altura_placa_real_m: Optional[float] = Field(
-        default=1.35,
+        default=None,
         gt=0,
-        description="Altura real da placa usada para consumo/peso em metros"
+        description=(
+            "Altura real da placa usada para consumo/peso em metros. "
+            "Se omitido, o servico aplica o padrao por tipo_debrum "
+            "(1.35 aberto / 1.30 ribana)."
+        )
     )
     largura_placa_m: float = Field(..., gt=0, description="Largura da placa em metros")
     largura_vies_m: float = Field(..., gt=0, description="Largura do viés em metros")

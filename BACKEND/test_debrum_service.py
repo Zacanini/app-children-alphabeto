@@ -207,11 +207,14 @@ class TestDebrumRibana:
         assert resultado["pecas_por_placa"] == 90
 
     def test_peso_tecnico_usa_pecas_por_placa_da_ribana(self):
-        """O pipeline de peso é o mesmo do Aberto, a partir de pecas_por_placa."""
+        """O pipeline de peso é o mesmo do Aberto, a partir de pecas_por_placa.
+
+        Ribana usa a altura real de consumo padrão de 1,30 m quando não informada
+        explicitamente (Aberto continua em 1,35 m — ver test_default_aberto_*).
+        """
         dados = DebrumRunCreate(
             tipo_debrum="ribana",
             altura_placa_m=1.15,
-            altura_placa_real_m=1.35,
             largura_vies_m=0.042,
             largura_placa_m=1.60,
             comprimento_vies_peca_m=0.48,
@@ -221,8 +224,9 @@ class TestDebrumRibana:
 
         resultado = calcular_debrum(dados)
 
-        assert resultado["peso_placa_real_g"] == pytest.approx(405)  # 1,35 × 300
-        assert resultado["peso_unitario_tecnico_g"] == pytest.approx(4.5)  # 405 / 90
+        assert resultado["altura_placa_real_m"] == pytest.approx(1.30)
+        assert resultado["peso_placa_real_g"] == pytest.approx(390)  # 1,30 × 300
+        assert resultado["peso_unitario_tecnico_g"] == pytest.approx(4.33)  # 390 / 90
 
     def test_default_aberto_preserva_comportamento_atual(self):
         """Sem tipo_debrum, o cálculo segue como Aberto (retrocompatibilidade)."""

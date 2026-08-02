@@ -25,15 +25,14 @@ from repository.debrum_repository import DebrumRepository, get_debrum_repository
 from repository.risk_cut_repository import RiskCutRepository, get_risk_cut_repository
 from services.debrum_service import (
     ALTURA_PLACA_OPERACIONAL_PADRAO_M,
-    ALTURA_PLACA_REAL_CONSUMO_PADRAO_M,
     calcular_debrum,
+    resolver_altura_real_consumo_padrao,
 )
 from services.consumption_policy import get_consumption_policy
 from utils.text_parser import TextParser
 
 
 DEBRUM_ALTURA_PLACA_PADRAO_M = ALTURA_PLACA_OPERACIONAL_PADRAO_M
-DEBRUM_ALTURA_PLACA_REAL_CONSUMO_M = ALTURA_PLACA_REAL_CONSUMO_PADRAO_M
 DEBRUM_SOURCE_CONTEXTO_CALCULO_MEDIO = "calculo_medio_mesmo_tecido"
 
 
@@ -91,7 +90,7 @@ class RiscoCorteService:
         dados_debrum = DebrumRunCreate(
             tipo_debrum=config.tipo_debrum,
             altura_placa_m=DEBRUM_ALTURA_PLACA_PADRAO_M,
-            altura_placa_real_m=DEBRUM_ALTURA_PLACA_REAL_CONSUMO_M,
+            altura_placa_real_m=resolver_altura_real_consumo_padrao(config.tipo_debrum),
             largura_placa_m=config.largura_placa_m,
             largura_vies_m=config.largura_vies_m,
             comprimento_vies_peca_m=config.comprimento_vies_peca_m,

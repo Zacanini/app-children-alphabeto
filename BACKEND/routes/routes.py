@@ -4,6 +4,7 @@ from controllers.dashboard_controller import router as dashboard_router
 from controllers.risco_corte_controller import router as risco_corte_router
 from controllers.distribuicao_controller import router as distribuicao_router
 from controllers.debrum_controller import router as debrum_router
+from controllers.relatorios_controller import router as relatorios_router
 
 
 def setup_routes(app):
@@ -22,3 +23,6 @@ def setup_routes(app):
 
     # Rotas de debrum/viés
     app.include_router(debrum_router)
+
+    # Rotas de relatórios
+    app.include_router(relatorios_router)

@@ -138,6 +138,7 @@
 .historico-table td {
   padding: 1rem;
   color: var(--text-color);
+  vertical-align: top;
 }
 
 .checkbox-col {
@@ -153,11 +154,28 @@
 }
 
 .arquivo-cell {
-  max-width: 250px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  max-width: 320px;
   font-weight: 500;
+}
+
+.arquivo-cell-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.arquivo-cell-stack strong {
+  color: var(--text-color);
+  font-weight: 600;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.arquivo-cell-stack small {
+  color: var(--text-secondary, #888);
+  font-size: 0.78rem;
+  line-height: 1.3;
+  word-break: break-word;
 }
 
 .peso-cell {

@@ -23,6 +23,7 @@ from models.risco_corte import (
 )
 from utils.paths import get_database_path
 from utils.historico_filtros import clausulas_busca_historico
+from services.consumption_policy import MEIA_MALHA_MARGEM_FINAL_M_PECA
 
 
 DEBRUM_SOURCE_CONTEXTO_CALCULO_MEDIO = "calculo_medio_mesmo_tecido"
@@ -466,7 +467,7 @@ class RiskCutRepository:
             average_unit=average_unit,
             average_piece_consumption=peso_medio_final,
             total_resource_consumption=row["total_weight_kg"],
-            margem_final_por_peca=(0.02 if calculation_mode == "length" else 1.0),
+            margem_final_por_peca=(MEIA_MALHA_MARGEM_FINAL_M_PECA if calculation_mode == "length" else 1.0),
             gramatura_por_tamanho=gramatura_por_tamanho,
         )
 

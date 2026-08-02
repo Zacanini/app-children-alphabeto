@@ -8,7 +8,19 @@ import api from '../services/api.service'
 import { RiscoCorteListItem, RiscoCorteResponse } from '../contexts/RiscoCorteContext'
 import { FiltrosHistorico, useHistoricoFiltros } from '../hooks/useHistoricoFiltros'
 import { HistoricoFiltrosBar } from './HistoricoFiltrosBar'
+import { quebrarNomeRisco } from './distribuicao/utils'
 import '../styles/components/HistoricoRiscos.css'
+
+const renderArquivoCell = (nomeArquivo: string): React.JSX.Element => {
+  const { arquivo, referencia } = quebrarNomeRisco(nomeArquivo)
+
+  return (
+    <div className="arquivo-cell-stack" title={nomeArquivo}>
+      <strong>{arquivo}</strong>
+      {referencia && <small>{referencia}</small>}
+    </div>
+  )
+}
 
 function HistoricoRiscos(): React.JSX.Element {
   const [error, setError] = useState('')
@@ -321,7 +333,7 @@ function HistoricoRiscos(): React.JSX.Element {
                     />
                   </td>
                   <td>{risco.id}</td>
-                  <td className="arquivo-cell">{risco.nome_arquivo}</td>
+                  <td className="arquivo-cell">{renderArquivoCell(risco.nome_arquivo)}</td>
                   <td>{risco.calculation_mode === 'length' ? 'Tecido' : 'Malha'}</td>
                   <td>{formatarData(risco.data_criacao)}</td>
                   <td>{risco.calculation_mode === 'length' ? '—' : risco.gramatura_metro}</td>

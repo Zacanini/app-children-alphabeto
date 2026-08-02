@@ -1,0 +1,81 @@
+.relatorios-home .relatorios-kpis {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.relatorios-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--spacing-md);
+  padding: var(--spacing-md);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-color);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-sm);
+}
+
+.relatorios-filtros-datas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--spacing-sm);
+}
+
+.relatorios-filtros-datas label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--font-size-xs);
+  color: var(--text-tertiary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.relatorios-filtros-datas input[type='date'] {
+  padding: 0.4rem 0.6rem;
+  border-radius: var(--radius-md, 8px);
+  border: 1px solid var(--border-color);
+  background: var(--bg-color);
+  color: var(--text-color);
+}
+
+.relatorios-filtros-presets {
+  display: flex;
+  gap: var(--spacing-sm);
+}
+
+.relatorios-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+}
+
+.relatorios-lancamentos-table-container {
+  overflow-x: auto;
+}
+
+.relatorios-lancamentos-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.relatorios-lancamentos-table th {
+  text-align: left;
+  padding: 0.6rem 0.75rem;
+  font-size: var(--font-size-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--text-tertiary);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.relatorios-lancamentos-table td {
+  padding: 0.55rem 0.75rem;
+  font-size: 0.88rem;
+  color: var(--text-color);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.relatorios-lancamentos-table tbody tr:hover {
+  background-color: rgba(255, 138, 101, 0.05);
+}

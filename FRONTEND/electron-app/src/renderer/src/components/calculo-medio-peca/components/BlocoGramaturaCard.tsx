@@ -14,8 +14,12 @@ interface DebrumPreview {
 }
 
 const ALTURA_PLACA_OPERACIONAL_M = 1.15
-const ALTURA_PLACA_REAL_CONSUMO_M = 1.35
+const ALTURA_PLACA_REAL_CONSUMO_M = 1.35 // Aberto
+const ALTURA_PLACA_REAL_CONSUMO_RIBANA_M = 1.30 // Ribana
 const DIVISAO_OPERACIONAL_TOLERANCIA = 1e-9
+
+const resolverAlturaRealConsumoPadrao = (tipoDebrum: string | undefined): number =>
+  (tipoDebrum ?? 'aberto') === 'ribana' ? ALTURA_PLACA_REAL_CONSUMO_RIBANA_M : ALTURA_PLACA_REAL_CONSUMO_M
 
 function parsePositiveNumber(value: string | undefined): number | null {
   if (!value) return null
@@ -76,7 +80,7 @@ function calcularPreviewDebrum(
   }
   if (pecasPorPlaca <= 0) return null
 
-  const pesoPlacaRealG = roundTo(ALTURA_PLACA_REAL_CONSUMO_M * gramaturaTecido)
+  const pesoPlacaRealG = roundTo(resolverAlturaRealConsumoPadrao(config.tipoDebrum) * gramaturaTecido)
 
   return {
     gramaturaTecidoGm: gramaturaTecido,
@@ -268,7 +272,7 @@ export function BlocoGramaturaCard({
         {isLengthMode && (
           <div className="info-box info-box-compact">
             Tecido calcula o consumo diretamente em metros. A margem atual é
-            +3 cm por folha e +2 cm por peça.
+            +3 cm por folha e +1 cm por peça.
           </div>
         )}
 
@@ -536,7 +540,7 @@ export function BlocoGramaturaCard({
                       </div>
                       <div className="bloco-debrum-summary-item">
                         <span>Altura op. / consumo</span>
-                        <strong>1,15 m / 1,35 m</strong>
+                        <strong>1,15 m / {resolverAlturaRealConsumoPadrao(tipoDebrum).toFixed(2)} m</strong>
                       </div>
                       <div className="bloco-debrum-summary-item">
                         <span>Peças por placa</span>

@@ -17,8 +17,12 @@ import type {
 import { quebrarNomeRisco } from '../../distribuicao/utils'
 
 const ALTURA_PLACA_PADRAO_M = '1.15'
-const ALTURA_PLACA_REAL_CONSUMO_M = 1.35
+const ALTURA_PLACA_REAL_CONSUMO_M = 1.35 // Aberto
+const ALTURA_PLACA_REAL_CONSUMO_RIBANA_M = 1.30 // Ribana
 const DIVISAO_OPERACIONAL_TOLERANCIA = 1e-9
+
+const resolverAlturaRealConsumoPadrao = (tipoDebrum: string): number =>
+  tipoDebrum === 'ribana' ? ALTURA_PLACA_REAL_CONSUMO_RIBANA_M : ALTURA_PLACA_REAL_CONSUMO_M
 
 const EMPTY_INPUT: DebrumInput = {
   tipoDebrum: 'aberto',
@@ -209,9 +213,10 @@ function calcularLocal(input: DebrumInput): DebrumResultado | null {
     ? Math.ceil(placasNecessarias) * pecasPorPlaca
     : null
 
+  const alturaRealConsumoM = resolverAlturaRealConsumoPadrao(input.tipoDebrum)
   const gramaturaLinearGM = normalizarGramaturaLinearGm(parseDecimal(input.gramaturaLinearGM))
   const pesoPlacaRealG = gramaturaLinearGM !== null
-    ? arredondarOperacional(ALTURA_PLACA_REAL_CONSUMO_M * gramaturaLinearGM)
+    ? arredondarOperacional(alturaRealConsumoM * gramaturaLinearGM)
     : null
   const pesoUnitarioTecnicoG = pesoPlacaRealG !== null && pecasPorPlaca !== null && pecasPorPlaca > 0
     ? arredondarOperacional(pesoPlacaRealG / pecasPorPlaca)
@@ -227,7 +232,7 @@ function calcularLocal(input: DebrumInput): DebrumResultado | null {
 
   return {
     tipoDebrum: input.tipoDebrum,
-    alturaPlacaRealM: ALTURA_PLACA_REAL_CONSUMO_M,
+    alturaPlacaRealM: alturaRealConsumoM,
     tirasPorPlaca,
     pecasPorTira,
     pecasPorPlaca,
@@ -538,7 +543,7 @@ export function useDebrumCalculo(): UseDebrumCalculoReturn {
       const saved = await debrumService.salvar({
         tipo_debrum: input.tipoDebrum,
         altura_placa_m: alturaPlaca,
-        altura_placa_real_m: ALTURA_PLACA_REAL_CONSUMO_M,
+        altura_placa_real_m: resolverAlturaRealConsumoPadrao(input.tipoDebrum),
         largura_placa_m: larguraPlaca,
         largura_vies_m: larguraVies,
         comprimento_vies_peca_m: comprimentoViesPeca,
