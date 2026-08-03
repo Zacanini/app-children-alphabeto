@@ -57,7 +57,7 @@ export function DebrumCutDiagram({ item }: DebrumCutDiagramProps): React.JSX.Ele
           <title>
             {isRibana
               ? `Diagrama técnico do corte: ${item.tiras_por_placa} tiras por placa (ribana tubular)`
-              : `Diagrama técnico do corte: ${item.tiras_por_placa} tiras por placa e ${pecasPorTira} peças por tira`}
+              : `Diagrama técnico do corte${item.tipo_debrum === 'vies' ? ' enviesado' : ''}: ${item.tiras_por_placa} tiras por placa e ${pecasPorTira} peças por tira`}
           </title>
           <defs>
             <marker

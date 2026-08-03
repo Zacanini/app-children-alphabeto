@@ -242,3 +242,114 @@ class TestDebrumRibana:
 
         assert resultado["tipo_debrum"] == "aberto"
         assert resultado["pecas_por_tira"] == 3
+
+
+class TestDebrumVies:
+    """Valida o cálculo de Viés (corte enviesado — domínio próprio, sem peso).
+
+    No Viés, `largura_placa_m` armazena o comprimento da placa enviesada e
+    `comprimento_vies_peca_m` o comprimento de viés necessário por peça.
+    """
+
+    def _dados_base(self, **overrides) -> DebrumRunCreate:
+        campos = dict(
+            tipo_debrum="vies",
+            altura_placa_m=1.15,
+            largura_vies_m=0.05,
+            largura_placa_m=1.60,          # comprimento da placa enviesada
+            comprimento_vies_peca_m=0.40,  # comprimento de viés por peça
+            total_pecas=600,
+        )
+        campos.update(overrides)
+        return DebrumRunCreate(**campos)
+
+    def test_rendimento_basico(self):
+        resultado = calcular_debrum(self._dados_base())
+
+        assert resultado["tipo_debrum"] == "vies"
+        # tiras = floor(1,15 / 0,05) = 23; peças/tira = floor(1,60 / 0,40) = 4
+        assert resultado["tiras_por_placa"] == 23
+        assert resultado["pecas_por_tira"] == 4
+        assert resultado["pecas_por_placa"] == 92
+
+    def test_floor_descarta_sobra_de_tira_e_peca(self):
+        resultado = calcular_debrum(
+            self._dados_base(largura_vies_m=0.042, largura_placa_m=1.50, comprimento_vies_peca_m=0.45)
+        )
+
+        # 1,15/0,042 = 27,38 → 27; 1,50/0,45 = 3,33 → 3
+        assert resultado["tiras_por_placa"] == 27
+        assert resultado["pecas_por_tira"] == 3
+        assert resultado["pecas_por_placa"] == 81
+
+    def test_tolerancia_nao_perde_unidade_em_divisao_quase_exata(self):
+        resultado = calcular_debrum(self._dados_base(largura_vies_m=0.023))
+
+        # 1,15/0,023 = 50 exato em aritmética real; float chega a ~50±5e-15.
+        assert resultado["tiras_por_placa"] == 50
+
+    def test_placas_e_producao(self):
+        resultado = calcular_debrum(self._dados_base())
+
+        # 600/92 = 6,52... → meia placa: fração 0,52 > 0,5 → 7 placas
+        assert resultado["placas_necessarias"] == pytest.approx(600 / 92)
+        assert resultado["placas_para_consumo"] == 7
+        assert resultado["pecas_produzidas_exatas"] == pytest.approx(599.84)  # 6,52 × 92
+        assert resultado["pecas_produzidas_sugeridas"] == 644  # 7 × 92
+
+    def test_meia_placa_para_lote_pequeno(self):
+        resultado = calcular_debrum(self._dados_base(total_pecas=40))
+
+        # 40/92 = 0,43 → fração ≤ 0,5 → 0,5 placa
+        assert resultado["placas_para_consumo"] == 0.5
+
+    def test_gramatura_enviada_e_ignorada(self):
+        resultado = calcular_debrum(
+            self._dados_base(gramatura_linear_g_m=300, gramatura_vies_g_m2=300)
+        )
+
+        assert resultado["gramatura_linear_g_m"] is None
+        assert resultado["peso_placa_real_g"] is None
+        assert resultado["peso_unitario_tecnico_g"] is None
+        assert resultado["peso_total_placas_g"] is None
+        assert resultado["gramatura_por_peca_g"] is None
+
+    def test_altura_real_e_a_propria_altura_operacional(self):
+        resultado = calcular_debrum(self._dados_base())
+
+        assert resultado["altura_placa_real_m"] == pytest.approx(1.15)
+
+    def test_nenhuma_peca_cabe_gera_erro(self):
+        with pytest.raises(ValueError):
+            calcular_debrum(self._dados_base(largura_vies_m=2.0))
+
+
+class TestDespachoTipoDebrum:
+    """O despacho por tipo rejeita valores desconhecidos (sem fallback mudo)."""
+
+    def test_tipo_desconhecido_gera_erro(self):
+        dados = DebrumRunCreate(
+            tipo_debrum="qualquer",
+            altura_placa_m=1.15,
+            largura_placa_m=1.65,
+            largura_vies_m=0.032,
+            comprimento_vies_peca_m=0.50,
+            total_pecas=600,
+        )
+
+        with pytest.raises(ValueError, match="desconhecido"):
+            calcular_debrum(dados)
+
+    def test_tipo_vazio_continua_caindo_em_aberto(self):
+        dados = DebrumRunCreate(
+            tipo_debrum="",
+            altura_placa_m=1.15,
+            largura_placa_m=1.65,
+            largura_vies_m=0.032,
+            comprimento_vies_peca_m=0.50,
+            total_pecas=600,
+        )
+
+        resultado = calcular_debrum(dados)
+
+        assert resultado["tipo_debrum"] == "aberto"

@@ -55,6 +55,39 @@
   border-color: rgba(120, 144, 156, 0.18);
 }
 
+/* Seletor de nível superior: Debrum | Viés (domínios de cálculo distintos). */
+.debrum-mode-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.debrum-mode-tab {
+  border: 1px solid var(--border-color);
+  background: var(--bg-elevated, var(--card-bg));
+  color: var(--text-secondary);
+  padding: 0.55rem 1.4rem;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 0.92rem;
+  font-weight: 700;
+  transition: all 0.2s ease;
+}
+
+.debrum-mode-tab:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.debrum-mode-tab.active {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #ffffff;
+  box-shadow: 0 8px 18px rgba(255, 138, 101, 0.22);
+}
+
 .debrum-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -948,6 +981,12 @@
   border-color: rgba(16, 185, 129, 0.26);
 }
 
+.debrum-badge-vies {
+  background: rgba(244, 114, 182, 0.14);
+  color: #be185d;
+  border-color: rgba(244, 114, 182, 0.26);
+}
+
 .debrum-badge-obs {
   background: var(--bg-secondary);
   color: var(--text-secondary);
@@ -1627,6 +1666,12 @@
   background: rgba(52, 211, 153, 0.16);
   border-color: rgba(110, 231, 183, 0.24);
   color: #a7f3d0;
+}
+
+[data-theme='dark'] .debrum-badge-vies {
+  background: rgba(244, 114, 182, 0.16);
+  border-color: rgba(249, 168, 212, 0.24);
+  color: #fbcfe8;
 }
 
 [data-theme='dark'] .debrum-history-quickline span {

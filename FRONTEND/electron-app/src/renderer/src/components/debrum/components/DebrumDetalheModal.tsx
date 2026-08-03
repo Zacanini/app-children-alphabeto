@@ -80,6 +80,7 @@ export function DebrumDetalheModal({
 }: DebrumDetalheModalProps): React.JSX.Element {
   const origem = obterOrigemVisual(item.source_context)
   const isRibana = item.tipo_debrum === 'ribana'
+  const isVies = item.tipo_debrum === 'vies'
   const gramaturaLinear = item.gramatura_linear_g_m ?? item.gramatura_vies_g_m2
   const distributionRunId = obterDistributionRunId(item)
   const aguardandoDistribuicao =
@@ -212,33 +213,37 @@ export function DebrumDetalheModal({
                 </strong>
                 <small>{item.pecas_por_placa} peças por placa</small>
               </div>
-              <div className="debrum-modal-metric">
-                <span>Peso das placas</span>
-                {producaoPendente ? (
-                  <>
-                    <strong>Pendente</strong>
-                    <small>consumo fecha no plano</small>
-                  </>
-                ) : (
-                  <>
+              {!isVies && (
+                <>
+                  <div className="debrum-modal-metric">
+                    <span>Peso das placas</span>
+                    {producaoPendente ? (
+                      <>
+                        <strong>Pendente</strong>
+                        <small>consumo fecha no plano</small>
+                      </>
+                    ) : (
+                      <>
+                        <strong>
+                          {item.peso_total_placas_g !== null
+                            ? `${formatarPecas(item.peso_total_placas_g, 2)} g`
+                            : '--'}
+                        </strong>
+                        <small>altura real {formatarMetro(item.altura_placa_real_m, 2)}</small>
+                      </>
+                    )}
+                  </div>
+                  <div className="debrum-modal-metric primary">
+                    <span>Peso técnico</span>
                     <strong>
-                      {item.peso_total_placas_g !== null
-                        ? `${formatarPecas(item.peso_total_placas_g, 2)} g`
+                      {item.peso_unitario_tecnico_g !== null
+                        ? `${formatarPecas(item.peso_unitario_tecnico_g, 2)} g`
                         : '--'}
                     </strong>
-                    <small>altura real {formatarMetro(item.altura_placa_real_m, 2)}</small>
-                  </>
-                )}
-              </div>
-              <div className="debrum-modal-metric primary">
-                <span>Peso técnico</span>
-                <strong>
-                  {item.peso_unitario_tecnico_g !== null
-                    ? `${formatarPecas(item.peso_unitario_tecnico_g, 2)} g`
-                    : '--'}
-                </strong>
-                <small>por peça física</small>
-              </div>
+                    <small>por peça física</small>
+                  </div>
+                </>
+              )}
             </div>
           </section>
 
@@ -257,21 +262,35 @@ export function DebrumDetalheModal({
             </div>
             <div className="debrum-modal-info-grid">
               <div>
-                <span>{isRibana ? 'Placa (compr. × largura ribana)' : 'Placa operacional'}</span>
+                <span>
+                  {isVies
+                    ? 'Placa (altura × compr. enviesado)'
+                    : isRibana
+                      ? 'Placa (compr. × largura ribana)'
+                      : 'Placa operacional'}
+                </span>
                 <strong>
                   {formatarMetro(item.altura_placa_m, 2)} × {formatarMetro(item.largura_placa_m, 2)}
                 </strong>
               </div>
-              <div>
-                <span>Altura real para consumo</span>
-                <strong>{formatarMetro(item.altura_placa_real_m, 2)}</strong>
-              </div>
+              {!isVies && (
+                <div>
+                  <span>Altura real para consumo</span>
+                  <strong>{formatarMetro(item.altura_placa_real_m, 2)}</strong>
+                </div>
+              )}
               <div>
                 <span>{isRibana ? 'Largura do debrum' : 'Largura do viés'}</span>
                 <strong>{formatarMetro(item.largura_vies_m, 3)}</strong>
               </div>
               <div>
-                <span>{isRibana ? 'Comprimento da tira' : 'Comprimento por peça'}</span>
+                <span>
+                  {isVies
+                    ? 'Comprimento de viés por peça'
+                    : isRibana
+                      ? 'Comprimento da tira'
+                      : 'Comprimento por peça'}
+                </span>
                 <strong>{formatarMetro(item.comprimento_vies_peca_m, 2)}</strong>
               </div>
               <div>
@@ -290,40 +309,44 @@ export function DebrumDetalheModal({
                   {producaoPendente ? 'Pendente' : `${formatarPecas(pecasProduzidasSugeridas ?? 0)} peças`}
                 </strong>
               </div>
-              <div>
-                <span>Gramatura linear</span>
-                <strong>
-                  {gramaturaLinear ? `${gramaturaLinear} g/m` : 'Não informada'}
-                </strong>
-              </div>
-              <div>
-                <span>Peso total das placas</span>
-                <strong>
-                  {producaoPendente
-                    ? 'Pendente'
-                    : item.peso_total_placas_g !== null
-                    ? `${formatarPecas(item.peso_total_placas_g, 2)} g`
-                    : 'Não calculado'}
-                </strong>
-              </div>
-              <div>
-                <span>Peso técnico por peça</span>
-                <strong>
-                  {item.peso_unitario_tecnico_g !== null
-                    ? `${item.peso_unitario_tecnico_g} g`
-                    : 'Não calculado'}
-                </strong>
-              </div>
-              <div>
-                <span>Rateio do lote</span>
-                <strong>
-                  {producaoPendente
-                    ? 'Pendente'
-                    : item.gramatura_por_peca_g !== null
-                    ? `${item.gramatura_por_peca_g} g`
-                    : 'Não calculada'}
-                </strong>
-              </div>
+              {!isVies && (
+                <>
+                  <div>
+                    <span>Gramatura linear</span>
+                    <strong>
+                      {gramaturaLinear ? `${gramaturaLinear} g/m` : 'Não informada'}
+                    </strong>
+                  </div>
+                  <div>
+                    <span>Peso total das placas</span>
+                    <strong>
+                      {producaoPendente
+                        ? 'Pendente'
+                        : item.peso_total_placas_g !== null
+                        ? `${formatarPecas(item.peso_total_placas_g, 2)} g`
+                        : 'Não calculado'}
+                    </strong>
+                  </div>
+                  <div>
+                    <span>Peso técnico por peça</span>
+                    <strong>
+                      {item.peso_unitario_tecnico_g !== null
+                        ? `${item.peso_unitario_tecnico_g} g`
+                        : 'Não calculado'}
+                    </strong>
+                  </div>
+                  <div>
+                    <span>Rateio do lote</span>
+                    <strong>
+                      {producaoPendente
+                        ? 'Pendente'
+                        : item.gramatura_por_peca_g !== null
+                        ? `${item.gramatura_por_peca_g} g`
+                        : 'Não calculada'}
+                    </strong>
+                  </div>
+                </>
+              )}
               <div>
                 <span>Origem</span>
                 <strong>{origem.label}</strong>
@@ -331,8 +354,12 @@ export function DebrumDetalheModal({
             </div>
 
             <div className="debrum-modal-tags">
-              <span className={`debrum-badge ${isRibana ? 'debrum-badge-ribana' : 'debrum-badge-aberto'}`}>
-                {isRibana ? 'Ribana' : 'Aberto'}
+              <span
+                className={`debrum-badge ${
+                  isVies ? 'debrum-badge-vies' : isRibana ? 'debrum-badge-ribana' : 'debrum-badge-aberto'
+                }`}
+              >
+                {isVies ? 'Viés' : isRibana ? 'Ribana' : 'Aberto'}
               </span>
               <span className={`debrum-badge ${origem.badgeClassName}`}>{origem.label}</span>
               {riscoLabel && <span className="debrum-badge">{riscoLabel}</span>}

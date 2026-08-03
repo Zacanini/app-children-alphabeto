@@ -5,8 +5,10 @@ import { HistoricoDebrum } from './components/HistoricoDebrum'
 import '../../styles/components/Debrum.css'
 
 type Tab = 'calcular' | 'historico'
+export type DebrumModo = 'debrum' | 'vies'
 
 export function Debrum(): React.JSX.Element {
+  const [modo, setModo] = useState<DebrumModo>('debrum')
   const [activeTab, setActiveTab] = useState<Tab>('calcular')
   const {
     input,
@@ -44,11 +46,17 @@ export function Debrum(): React.JSX.Element {
     carregarHistorico,
   } = useDebrumCalculo()
 
+  const trocarModo = (novoModo: DebrumModo): void => {
+    if (novoModo === modo) return
+    setModo(novoModo)
+    setInput({ tipoDebrum: novoModo === 'vies' ? 'vies' : 'aberto' })
+  }
+
   useEffect(() => {
     if (activeTab === 'historico') {
-      carregarHistorico()
+      carregarHistorico(modo === 'vies' ? { tipo_debrum: 'vies' } : undefined)
     }
-  }, [activeTab, carregarHistorico])
+  }, [activeTab, modo, carregarHistorico])
 
   return (
     <div className="debrum-container">
@@ -59,6 +67,23 @@ export function Debrum(): React.JSX.Element {
             Calcule placas, consumo e peso técnico do viés.
           </p>
         </div>
+      </div>
+
+      <div className="debrum-mode-tabs">
+        <button
+          type="button"
+          className={`debrum-mode-tab ${modo === 'debrum' ? 'active' : ''}`}
+          onClick={() => trocarModo('debrum')}
+        >
+          Debrum
+        </button>
+        <button
+          type="button"
+          className={`debrum-mode-tab ${modo === 'vies' ? 'active' : ''}`}
+          onClick={() => trocarModo('vies')}
+        >
+          Viés
+        </button>
       </div>
 
       <div className="debrum-tabs">
@@ -89,6 +114,7 @@ export function Debrum(): React.JSX.Element {
       {activeTab === 'calcular' && (
         <div className="debrum-tab-content">
           <FormCalculo
+            modo={modo}
             input={input}
             resultado={resultado}
             isSaving={isSaving}
@@ -126,6 +152,7 @@ export function Debrum(): React.JSX.Element {
       {activeTab === 'historico' && (
         <div className="debrum-tab-content">
           <HistoricoDebrum
+            modo={modo}
             historico={historico}
             isLoading={isLoadingHistorico}
             riscosDisponiveis={riscosDisponiveis}

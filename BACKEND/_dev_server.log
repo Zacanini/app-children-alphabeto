@@ -1,7 +1,176 @@
 D:\app-children-alphabeto\BACKEND\venv\Lib\site-packages\pydantic\_internal\_config.py:341: UserWarning: Valid config keys have changed in V2:
 * 'allow_population_by_field_name' has been renamed to 'populate_by_name'
   warnings.warn(message, UserWarning)
-INFO:     Started server process [14756]
+INFO:     Started server process [15888]
 INFO:     Waiting for application startup.
 INFO:     Application startup complete.
 INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+[Backend] .env carregado de: D:\app-children-alphabeto\BACKEND\.env
+[Backend] Iniciando servidor em 0.0.0.0:8000
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+[DB] Schema garantido em: D:\app-children-alphabeto\BACKEND\database.db
+INFO:     127.0.0.1:56056 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57527 - "POST /auth/login HTTP/1.1" 200 OK
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+INFO:     127.0.0.1:57528 - "POST /api/debrum/ HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:57529 - "POST /api/debrum/ HTTP/1.1" 201 Created
+INFO:     127.0.0.1:57530 - "POST /auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57531 - "GET /api/debrum/?tipo_debrum=vies HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57532 - "GET /api/debrum/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59777 - "OPTIONS /auth/verify HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59778 - "OPTIONS /auth/verify HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59777 - "POST /auth/verify HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59778 - "POST /auth/verify HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59778 - "OPTIONS /auth/me HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59778 - "GET /auth/me HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59778 - "GET /auth/me HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59778 - "OPTIONS /api/dashboard/summary HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59777 - "OPTIONS /api/dashboard/summary HTTP/1.1" 200 OK
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+INFO:     127.0.0.1:59777 - "GET /api/dashboard/summary HTTP/1.1" 200 OK
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+INFO:     127.0.0.1:59777 - "GET /api/dashboard/summary HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54460 - "OPTIONS /auth/verify HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57421 - "OPTIONS /auth/verify HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57421 - "POST /auth/verify HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54460 - "POST /auth/verify HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54460 - "OPTIONS /auth/me HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57421 - "OPTIONS /auth/me HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57421 - "GET /auth/me HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54460 - "GET /auth/me HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54460 - "OPTIONS /api/dashboard/summary HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57421 - "OPTIONS /api/dashboard/summary HTTP/1.1" 200 OK
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+INFO:     127.0.0.1:57421 - "GET /api/dashboard/summary HTTP/1.1" 200 OK
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+INFO:     127.0.0.1:54460 - "GET /api/dashboard/summary HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57780 - "POST /auth/verify HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57780 - "POST /auth/verify HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57780 - "GET /auth/me HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57780 - "GET /auth/me HTTP/1.1" 200 OK
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+INFO:     127.0.0.1:57780 - "GET /api/dashboard/summary HTTP/1.1" 200 OK
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+INFO:     127.0.0.1:57780 - "GET /api/dashboard/summary HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59927 - "OPTIONS /api/riscos-corte HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59098 - "OPTIONS /distribuicao/historico?limit=200&offset=0 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59927 - "OPTIONS /api/riscos-corte HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59098 - "OPTIONS /distribuicao/historico?limit=200&offset=0 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59927 - "GET /api/riscos-corte HTTP/1.1" 307 Temporary Redirect
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+INFO:     127.0.0.1:59927 - "GET /api/riscos-corte HTTP/1.1" 307 Temporary Redirect
+INFO:     127.0.0.1:59098 - "GET /distribuicao/historico?limit=200&offset=0 HTTP/1.1" 200 OK
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+INFO:     127.0.0.1:59927 - "GET /distribuicao/historico?limit=200&offset=0 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59927 - "OPTIONS /api/riscos-corte/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59098 - "OPTIONS /api/riscos-corte/ HTTP/1.1" 200 OK
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+INFO:     127.0.0.1:59098 - "GET /api/riscos-corte/ HTTP/1.1" 200 OK
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+INFO:     127.0.0.1:59927 - "GET /api/riscos-corte/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53559 - "OPTIONS /api/riscos-corte HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53560 - "OPTIONS /distribuicao/historico?limit=200&offset=0 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53561 - "OPTIONS /api/riscos-corte HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53562 - "OPTIONS /distribuicao/historico?limit=200&offset=0 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53561 - "GET /api/riscos-corte HTTP/1.1" 307 Temporary Redirect
+INFO:     127.0.0.1:53561 - "GET /api/riscos-corte HTTP/1.1" 307 Temporary Redirect
+INFO:     127.0.0.1:53560 - "OPTIONS /api/riscos-corte/ HTTP/1.1" 200 OK
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+INFO:     127.0.0.1:53562 - "GET /distribuicao/historico?limit=200&offset=0 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53560 - "GET /api/riscos-corte/ HTTP/1.1" 200 OK
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+INFO:     127.0.0.1:53560 - "GET /api/riscos-corte/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53562 - "GET /distribuicao/historico?limit=200&offset=0 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60255 - "OPTIONS /api/debrum/?limite=500&tipo_debrum=vies HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60256 - "GET /api/riscos-corte HTTP/1.1" 307 Temporary Redirect
+INFO:     127.0.0.1:60255 - "OPTIONS /api/debrum/?limite=500&tipo_debrum=vies HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60255 - "GET /api/riscos-corte HTTP/1.1" 307 Temporary Redirect
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+INFO:     127.0.0.1:60256 - "GET /api/debrum/?limite=500&tipo_debrum=vies HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60257 - "GET /distribuicao/historico?limit=200&offset=0 HTTP/1.1" 200 OK
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+INFO:     127.0.0.1:60256 - "GET /api/debrum/?limite=500&tipo_debrum=vies HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60255 - "GET /api/riscos-corte/ HTTP/1.1" 200 OK
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+INFO:     127.0.0.1:60255 - "GET /api/riscos-corte/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60257 - "GET /distribuicao/historico?limit=200&offset=0 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60255 - "GET /api/riscos-corte HTTP/1.1" 307 Temporary Redirect
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+INFO:     127.0.0.1:60257 - "GET /api/debrum/?limite=500&tipo_debrum=vies HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60256 - "GET /distribuicao/historico?limit=200&offset=0 HTTP/1.1" 200 OK
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+INFO:     127.0.0.1:60255 - "GET /api/riscos-corte/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60256 - "GET /api/riscos-corte HTTP/1.1" 307 Temporary Redirect
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+INFO:     127.0.0.1:60255 - "GET /api/debrum/?limite=500&tipo_debrum=vies HTTP/1.1" 200 OK
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+INFO:     127.0.0.1:60256 - "GET /api/riscos-corte/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60257 - "GET /distribuicao/historico?limit=200&offset=0 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60259 - "OPTIONS /api/debrum/?limite=500 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60260 - "GET /api/riscos-corte HTTP/1.1" 307 Temporary Redirect
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+INFO:     127.0.0.1:60259 - "GET /api/debrum/?limite=500 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60261 - "GET /distribuicao/historico?limit=200&offset=0 HTTP/1.1" 200 OK
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+INFO:     127.0.0.1:60260 - "GET /api/riscos-corte/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60261 - "GET /api/riscos-corte HTTP/1.1" 307 Temporary Redirect
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+INFO:     127.0.0.1:60260 - "GET /api/debrum/?limite=500 HTTP/1.1" 200 OK
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+INFO:     127.0.0.1:60261 - "GET /api/riscos-corte/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60259 - "GET /distribuicao/historico?limit=200&offset=0 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59852 - "OPTIONS /distribuicao/historico?limit=30&offset=0 HTTP/1.1" 200 OK
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+INFO:     127.0.0.1:59852 - "GET /distribuicao/historico?limit=30&offset=0 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59852 - "GET /api/riscos-corte HTTP/1.1" 307 Temporary Redirect
+INFO:     127.0.0.1:59852 - "GET /api/riscos-corte HTTP/1.1" 307 Temporary Redirect
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+INFO:     127.0.0.1:59852 - "GET /api/riscos-corte/ HTTP/1.1" 200 OK
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+INFO:     127.0.0.1:59852 - "GET /api/riscos-corte/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59852 - "OPTIONS /api/riscos-corte/historico?limite=30&offset=0 HTTP/1.1" 200 OK
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+INFO:     127.0.0.1:59852 - "GET /api/riscos-corte/historico?limite=30&offset=0 HTTP/1.1" 200 OK
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+INFO:     127.0.0.1:59852 - "GET /api/dashboard/summary HTTP/1.1" 200 OK
+[DB] Data dir: D:\app-children-alphabeto\BACKEND
+[DB] Database path: D:\app-children-alphabeto\BACKEND\database.db
+INFO:     127.0.0.1:59852 - "GET /api/dashboard/summary HTTP/1.1" 200 OK

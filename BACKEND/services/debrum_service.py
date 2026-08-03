@@ -91,13 +91,38 @@ def _rendimento_ribana(dados: DebrumRunCreate) -> tuple[int, Optional[int], int]
     return tiras_por_placa, None, pecas_por_placa
 
 
+def _rendimento_vies(dados: DebrumRunCreate) -> tuple[int, Optional[int], int]:
+    """Rendimento do Viés (corte enviesado a 45°).
+
+    Domínio próprio, matematicamente análogo ao Aberto mas com semântica
+    distinta: `largura_placa_m` armazena o COMPRIMENTO DA PLACA ENVIESADA e
+    `comprimento_vies_peca_m` o comprimento de viés necessário por peça.
+
+        tiras_por_placa = floor(altura_placa / largura_vies)
+        pecas_por_tira  = floor(comprimento_placa_enviesada / comprimento_vies_por_peca)
+        pecas_por_placa = tiras_por_placa × pecas_por_tira
+
+    Só tiras e peças completas contam (floor com tolerância operacional).
+    Returns (tiras_por_placa, pecas_por_tira, pecas_por_placa).
+    """
+    tiras_por_placa = floor_divisao_operacional(dados.altura_placa_m, dados.largura_vies_m)
+    pecas_por_tira = floor_divisao_operacional(
+        dados.largura_placa_m,
+        dados.comprimento_vies_peca_m,
+    )
+    pecas_por_placa = tiras_por_placa * pecas_por_tira
+    return tiras_por_placa, pecas_por_tira, pecas_por_placa
+
+
 def calcular_debrum(dados: DebrumRunCreate) -> dict:
     """
     Executa o cálculo de debrum/viés a partir dos dados de entrada.
 
     O cálculo do rendimento (tiras/peças por placa) é despachado pelo
-    `tipo_debrum` ('aberto' | 'ribana'). A partir de `pecas_por_placa`, todo o
-    cálculo de peso e consumo é idêntico para os dois tipos.
+    `tipo_debrum` ('aberto' | 'ribana' | 'vies'); tipos desconhecidos são
+    rejeitados com ValueError. A partir de `pecas_por_placa`, o cálculo de
+    placas/produção é idêntico para todos os tipos; o bloco de peso é pulado
+    para o Viés.
 
     Rendimento Aberto (tecido aberto, costura circular):
         tiras_por_placa   = floor(altura_placa_m / largura_vies_m)
@@ -108,6 +133,13 @@ def calcular_debrum(dados: DebrumRunCreate) -> dict:
         tiras_por_placa   = floor(altura_placa_m / largura_vies_m)
         pecas_por_tira    = None
         pecas_por_placa   = floor(tiras × largura_placa_m / comprimento_vies_peca_m)
+
+    Rendimento Viés (corte enviesado; largura_placa_m = comprimento da placa
+    enviesada — ver _rendimento_vies):
+        tiras_por_placa   = floor(altura_placa_m / largura_vies_m)
+        pecas_por_tira    = floor(largura_placa_m / comprimento_vies_peca_m)
+        pecas_por_placa   = tiras_por_placa × pecas_por_tira
+        (sem peso/gramatura; altura_placa_real_m = altura_placa_m)
 
     Comum aos dois tipos:
         placas_necessarias = total_pecas / pecas_por_placa
@@ -130,10 +162,14 @@ def calcular_debrum(dados: DebrumRunCreate) -> dict:
         ValueError: se os parâmetros levarem a divisão inválida.
     """
     tipo_debrum = (dados.tipo_debrum or "aberto").strip().lower()
-    if tipo_debrum == "ribana":
-        tiras_por_placa, pecas_por_tira, pecas_por_placa = _rendimento_ribana(dados)
-    else:
-        tiras_por_placa, pecas_por_tira, pecas_por_placa = _rendimento_aberto(dados)
+    rendimentos = {
+        "aberto": _rendimento_aberto,
+        "ribana": _rendimento_ribana,
+        "vies": _rendimento_vies,
+    }
+    if tipo_debrum not in rendimentos:
+        raise ValueError(f"Tipo de debrum desconhecido: '{tipo_debrum}'")
+    tiras_por_placa, pecas_por_tira, pecas_por_placa = rendimentos[tipo_debrum](dados)
 
     if pecas_por_placa <= 0:
         raise ValueError(
@@ -154,13 +190,19 @@ def calcular_debrum(dados: DebrumRunCreate) -> dict:
     pecas_produzidas_sugeridas = math.floor(
         placas_para_consumo * pecas_por_placa + DIVISAO_OPERACIONAL_TOLERANCIA
     )
-    altura_placa_real_m = dados.altura_placa_real_m or resolver_altura_real_consumo_padrao(tipo_debrum)
+    if tipo_debrum == "vies":
+        # Viés não tem "altura real de consumo": a coluna (NOT NULL) recebe a
+        # própria altura operacional da placa.
+        altura_placa_real_m = dados.altura_placa_real_m or dados.altura_placa_m
+    else:
+        altura_placa_real_m = dados.altura_placa_real_m or resolver_altura_real_consumo_padrao(tipo_debrum)
 
     gramatura_por_peca_g: Optional[float] = None
     peso_total_placas_g: Optional[float] = None
     peso_placa_real_g: Optional[float] = None
     peso_unitario_tecnico_g: Optional[float] = None
-    gramatura_linear_g_m = normalizar_gramatura_linear_g_m(
+    # Viés não calcula peso: gramatura enviada por engano é ignorada.
+    gramatura_linear_g_m = None if tipo_debrum == "vies" else normalizar_gramatura_linear_g_m(
         dados.gramatura_linear_g_m
         if dados.gramatura_linear_g_m is not None
         else dados.gramatura_vies_g_m2

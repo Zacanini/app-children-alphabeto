@@ -26,7 +26,16 @@ const BUSCA_DEBOUNCE_MS = 300
 
 const DISTRIBUICAO_OBSERVACAO_RE = /distribuicao #(\d+)/i
 
+/** Badge de tipo exibido no histórico e no modal de detalhe. */
+const TIPO_BADGE: Record<string, { label: string; className: string }> = {
+  aberto: { label: 'Aberto', className: 'debrum-badge-aberto' },
+  ribana: { label: 'Ribana', className: 'debrum-badge-ribana' },
+  vies: { label: 'Viés', className: 'debrum-badge-vies' }
+}
+
 interface HistoricoDebrumProps {
+  /** Modo da tela: 'debrum' (aberto+ribana) ou 'vies' (só viés). */
+  modo: 'debrum' | 'vies'
   historico: DebrumRunResponse[]
   isLoading: boolean
   riscosDisponiveis: RiscoCorteOption[]
@@ -128,6 +137,7 @@ function formatarDistribuicaoHistorico(item: DistribuicaoHistoricoListItem): str
 }
 
 export function HistoricoDebrum({
+  modo,
   historico,
   isLoading,
   riscosDisponiveis,
@@ -137,6 +147,7 @@ export function HistoricoDebrum({
 }: HistoricoDebrumProps): React.JSX.Element {
   const [itemSelecionado, setItemSelecionado] = useState<DebrumRunResponse | null>(null)
   const [filtros, setFiltros] = useState<DebrumHistoricoFiltros>(EMPTY_FILTROS)
+  const isVies = modo === 'vies'
 
   // Busca ao vivo: os campos q/tipo/datas são resolvidos no backend, com
   // debounce para não disparar uma request por tecla.
@@ -150,14 +161,15 @@ export function HistoricoDebrum({
     const timer = setTimeout(() => {
       onBuscar({
         q: filtros.q.trim() || undefined,
-        tipo_debrum: filtros.tipoDebrum || undefined,
+        // No modo Viés o tipo é fixo; no modo Debrum vale o select (aberto/ribana).
+        tipo_debrum: isVies ? 'vies' : filtros.tipoDebrum || undefined,
         data_inicio: filtros.dataInicio || undefined,
         data_fim: filtros.dataFim || undefined
       })
     }, BUSCA_DEBOUNCE_MS)
     return () => clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filtros.q, filtros.tipoDebrum, filtros.dataInicio, filtros.dataFim])
+  }, [filtros.q, filtros.tipoDebrum, filtros.dataInicio, filtros.dataFim, isVies])
 
   const riscosPorId = useMemo(
     () => new Map(riscosDisponiveis.map((risco) => [risco.id, risco])),
@@ -231,6 +243,9 @@ export function HistoricoDebrum({
     const sourceContext = filtros.sourceContext.trim()
 
     return historico.filter((item) => {
+      // Separação dos domínios: o modo Debrum nunca exibe viés e vice-versa
+      // (cobre o "Todos os tipos" e o item recém-salvo injetado no estado).
+      if (isVies !== (item.tipo_debrum === 'vies')) return false
       if (!isNaN(riskCutId) && riskCutId > 0 && item.risk_cut_id !== riskCutId) return false
       if (
         !isNaN(distributionRunId) &&
@@ -246,7 +261,7 @@ export function HistoricoDebrum({
       if (totalPecasMax !== null && (item.total_pecas == null || item.total_pecas > totalPecasMax)) return false
       return true
     })
-  }, [filtros, historico])
+  }, [filtros, historico, isVies])
 
   const temFiltrosAtivos = useMemo(
     () => Object.values(filtros).some((valor) => valor.trim() !== ''),
@@ -324,18 +339,20 @@ export function HistoricoDebrum({
             />
           </div>
 
-          <div className="form-group">
-            <label htmlFor="debrum-hist-tipo">Tipo</label>
-            <select
-              id="debrum-hist-tipo"
-              value={filtros.tipoDebrum}
-              onChange={(event) => atualizarFiltro({ tipoDebrum: event.target.value })}
-            >
-              <option value="">Todos os tipos</option>
-              <option value="aberto">Aberto</option>
-              <option value="ribana">Ribana</option>
-            </select>
-          </div>
+          {!isVies && (
+            <div className="form-group">
+              <label htmlFor="debrum-hist-tipo">Tipo</label>
+              <select
+                id="debrum-hist-tipo"
+                value={filtros.tipoDebrum}
+                onChange={(event) => atualizarFiltro({ tipoDebrum: event.target.value })}
+              >
+                <option value="">Todos os tipos</option>
+                <option value="aberto">Aberto</option>
+                <option value="ribana">Ribana</option>
+              </select>
+            </div>
+          )}
 
           <div className="form-group">
             <label htmlFor="debrum-hist-data-inicio">De</label>
@@ -517,8 +534,8 @@ export function HistoricoDebrum({
                           <span className={`debrum-badge ${origem.badgeClassName}`}>
                             {origem.label}
                           </span>
-                          <span className={`debrum-badge ${isRibana ? 'debrum-badge-ribana' : 'debrum-badge-aberto'}`}>
-                            {isRibana ? 'Ribana' : 'Aberto'}
+                          <span className={`debrum-badge ${TIPO_BADGE[item.tipo_debrum]?.className ?? 'debrum-badge-aberto'}`}>
+                            {TIPO_BADGE[item.tipo_debrum]?.label ?? 'Aberto'}
                           </span>
                         </div>
                       </div>
@@ -543,8 +560,9 @@ export function HistoricoDebrum({
                         <strong>Viés {formatarMetro(item.largura_vies_m, 3)} m</strong>
                         <span>Peça {formatarMetro(item.comprimento_vies_peca_m, 2)} m</span>
                         <small>
-                          Placa {formatarMetro(item.altura_placa_m, 2)} m op. /{' '}
-                          {formatarMetro(item.altura_placa_real_m, 2)} m consumo
+                          {item.tipo_debrum === 'vies'
+                            ? `Placa ${formatarMetro(item.altura_placa_m, 2)} m`
+                            : `Placa ${formatarMetro(item.altura_placa_m, 2)} m op. / ${formatarMetro(item.altura_placa_real_m, 2)} m consumo`}
                         </small>
                       </div>
                     </td>

@@ -1,5 +1,10 @@
-/** Tipo de debrum: 'aberto' (tecido aberto, costura circular) ou 'ribana' (tubular sem costura). */
-export type TipoDebrum = 'aberto' | 'ribana'
+/**
+ * Tipo de debrum: 'aberto' (tecido aberto, costura circular), 'ribana' (tubular
+ * sem costura) ou 'vies' (corte enviesado — sem cálculo de peso; nos campos do
+ * viés, `larguraPlacaM`/`largura_placa_m` armazena o COMPRIMENTO DA PLACA
+ * ENVIESADA e `comprimentoViesPecaM` o comprimento de viés por peça).
+ */
+export type TipoDebrum = 'aberto' | 'ribana' | 'vies'
 
 /** Campos de entrada para o formulário de cálculo de debrum (valores em metros na UI). */
 export interface DebrumInput {

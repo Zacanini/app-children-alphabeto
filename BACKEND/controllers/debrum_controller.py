@@ -45,7 +45,10 @@ async def salvar_debrum(
         dados.pecas_produzidas_exatas = resultado["pecas_produzidas_exatas"]
         dados.pecas_produzidas_sugeridas = resultado["pecas_produzidas_sugeridas"]
         dados.gramatura_linear_g_m = resultado["gramatura_linear_g_m"]
-        if dados.gramatura_vies_g_m2 is None:
+        if dados.tipo_debrum == "vies":
+            # Viés não calcula peso: nenhuma gramatura é persistida.
+            dados.gramatura_vies_g_m2 = None
+        elif dados.gramatura_vies_g_m2 is None:
             dados.gramatura_vies_g_m2 = resultado["gramatura_linear_g_m"]
         dados.peso_placa_real_g = resultado["peso_placa_real_g"]
         dados.peso_unitario_tecnico_g = resultado["peso_unitario_tecnico_g"]
@@ -67,7 +70,7 @@ async def listar_debrum(
     distribution_run_id: Optional[int] = Query(default=None),
     source_context: Optional[str] = Query(default=None),
     q: Optional[str] = Query(default=None, description="Busca por label, observações ou nome do risco"),
-    tipo_debrum: Optional[str] = Query(default=None, description="'aberto' ou 'ribana'"),
+    tipo_debrum: Optional[str] = Query(default=None, description="'aberto', 'ribana' ou 'vies'"),
     data_inicio: Optional[str] = Query(default=None, description="YYYY-MM-DD inclusivo"),
     data_fim: Optional[str] = Query(default=None, description="YYYY-MM-DD inclusivo"),
     limite: int = Query(default=100, ge=1, le=500),

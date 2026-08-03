@@ -34,6 +34,7 @@ interface DistributionPickerState {
 }
 
 interface FormCalculoProps {
+  modo: 'debrum' | 'vies'
   input: DebrumInput
   resultado: DebrumResultado | null
   isSaving: boolean
@@ -44,7 +45,33 @@ interface FormCalculoProps {
   onSalvar: () => void
 }
 
+/** Labels dos campos dimensionais por tipo de debrum. */
+const LABELS_CAMPOS: Record<
+  'aberto' | 'ribana' | 'vies',
+  { altura: string; larguraVies: string; largura: string; comprVies: string }
+> = {
+  aberto: {
+    altura: 'Altura da placa',
+    larguraVies: 'Largura do viés',
+    largura: 'Largura da placa',
+    comprVies: 'Comprimento por peça',
+  },
+  ribana: {
+    altura: 'Comprimento da placa',
+    larguraVies: 'Largura do debrum',
+    largura: 'Largura da ribana',
+    comprVies: 'Comprimento da tira',
+  },
+  vies: {
+    altura: 'Altura da placa',
+    larguraVies: 'Largura do viés',
+    largura: 'Comprimento da placa enviesada',
+    comprVies: 'Comprimento de viés por peça',
+  },
+}
+
 export function FormCalculo({
+  modo,
   input,
   resultado,
   isSaving,
@@ -56,6 +83,8 @@ export function FormCalculo({
 }: FormCalculoProps): React.JSX.Element {
   const num = (value: string): string => (value === '' ? '' : value)
   const isRibana = input.tipoDebrum === 'ribana'
+  const isVies = modo === 'vies'
+  const labels = LABELS_CAMPOS[input.tipoDebrum]
   const placasSugeridas = resultado?.placasParaConsumo ?? null
   const totalPecasSolicitadas = input.totalPecas.trim() !== '' ? Number(input.totalPecas) : null
   const sobraProgramada =
@@ -92,37 +121,37 @@ export function FormCalculo({
             <span className="debrum-method-chip">Altura operacional 1,15 m</span>
           </div>
 
-          <div className="gramatura-mode-toggle">
-            <label className="gramatura-mode-label">Tipo de debrum:</label>
-            <div className="gramatura-mode-options">
-              <label className={`gramatura-mode-option ${!isRibana ? 'active' : ''}`}>
-                <input
-                  type="radio"
-                  name="debrum-tipo"
-                  value="aberto"
-                  checked={!isRibana}
-                  onChange={() => onChangeInput({ tipoDebrum: 'aberto' })}
-                />
-                Aberto
-              </label>
-              <label className={`gramatura-mode-option ${isRibana ? 'active' : ''}`}>
-                <input
-                  type="radio"
-                  name="debrum-tipo"
-                  value="ribana"
-                  checked={isRibana}
-                  onChange={() => onChangeInput({ tipoDebrum: 'ribana' })}
-                />
-                Ribana
-              </label>
+          {!isVies && (
+            <div className="gramatura-mode-toggle">
+              <label className="gramatura-mode-label">Tipo de debrum:</label>
+              <div className="gramatura-mode-options">
+                <label className={`gramatura-mode-option ${!isRibana ? 'active' : ''}`}>
+                  <input
+                    type="radio"
+                    name="debrum-tipo"
+                    value="aberto"
+                    checked={!isRibana}
+                    onChange={() => onChangeInput({ tipoDebrum: 'aberto' })}
+                  />
+                  Aberto
+                </label>
+                <label className={`gramatura-mode-option ${isRibana ? 'active' : ''}`}>
+                  <input
+                    type="radio"
+                    name="debrum-tipo"
+                    value="ribana"
+                    checked={isRibana}
+                    onChange={() => onChangeInput({ tipoDebrum: 'ribana' })}
+                  />
+                  Ribana
+                </label>
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="debrum-parameter-grid">
             <div className="form-group">
-              <label htmlFor="debrum-altura">
-                {isRibana ? 'Comprimento da placa' : 'Altura da placa'}
-              </label>
+              <label htmlFor="debrum-altura">{labels.altura}</label>
               <div className="debrum-input-wrapper">
                 <input
                   id="debrum-altura"
@@ -138,9 +167,7 @@ export function FormCalculo({
             </div>
 
             <div className="form-group">
-              <label htmlFor="debrum-largura-vies">
-                {isRibana ? 'Largura do debrum' : 'Largura do viés'}
-              </label>
+              <label htmlFor="debrum-largura-vies">{labels.larguraVies}</label>
               <div className="debrum-input-wrapper">
                 <input
                   id="debrum-largura-vies"
@@ -156,9 +183,7 @@ export function FormCalculo({
             </div>
 
             <div className="form-group">
-              <label htmlFor="debrum-largura">
-                {isRibana ? 'Largura da ribana' : 'Largura da placa'}
-              </label>
+              <label htmlFor="debrum-largura">{labels.largura}</label>
               <div className="debrum-input-wrapper">
                 <input
                   id="debrum-largura"
@@ -174,9 +199,7 @@ export function FormCalculo({
             </div>
 
             <div className="form-group">
-              <label htmlFor="debrum-compr-vies">
-                {isRibana ? 'Comprimento da tira' : 'Comprimento por peça'}
-              </label>
+              <label htmlFor="debrum-compr-vies">{labels.comprVies}</label>
               <div className="debrum-input-wrapper">
                 <input
                   id="debrum-compr-vies"
@@ -206,24 +229,26 @@ export function FormCalculo({
               />
             </div>
 
-            <div className="form-group">
-              <label htmlFor="debrum-gramatura">
-                Gramatura linear
-                <span className="form-label-optional"> opcional</span>
-              </label>
-              <div className="debrum-input-wrapper">
-                <input
-                  id="debrum-gramatura"
-                  type="number"
-                  step="0.1"
-                  min="0"
-                  value={num(input.gramaturaLinearGM)}
-                  onChange={event => onChangeInput({ gramaturaLinearGM: event.target.value })}
-                  placeholder="Ex: 300"
-                />
-                <span className="debrum-unit">g/m</span>
+            {!isVies && (
+              <div className="form-group">
+                <label htmlFor="debrum-gramatura">
+                  Gramatura linear
+                  <span className="form-label-optional"> opcional</span>
+                </label>
+                <div className="debrum-input-wrapper">
+                  <input
+                    id="debrum-gramatura"
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    value={num(input.gramaturaLinearGM)}
+                    onChange={event => onChangeInput({ gramaturaLinearGM: event.target.value })}
+                    placeholder="Ex: 300"
+                  />
+                  <span className="debrum-unit">g/m</span>
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </section>
 
@@ -356,27 +381,31 @@ export function FormCalculo({
                 </small>
               </div>
 
-              <div className="debrum-resultado-item debrum-resultado-destaque">
-                <span className="debrum-resultado-label">Peso técnico</span>
-                <strong className="debrum-resultado-valor">
-                  {renderMetric(resultado.pesoUnitarioTecnicoG, current => `${current.toFixed(2)} g`)}
-                </strong>
-              </div>
+              {!isVies && (
+                <>
+                  <div className="debrum-resultado-item debrum-resultado-destaque">
+                    <span className="debrum-resultado-label">Peso técnico</span>
+                    <strong className="debrum-resultado-valor">
+                      {renderMetric(resultado.pesoUnitarioTecnicoG, current => `${current.toFixed(2)} g`)}
+                    </strong>
+                  </div>
 
-              <div className="debrum-resultado-item debrum-resultado-destaque">
-                <span className="debrum-resultado-label">Peso placas</span>
-                <strong className="debrum-resultado-valor">
-                  {renderMetric(resultado.pesoTotalPlacasG, current => `${current.toFixed(2)} g`)}
-                </strong>
-                <small className="debrum-resultado-sub">
-                  {resultado.gramaturaLinearGM !== null && resultado.placasParaConsumo !== null
-                    ? `${resultado.placasParaConsumo} × ${resultado.alturaPlacaRealM.toFixed(2)} m`
-                    : 'gramatura pendente' }
-                </small>
-              </div>
+                  <div className="debrum-resultado-item debrum-resultado-destaque">
+                    <span className="debrum-resultado-label">Peso placas</span>
+                    <strong className="debrum-resultado-valor">
+                      {renderMetric(resultado.pesoTotalPlacasG, current => `${current.toFixed(2)} g`)}
+                    </strong>
+                    <small className="debrum-resultado-sub">
+                      {resultado.gramaturaLinearGM !== null && resultado.placasParaConsumo !== null
+                        ? `${resultado.placasParaConsumo} × ${resultado.alturaPlacaRealM.toFixed(2)} m`
+                        : 'gramatura pendente' }
+                    </small>
+                  </div>
+                </>
+              )}
             </div>
 
-            {resultado.gramaturaPorPecaG !== null && (
+            {!isVies && resultado.gramaturaPorPecaG !== null && (
               <div className="debrum-highlight-chip">
                 Consumo rateado do lote: <strong>{resultado.gramaturaPorPecaG} g/peça</strong>
               </div>
@@ -388,7 +417,7 @@ export function FormCalculo({
             <div className="debrum-empty-formulas">
               <span className="debrum-formula-pill">Sequência</span>
               <span className="debrum-formula-pill">Placas</span>
-              <span className="debrum-formula-pill">Peso técnico</span>
+              {!isVies && <span className="debrum-formula-pill">Peso técnico</span>}
             </div>
           </div>
         )}

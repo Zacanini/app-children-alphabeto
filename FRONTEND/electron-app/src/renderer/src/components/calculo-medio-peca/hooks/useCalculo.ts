@@ -106,7 +106,8 @@ export function useCalculo(
       }
 
       payload.push({
-        tipo_debrum: config.tipoDebrum ?? 'aberto',
+        // O cálculo médio só trabalha com aberto/ribana; 'vies' não entra aqui.
+        tipo_debrum: config.tipoDebrum === 'ribana' ? 'ribana' : 'aberto',
         largura_placa_m: larguraPlaca,
         largura_vies_m: larguraVies,
         comprimento_vies_peca_m: comprimentoViesPeca,

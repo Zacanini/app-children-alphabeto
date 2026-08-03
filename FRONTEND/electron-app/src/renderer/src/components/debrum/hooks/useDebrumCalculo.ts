@@ -184,9 +184,11 @@ function calcularLocal(input: DebrumInput): DebrumResultado | null {
   }
 
   const isRibana = input.tipoDebrum === 'ribana'
+  const isVies = input.tipoDebrum === 'vies'
 
   // Ribana (tubular sem costura): tiras com floor, sem peças por tira, produto truncado.
-  // Aberto: floor em cada fator (corte discreto de tiras e peças).
+  // Aberto e Viés: floor em cada fator (corte discreto de tiras e peças).
+  // No Viés, larguraPlacaM carrega o comprimento da placa enviesada.
   const tirasPorPlaca = larguraVies !== null && larguraVies > 0
     ? (isRibana ? Math.floor(altura / larguraVies) : floorDivisaoOperacional(altura, larguraVies))
     : null
@@ -213,8 +215,12 @@ function calcularLocal(input: DebrumInput): DebrumResultado | null {
     ? Math.ceil(placasNecessarias) * pecasPorPlaca
     : null
 
-  const alturaRealConsumoM = resolverAlturaRealConsumoPadrao(input.tipoDebrum)
-  const gramaturaLinearGM = normalizarGramaturaLinearGm(parseDecimal(input.gramaturaLinearGM))
+  // Viés não tem altura real de consumo nem peso: a altura real é a própria
+  // altura operacional e a gramatura é ignorada.
+  const alturaRealConsumoM = isVies ? altura : resolverAlturaRealConsumoPadrao(input.tipoDebrum)
+  const gramaturaLinearGM = isVies
+    ? null
+    : normalizarGramaturaLinearGm(parseDecimal(input.gramaturaLinearGM))
   const pesoPlacaRealG = gramaturaLinearGM !== null
     ? arredondarOperacional(alturaRealConsumoM * gramaturaLinearGM)
     : null
@@ -540,16 +546,18 @@ export function useDebrumCalculo(): UseDebrumCalculoReturn {
         return
       }
 
+      const isVies = input.tipoDebrum === 'vies'
       const saved = await debrumService.salvar({
         tipo_debrum: input.tipoDebrum,
         altura_placa_m: alturaPlaca,
-        altura_placa_real_m: resolverAlturaRealConsumoPadrao(input.tipoDebrum),
+        // Viés não tem altura real de consumo: grava a própria altura operacional.
+        altura_placa_real_m: isVies ? alturaPlaca : resolverAlturaRealConsumoPadrao(input.tipoDebrum),
         largura_placa_m: larguraPlaca,
         largura_vies_m: larguraVies,
         comprimento_vies_peca_m: comprimentoViesPeca,
         total_pecas: totalPecas,
-        gramatura_linear_g_m: gramaturaLinear,
-        gramatura_vies_g_m2: gramaturaLinear,
+        gramatura_linear_g_m: isVies ? null : gramaturaLinear,
+        gramatura_vies_g_m2: isVies ? null : gramaturaLinear,
         risk_cut_id: !isNaN(riskCutId) && riskCutId > 0 ? riskCutId : null,
         distribution_run_id:
           !isNaN(distributionRunId) && distributionRunId > 0 ? distributionRunId : null,
@@ -557,7 +565,8 @@ export function useDebrumCalculo(): UseDebrumCalculoReturn {
       })
       setHistorico(prev => [saved, ...prev])
       void carregarOpcoesVinculo()
-      setInputState(EMPTY_INPUT)
+      // Preserva o modo ativo: salvar em Viés não deve reverter o form p/ aberto.
+      setInputState({ ...EMPTY_INPUT, tipoDebrum: isVies ? 'vies' : 'aberto' })
       setResultado(null)
       setRiscoSelecionado(null)
       setDistribuicaoSelecionada(null)
