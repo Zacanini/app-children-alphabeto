@@ -1,6 +1,6 @@
 {
   "name": "alphabeto-sgrc",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "description": "Alphabeto SGRC - sistema de gestao de risco, corte e distribuicao",
   "main": "./out/main/index.js",
   "author": "example.com",
@@ -27,7 +27,9 @@
     "@electron-toolkit/utils": "^4.0.0",
     "axios": "^1.12.2",
     "electron-updater": "^6.3.9",
-    "react-icons": "^4.11.0"
+    "react-icons": "^4.11.0",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
     "@electron-toolkit/eslint-config-prettier": "^3.0.0",

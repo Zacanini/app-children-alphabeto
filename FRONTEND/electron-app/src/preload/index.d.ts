@@ -11,6 +11,7 @@ declare global {
   interface Window {
     electron: ElectronAPI
     api: {
+      getVersion: () => Promise<string>
       appUpdate: {
         getStatus: () => Promise<AppUpdateState>
         check: () => Promise<AppUpdateState>

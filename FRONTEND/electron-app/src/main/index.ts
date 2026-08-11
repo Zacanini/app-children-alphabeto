@@ -318,6 +318,7 @@ app.whenReady().then(async () => {
   ipcMain.on('ping', () => console.log('pong'))
   ipcMain.handle('app-update:get-status', () => updateState)
   ipcMain.handle('app-update:check', () => verificarAtualizacao())
+  ipcMain.handle('app:get-version', () => app.getVersion())
 
   // INICIE O BACKEND AQUI antes de criar a janela
   // Use SKIP_BACKEND=true para desenvolvimento com backend manual

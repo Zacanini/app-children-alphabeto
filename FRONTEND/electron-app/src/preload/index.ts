@@ -3,6 +3,7 @@ import { electronAPI } from '@electron-toolkit/preload'
 
 // Custom APIs for renderer
 const api = {
+  getVersion: () => ipcRenderer.invoke('app:get-version'),
   appUpdate: {
     getStatus: () => ipcRenderer.invoke('app-update:get-status'),
     check: () => ipcRenderer.invoke('app-update:check'),

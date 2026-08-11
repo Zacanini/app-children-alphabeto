@@ -9,6 +9,9 @@ import Distribuicao from './Distribuicao'
 import Debrum from './debrum/Debrum'
 import DashboardHome from './dashboard/DashboardHome'
 import RelatoriosHome from './relatorios/RelatoriosHome'
+import ReleaseNotesHome from './releaseNotes/ReleaseNotesHome'
+import ReleaseNotesModal from './releaseNotes/ReleaseNotesModal'
+import { useReleaseNotesGate } from '../hooks/useReleaseNotesGate'
 import AppUpdateSettings from './AppUpdateSettings'
 import ThemeToggle from './ThemeToggle'
 import logoSvg from '../assets/logo.svg'
@@ -99,6 +102,12 @@ const icons = {
       <path d="M3 19h18" />
     </svg>
   ),
+  novidades: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+      <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+    </svg>
+  ),
 }
 
 const NAV_ITEMS = [
@@ -109,6 +118,7 @@ const NAV_ITEMS = [
   { key: 'historico-distribuicao', label: 'Histórico Distribuição', icon: icons.historicoDistrib },
   { key: 'debrum', label: 'Debrum / Viés', icon: icons.vies },
   { key: 'relatorios', label: 'Relatórios', icon: icons.relatorios },
+  { key: 'novidades', label: 'Novidades', icon: icons.novidades },
   { key: 'settings', label: 'Configurações', icon: icons.config },
 ] as const
 
@@ -116,10 +126,12 @@ function Dashboard(): React.JSX.Element {
   const { user, logout } = useAuth()
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [activeView, setActiveView] = useState('dashboard')
+  const { entradasPendentes, marcarComoVisto } = useReleaseNotesGate()
 
   return (
     <RiscoCorteProvider>
     <DistribuicaoProvider>
+      <ReleaseNotesModal entries={entradasPendentes} onClose={marcarComoVisto} />
       <div className="desktop-layout">
       {/* Titlebar estilo Windows/Mac */}
       <div className="titlebar">
@@ -219,6 +231,9 @@ function Dashboard(): React.JSX.Element {
 
             {/* View: Relatórios */}
             {activeView === 'relatorios' && <RelatoriosHome />}
+
+            {/* View: Novidades */}
+            {activeView === 'novidades' && <ReleaseNotesHome />}
 
             {/* View: Settings */}
             {activeView === 'settings' && (
