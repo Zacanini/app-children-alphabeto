@@ -315,7 +315,7 @@ function HistoricoRiscos(): React.JSX.Element {
                 <th>Arquivo</th>
                 <th>Tipo</th>
                 <th>Data</th>
-                <th>Gramatura (g/m)</th>
+                <th>Gramatura</th>
                 <th>Qtd Peças</th>
                 <th>Média/Peça</th>
                 <th>PDF</th>
@@ -491,9 +491,12 @@ function HistoricoRiscos(): React.JSX.Element {
                     <span className="info-value">{selectedRisco.quantidade_total_pecas} peças</span>
                   </div>
                   <div className="info-item">
-                    <span className="info-label">Peso Médio Sem Segurança:</span>
+                    <span className="info-label">
+                      {selectedRisco.calculation_mode === 'length' ? 'Metragem Média Sem Segurança:' : 'Peso Médio Sem Segurança:'}
+                    </span>
                     <span className="info-value">
-                      {selectedRisco.calculos_intermediarios.peso_medio_sem_seguranca.toFixed(2)}g
+                      {selectedRisco.calculos_intermediarios.peso_medio_sem_seguranca.toFixed(2)}
+                      {selectedRisco.calculation_mode === 'length' ? ' m' : 'g'}
                     </span>
                   </div>
                 </div>

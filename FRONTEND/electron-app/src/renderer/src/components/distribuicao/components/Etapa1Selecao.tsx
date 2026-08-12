@@ -104,12 +104,18 @@ export function Etapa1Selecao(): React.JSX.Element {
                   <span className="info-value">{riscoSelecionado.nome}</span>
                 </div>
                 <div className="info-item">
-                  <span className="info-label">Gramatura:</span>
-                  <span className="info-value">{riscoSelecionado.gramatura_metro} g/m</span>
+                  <span className="info-label">
+                    {riscoSelecionado.calculation_mode === 'length' ? 'Metragem:' : 'Gramatura:'}
+                  </span>
+                  <span className="info-value">
+                    {riscoSelecionado.gramatura_metro} {riscoSelecionado.calculation_mode === 'length' ? 'm' : 'g/m'}
+                  </span>
                 </div>
                 <div className="info-item">
                   <span className="info-label">Média/Peça:</span>
-                  <span className="info-value">{riscoSelecionado.peso_medio_gramas_peca} g/peça</span>
+                  <span className="info-value">
+                    {riscoSelecionado.peso_medio_gramas_peca} {riscoSelecionado.calculation_mode === 'length' ? 'm/peça' : 'g/peça'}
+                  </span>
                 </div>
                 <div className="info-item">
                   <span className="info-label">Páginas:</span>

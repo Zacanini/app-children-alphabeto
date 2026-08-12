@@ -836,6 +836,8 @@ class DistributionRunRepository:
                 producao_plano_corte_total=producao_plano_corte_tamanhos,
                 kg_gasto_total=row['used_kg'],
                 kg_sobrando_total=row['remaining_kg'],
+                calculation_mode=self._normalizar_calculation_mode(row),
+                resource_unit='m' if self._normalizar_calculation_mode(row) == 'length' else 'kg',
                 total_chapas_total=row['total_sheets'],
                 percentual_utilizacao_total=row['utilization_percent'] or 0.0,
             )
@@ -1092,7 +1094,11 @@ class DistributionRunRepository:
             total_pecas_alocacao = sum(prod_dict.values())
             gramatura_real = 0.01
             if total_pecas_alocacao > 0:
-                gramatura_real = round((alloc['used_kg'] / total_pecas_alocacao) * 1000, 2)
+                gramatura_real = (
+                    round(alloc['used_kg'] / total_pecas_alocacao, 4)
+                    if self._normalizar_calculation_mode(row) == 'length'
+                    else round((alloc['used_kg'] / total_pecas_alocacao) * 1000, 2)
+                )
 
             gramatura_por_tamanho_pagina = None
             if not bool(alloc['is_multi_size']) and gramatura_real_por_tamanho:
@@ -1110,6 +1116,8 @@ class DistributionRunRepository:
                     quantidade_chapas=alloc['sheet_qty'],
                     distribuicao_produzida=prod_dict,
                     kg_utilizado=alloc['used_kg'],
+                    calculation_mode=self._normalizar_calculation_mode(row),
+                    resource_unit='m' if self._normalizar_calculation_mode(row) == 'length' else 'kg',
                     gramatura_real=gramatura_real,
                     gramatura_por_tamanho_pagina=gramatura_por_tamanho_pagina,
                     largura=alloc['width_cm'],
@@ -1138,6 +1146,9 @@ class DistributionRunRepository:
         )
 
         variante_base = DistribuicaoVariante(
+            calculation_mode=self._normalizar_calculation_mode(row),
+            resource_unit='m' if self._normalizar_calculation_mode(row) == 'length' else 'kg',
+            average_unit='m/peca' if self._normalizar_calculation_mode(row) == 'length' else 'g/peca',
             variant_kind='base',
             display_order=1,
             title='Distribuição Inicial',

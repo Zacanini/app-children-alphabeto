@@ -5,6 +5,7 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import distribuicaoService from '../services/distribuicao.service'
 import type {
+  CalculationMode,
   DistribuicaoHistoricoListItem,
   DistribuicaoHistoricoResponse,
   DistribuicaoVariante
@@ -12,6 +13,7 @@ import type {
 import { FiltrosHistorico, useHistoricoFiltros } from '../hooks/useHistoricoFiltros'
 import { HistoricoFiltrosBar } from './HistoricoFiltrosBar'
 import { quebrarNomeRisco } from './distribuicao/utils'
+import { formatarRecurso, formatarMedia, isModoComprimento, labelRecurso } from '../utils/consumoFormato'
 import '../styles/components/HistoricoDistribuicao.css'
 
 const ORDEM_TAMANHOS: Record<string, number> = {
@@ -111,6 +113,9 @@ const renderTecidoCell = (item: Pick<DistribuicaoHistoricoListItem, 'fabric_name
 const criarVarianteHistoricoBase = (
   item: DistribuicaoHistoricoResponse
 ): DistribuicaoVariante => ({
+  calculation_mode: item.calculation_mode,
+  resource_unit: item.resource_unit,
+  average_unit: item.average_unit,
   variant_kind: 'base',
   display_order: 1,
   title: 'Distribuição Inicial',
@@ -125,6 +130,8 @@ const criarVarianteHistoricoBase = (
   producao_plano_corte: item.producao_plano_corte_tamanhos ?? item.producao_tamanhos,
   demanda_original: item.demanda_tamanhos,
   riscos_utilizados: item.riscos_detalhados.map((risco) => ({
+    calculation_mode: risco.calculation_mode ?? item.calculation_mode,
+    resource_unit: risco.resource_unit ?? item.resource_unit,
     numero_pagina: risco.numero_pagina,
     tamanhos_na_pagina: parseTamanhosStr(risco.tamanhos_str),
     eh_distribuicao_dupla: risco.eh_distribuicao_dupla,
@@ -324,9 +331,8 @@ function HistoricoDistribuicao(): React.JSX.Element {
     })
   }
 
-  const formatKg = (kg: number): string => {
-    return kg.toFixed(2) + ' kg'
-  }
+  const formatKg = (kg: number, calculationMode?: CalculationMode): string =>
+    formatarRecurso(kg, calculationMode)
 
   const formatarMetodoCalculo = (
     metodo?: DistribuicaoHistoricoResponse['metodo_calculo']
@@ -461,9 +467,9 @@ function HistoricoDistribuicao(): React.JSX.Element {
                 <th>Cor</th>
                 <th>Tecido</th>
                 <th>Data</th>
-                <th>Kg Disp.</th>
-                <th>Kg Gasto</th>
-                <th>Kg Sobra</th>
+                <th>Disp.</th>
+                <th>Gasto</th>
+                <th>Sobra</th>
                 <th>Folhas</th>
                 <th>Estratégia</th>
                 <th>Viabil.</th>
@@ -559,9 +565,9 @@ function HistoricoDistribuicao(): React.JSX.Element {
                           <td className="cor-cell">{renderCorCell(item)}</td>
                           <td className="tecido-cell">{renderTecidoCell(item)}</td>
                           <td>{formatarData(item.data_criacao)}</td>
-                          <td>{formatKg(item.kg_disponivel_inicial)}</td>
-                          <td>{formatKg(item.kg_gasto)}</td>
-                          <td>{formatKg(item.kg_sobrando)}</td>
+                          <td>{formatKg(item.kg_disponivel_inicial, item.calculation_mode)}</td>
+                          <td>{formatKg(item.kg_gasto, item.calculation_mode)}</td>
+                          <td>{formatKg(item.kg_sobrando, item.calculation_mode)}</td>
                           <td>{item.total_chapas}</td>
                           <td>
                             <span className={`badge ${(item.has_surplus_variant || item.selected_strategy === 'base_plus_surplus') ? 'badge-info' : 'badge-secondary'}`}>
@@ -630,9 +636,9 @@ function HistoricoDistribuicao(): React.JSX.Element {
                     <td className="cor-cell">{renderCorCell(item)}</td>
                     <td className="tecido-cell">{renderTecidoCell(item)}</td>
                     <td>{formatarData(item.data_criacao)}</td>
-                    <td>{formatKg(item.kg_disponivel_inicial)}</td>
-                    <td>{formatKg(item.kg_gasto)}</td>
-                    <td>{formatKg(item.kg_sobrando)}</td>
+                    <td>{formatKg(item.kg_disponivel_inicial, item.calculation_mode)}</td>
+                    <td>{formatKg(item.kg_gasto, item.calculation_mode)}</td>
+                    <td>{formatKg(item.kg_sobrando, item.calculation_mode)}</td>
                     <td>{item.total_chapas}</td>
                     <td>
                       <span className={`badge ${(item.has_surplus_variant || item.selected_strategy === 'base_plus_surplus') ? 'badge-info' : 'badge-secondary'}`}>
@@ -776,7 +782,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
                           onClick={() => setActiveVariantIndex(index)}
                         >
                           <span className="variant-pill-title">{variante.title}</span>
-                          <span className="variant-pill-meta">{variante.kg_gasto.toFixed(2)} kg • {variante.total_chapas} folhas</span>
+                          <span className="variant-pill-meta">{formatKg(variante.kg_gasto, variante.calculation_mode)} • {variante.total_chapas} folhas</span>
                         </button>
                       ))}
                     </div>
@@ -809,27 +815,27 @@ function HistoricoDistribuicao(): React.JSX.Element {
                   {/* Barra de Progresso Visual */}
                   <div className="consumo-barra-container">
                     <div className="consumo-barra-labels">
-                      <span>0 kg</span>
-                      <span>{formatKg(varianteAtiva.kg_disponivel_inicial)}</span>
+                      <span>0 {labelRecurso(varianteAtiva.calculation_mode)}</span>
+                      <span>{formatKg(varianteAtiva.kg_disponivel_inicial, varianteAtiva.calculation_mode)}</span>
                     </div>
                     <div className="consumo-barra">
-                      <div 
-                        className="consumo-barra-gasto" 
+                      <div
+                        className="consumo-barra-gasto"
                         style={{ width: `${Math.min(distribuicaoService.calcularPercentualViabilidade(varianteAtiva.kg_gasto, varianteAtiva.kg_ajustado), 100)}%` }}
-                        title={`Consumido: ${formatKg(varianteAtiva.kg_gasto)}`}
+                        title={`Consumido: ${formatKg(varianteAtiva.kg_gasto, varianteAtiva.calculation_mode)}`}
                       >
                         <span className="barra-texto">Utilizado: {distribuicaoService.calcularPercentualViabilidade(varianteAtiva.kg_gasto, varianteAtiva.kg_ajustado)}%</span>
                       </div>
                       {varianteAtiva.kg_sobrando > 0 && (
-                        <div 
+                        <div
                           className="consumo-barra-sobrando"
                           style={{ width: `${(varianteAtiva.kg_sobrando / varianteAtiva.kg_disponivel_inicial) * 100}%` }}
-                          title={`Sobrando: ${formatKg(varianteAtiva.kg_sobrando)}`}
+                          title={`Sobrando: ${formatKg(varianteAtiva.kg_sobrando, varianteAtiva.calculation_mode)}`}
                         />
                       )}
                     </div>
                   </div>
-                  
+
                   {/* Cards de métricas */}
                   <div className="consumo-metricas">
                     <div className="metrica-card metrica-disponivel">
@@ -838,11 +844,11 @@ function HistoricoDistribuicao(): React.JSX.Element {
                         <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>
                       </svg>
                       <div className="metrica-info">
-                        <span className="metrica-valor">{formatKg(varianteAtiva.kg_disponivel_inicial)}</span>
+                        <span className="metrica-valor">{formatKg(varianteAtiva.kg_disponivel_inicial, varianteAtiva.calculation_mode)}</span>
                         <span className="metrica-label">Disponível Inicial</span>
                       </div>
                     </div>
-                    
+
                     <div className="metrica-card metrica-perda">
                       <svg className="metrica-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                         <path d="M12 2L2 7l10 5 10-5-10-5z"/>
@@ -850,11 +856,11 @@ function HistoricoDistribuicao(): React.JSX.Element {
                         <path d="M2 12l10 5 10-5"/>
                       </svg>
                       <div className="metrica-info">
-                        <span className="metrica-valor">-{formatKg(varianteAtiva.perda_tecido)}</span>
+                        <span className="metrica-valor">-{formatKg(varianteAtiva.perda_tecido, varianteAtiva.calculation_mode)}</span>
                         <span className="metrica-label">Perda de Tecido</span>
                       </div>
                     </div>
-                    
+
                     <div className="metrica-card metrica-gasto">
                       <svg className="metrica-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                         <path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"/>
@@ -862,19 +868,19 @@ function HistoricoDistribuicao(): React.JSX.Element {
                         <line x1="17.5" y1="15" x2="9" y2="15"/>
                       </svg>
                       <div className="metrica-info">
-                        <span className="metrica-valor">{formatKg(varianteAtiva.kg_gasto)}</span>
-                        <span className="metrica-label">Kg Consumido</span>
+                        <span className="metrica-valor">{formatKg(varianteAtiva.kg_gasto, varianteAtiva.calculation_mode)}</span>
+                        <span className="metrica-label">Consumido</span>
                       </div>
                     </div>
-                    
+
                     <div className="metrica-card metrica-sobra">
                       <svg className="metrica-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                         <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
                         <polyline points="22 4 12 14.01 9 11.01"/>
                       </svg>
                       <div className="metrica-info">
-                        <span className="metrica-valor">{formatKg(varianteAtiva.kg_sobrando)}</span>
-                        <span className="metrica-label">Kg Sobrando</span>
+                        <span className="metrica-valor">{formatKg(varianteAtiva.kg_sobrando, varianteAtiva.calculation_mode)}</span>
+                        <span className="metrica-label">Sobrando</span>
                       </div>
                     </div>
                   </div>
@@ -883,12 +889,12 @@ function HistoricoDistribuicao(): React.JSX.Element {
                     <div className="info-grid info-grid-consumo-real">
                       <div className="info-item">
                         <span className="info-label">Consumo Total Real</span>
-                        <span className="info-value">{formatKg(varianteAtiva.consumo_total_real ?? varianteAtiva.kg_gasto)}</span>
+                        <span className="info-value">{formatKg(varianteAtiva.consumo_total_real ?? varianteAtiva.kg_gasto, varianteAtiva.calculation_mode)}</span>
                       </div>
                       {varianteAtiva.media_real_gramatura != null && (
                         <div className="info-item">
                           <span className="info-label">Média Real Final</span>
-                          <span className="info-value">{varianteAtiva.media_real_gramatura.toFixed(1)} g/peça</span>
+                          <span className="info-value">{formatarMedia(varianteAtiva.media_real_gramatura, varianteAtiva.calculation_mode)}</span>
                         </div>
                       )}
                     </div>
@@ -905,12 +911,12 @@ function HistoricoDistribuicao(): React.JSX.Element {
                               </span>
                             </div>
                         <div className="info-item">
-                          <span className="info-label">Kg Gasto Total:</span>
-                          <span className="info-value">{formatKg(selectedItem.consolidado_final.kg_gasto_total)}</span>
+                          <span className="info-label">Gasto Total:</span>
+                          <span className="info-value">{formatKg(selectedItem.consolidado_final.kg_gasto_total, selectedItem.consolidado_final.calculation_mode ?? selectedItem.calculation_mode)}</span>
                         </div>
                         <div className="info-item">
-                          <span className="info-label">Kg Sobrando Final:</span>
-                          <span className="info-value">{formatKg(selectedItem.consolidado_final.kg_sobrando_total)}</span>
+                          <span className="info-label">Sobrando Final:</span>
+                          <span className="info-value">{formatKg(selectedItem.consolidado_final.kg_sobrando_total, selectedItem.consolidado_final.calculation_mode ?? selectedItem.calculation_mode)}</span>
                         </div>
                         <div className="info-item">
                           <span className="info-label">Folhas Totais:</span>
@@ -1074,8 +1080,8 @@ function HistoricoDistribuicao(): React.JSX.Element {
                             <line x1="12" y1="16" x2="12.01" y2="16"/>
                           </svg>
                           <div className="info-content">
-                            <span className="risco-label">Kg Utilizado</span>
-                            <span className="risco-value">{formatKg(risco.kg_utilizado)}</span>
+                            <span className="risco-label">Utilizado</span>
+                            <span className="risco-value">{formatKg(risco.kg_utilizado, risco.calculation_mode ?? varianteAtiva.calculation_mode)}</span>
                           </div>
                         </div>
                         {risco.gramatura_real != null && (
@@ -1086,8 +1092,10 @@ function HistoricoDistribuicao(): React.JSX.Element {
                               <path d="M2 12l10 5 10-5"/>
                             </svg>
                             <div className="info-content">
-                              <span className="risco-label">Gramatura</span>
-                              <span className="risco-value">{risco.gramatura_real.toFixed(2)} g/peça</span>
+                              <span className="risco-label">
+                                {isModoComprimento(risco.calculation_mode ?? varianteAtiva.calculation_mode) ? 'Metragem' : 'Gramatura'}
+                              </span>
+                              <span className="risco-value">{formatarMedia(risco.gramatura_real, risco.calculation_mode ?? varianteAtiva.calculation_mode)}</span>
                             </div>
                           </div>
                         )}
