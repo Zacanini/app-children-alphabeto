@@ -214,7 +214,11 @@ class PlanoCorte:
     total_chapas: int
     saldo_nao_alocado: Dict[int, int]  # {tamanho: quantidade_nao_alocada}
     excesso_total: Dict[int, int]  # {tamanho: excesso}
-    
+    # True quando alguma página cortou menos chapas do que precisava porque o
+    # recurso (kg/m) acabou. Distingue esse caso do saldo que sobra apenas por
+    # arredondamento de chapa — só o primeiro justifica reduzir o alvo total.
+    limitado_por_recurso: bool = False
+
     @property
     def total_pecas(self) -> int:
         """Total de peças produzidas."""

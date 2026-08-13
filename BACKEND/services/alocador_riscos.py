@@ -81,6 +81,7 @@ class AlocadorRiscos:
         self.consumption_policy = get_consumption_policy(self.calculation_mode)
         self._unit = self.consumption_policy.resource_unit  # 'kg' ou 'm' (apenas para logs)
         self._kg_gasto_acumulado = 0.0  # Rastreia kg gasto durante alocação
+        self._limitado_por_recurso = False  # True se alguma página cortou menos por falta de recurso
         self._debug = True  # Ativar logs de debug
     
     def _log(self, mensagem: str):
@@ -250,6 +251,9 @@ class AlocadorRiscos:
             chapas_que_cabem = self._chapas_que_cabem_no_kg_composicao(pagina.tamanhos_pecas_por_chapa)
         chapas_a_cortar = min(chapas_desejadas, chapas_que_cabem)
 
+        if chapas_que_cabem < chapas_desejadas:
+            self._limitado_por_recurso = True
+
         self._log(f"Página {pagina.numero} (dupla): limite {self._unit} -> chapas_que_cabem={chapas_que_cabem}, "
                   f"chapas_a_cortar={chapas_a_cortar}")
 
@@ -338,7 +342,10 @@ class AlocadorRiscos:
         else:
             chapas_que_cabem = self._chapas_que_cabem_no_kg_composicao({tamanho: pecas_por_chapa})
         chapas_a_cortar = min(chapas_desejadas, chapas_que_cabem)
-        
+
+        if chapas_que_cabem < chapas_desejadas:
+            self._limitado_por_recurso = True
+
         self._log(f"Página {pagina.numero} (simples, tam {tamanho}): saldo={saldo}, "
                   f"chapas_desejadas={chapas_desejadas}, chapas_que_cabem={chapas_que_cabem}, "
                   f"chapas_a_cortar={chapas_a_cortar}")
@@ -470,9 +477,10 @@ class AlocadorRiscos:
         self._log(f"Páginas: {len(paginas)}")
         self._log(f"Recurso disponível: {self.kg_disponivel:.2f} {self._unit}")
         
-        # Resetar kg gasto acumulado
+        # Resetar estado acumulado da execução
         self._kg_gasto_acumulado = 0.0
-        
+        self._limitado_por_recurso = False
+
         saldos = SaldoTamanhos.from_quotas(quotas)
         alocacoes: List[ResultadoAlocacao] = []
         
@@ -524,14 +532,16 @@ class AlocadorRiscos:
         self._log(f"Recurso viável: {kg_viavel}")
         self._log(f"Saldo não alocado: {saldo_nao_alocado}")
         self._log(f"Excesso total: {excesso_total}")
-        
+        self._log(f"Limitado por falta de {self._unit}: {self._limitado_por_recurso}")
+
         return PlanoCorte(
             alocacoes=alocacoes,
             producao_real=producao_real,
             kg_gasto=kg_gasto,
             total_chapas=total_chapas,
             saldo_nao_alocado=saldo_nao_alocado,
-            excesso_total=excesso_total
+            excesso_total=excesso_total,
+            limitado_por_recurso=self._limitado_por_recurso
         )
 
 

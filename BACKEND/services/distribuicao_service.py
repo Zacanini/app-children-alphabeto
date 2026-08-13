@@ -50,6 +50,16 @@ from services.alocador_riscos import (
 from services.consumption_policy import get_consumption_policy
 
 
+# Recurso "infinito" usado para medir o custo da grade desejada inteira sem que
+# o alocador pare no meio por falta de tecido. Qualquer valor muito acima do
+# consumo possível serve — só precisa nunca virar o fator limitante.
+_RECURSO_SEM_LIMITE = 1e9
+
+# Folga para cima na busca do alvo, cobrindo o caso de a média real subestimar
+# levemente quantas peças cabem (arredondamento de chapa muda com a escala).
+_MARGEM_BUSCA_PECAS = 10
+
+
 # ========================================================================
 # HELPER: CONVERSÃO DE TAMANHO PARA ORDEM NUMÉRICA
 # ========================================================================
@@ -707,7 +717,8 @@ class DistribuicaoService:
         producao_real = {t: 0 for t in quotas.keys()}
         kg_gasto_teorico = 0.0
         saldo_nao_alocado = {}
-        
+        limitado_por_recurso = False
+
         if risco_completo and risco_completo.medidas_por_pagina:
             # Criar lista de PaginaRisco a partir das medidas
             paginas = criar_paginas_do_risco(risco_completo.medidas_por_pagina, quotas)
@@ -773,7 +784,8 @@ class DistribuicaoService:
             producao_real = plano.producao_real
             kg_gasto_teorico = plano.kg_gasto
             saldo_nao_alocado = plano.saldo_nao_alocado
-            
+            limitado_por_recurso = plano.limitado_por_recurso
+
             # Log de excesso produzido (para análise)
             if plano.excesso_total and any(v > 0 for v in plano.excesso_total.values()):
                 print(f"[DEBUG] Excesso produzido: {plano.excesso_total}")
@@ -807,6 +819,7 @@ class DistribuicaoService:
             'plano_corte_aproximado': plano_corte_aproximado,
             'demanda_restante': {t: demanda_original[t] - quotas[t] for t in demanda_original},
             'saldo_nao_alocado': saldo_nao_alocado,
+            'limitado_por_recurso': limitado_por_recurso,
             'producao_real': producao_real,
         }
     
@@ -1108,28 +1121,109 @@ class DistribuicaoService:
         calculation_mode: str = "weight",
     ) -> Dict:
         """
-        Determina cenário A ou B por cálculo simples de capacidade.
+        Encontra o maior total de peças que o plano de corte consegue produzir
+        MANTENDO a proporção do mix pedido.
 
-        - Cenário A: kg disponível suporta toda a demanda → produz tudo
-        - Cenário B: kg insuficiente → redistribui o máximo possível pelo mix
+        Reproduz o método conferido manualmente pelo cliente (validado em
+        13/08/2026):
+
+        1. Monta o plano de corte da grade desejada INTEIRA, sem limitar pelo
+           tecido disponível.
+        2. Soma o consumo desse plano.
+        3. Se couber no tecido, é esse o resultado.
+        4. Se não couber, divide o consumo pelas peças do plano → MÉDIA REAL
+           (que já embute chapa inteira e o desperdício da página dupla, ao
+           contrário da média estimada do risco).
+        5. Tecido disponível ÷ média real = quantas peças cabem de fato.
+        6. Redistribui esse total proporcionalmente pelo mix (Hamilton/Hare).
+        7. Confere no plano de corte real; se não fechar, reduz e confere de
+           novo até garantir que o plano é cortável.
+
+        No passo 7 só reduzimos o alvo quando o corte foi limitado por FALTA DE
+        RECURSO. Saldo remanescente por arredondamento de chapa (ex.: quota 208
+        numa página de 3 peças/folha → 69 folhas → 207 peças) não é escassez de
+        tecido e não pode encolher o alvo.
         """
         demanda_total = sum(demanda_original.values())
         policy = get_consumption_policy(calculation_mode)
         pecas_possiveis = policy.possible_pieces(kg_disponivel_ajustado, gramatura_media_peca)
         pecas_a_produzir = min(pecas_possiveis, demanda_total)
 
-        return DistribuicaoService.redistribuir_proporcional(
-            demanda_original,
-            kg_disponivel_ajustado,
-            gramatura_media_peca,
-            risco_analise,
-            gramatura_metro,
-            risco_completo,
-            pecas_possiveis_override=pecas_a_produzir,
-            gramatura_real_por_tamanho=None,
-            tem_pagina_dupla=True,
-            calculation_mode=policy.calculation_mode,
+        def _tentar(alvo: int, recurso: Optional[float] = None) -> Dict:
+            return DistribuicaoService.redistribuir_proporcional(
+                demanda_original,
+                kg_disponivel_ajustado if recurso is None else recurso,
+                gramatura_media_peca,
+                risco_analise,
+                gramatura_metro,
+                risco_completo,
+                pecas_possiveis_override=alvo,
+                gramatura_real_por_tamanho=None,
+                tem_pagina_dupla=True,
+                calculation_mode=policy.calculation_mode,
+            )
+
+        def _coube(resultado: Dict) -> bool:
+            if resultado.get('limitado_por_recurso'):
+                return False
+            return resultado.get('kg_gasto', 0.0) <= kg_disponivel_ajustado
+
+        resultado = _tentar(pecas_a_produzir)
+
+        if _coube(resultado):
+            return resultado
+
+        # ------------------------------------------------------------------
+        # Passos 1 e 2: plano da grade desejada inteira, SEM limite de tecido.
+        # Precisa ser sem limite para medir o custo real da grade cheia — se o
+        # alocador parasse na metade, a média sairia distorcida.
+        # ------------------------------------------------------------------
+        plano_cheio = _tentar(demanda_total, recurso=_RECURSO_SEM_LIMITE)
+        producao_cheia = sum((plano_cheio.get('producao_real') or {}).values())
+        custo_cheio = plano_cheio.get('kg_gasto', 0.0)
+
+        # Passo 4: média real da grade cheia.
+        media_real = policy.real_average_from_plan(custo_cheio, producao_cheia)
+
+        producao_real = resultado.get('producao_real') or {}
+        piso = sum(producao_real.values())
+
+        if media_real:
+            # Passo 5: quantas peças cabem de fato no tecido disponível.
+            alvo_estimado = policy.possible_pieces(kg_disponivel_ajustado, media_real)
+            print(
+                f"[DEBUG] Grade cheia: {producao_cheia} pecas custam "
+                f"{custo_cheio:.2f} {policy.resource_unit} -> media real "
+                f"{media_real} {policy.average_unit}"
+            )
+            print(
+                f"[DEBUG] Cabem {alvo_estimado} pecas em "
+                f"{kg_disponivel_ajustado:.2f} {policy.resource_unit}"
+            )
+        else:
+            alvo_estimado = pecas_a_produzir
+
+        melhor = resultado
+
+        # Passos 6 e 7: redistribui e confere, reduzindo se o plano não fechar.
+        # A margem para cima cobre o caso de a média real subestimar levemente o
+        # que cabe; o piso é a produção já comprovada, então nunca pioramos.
+        teto = min(max(alvo_estimado, piso) + _MARGEM_BUSCA_PECAS, pecas_a_produzir - 1)
+        baixo, alto = piso, teto
+        while baixo <= alto:
+            meio = (baixo + alto) // 2
+            candidato = _tentar(meio)
+            if _coube(candidato):
+                melhor = candidato
+                baixo = meio + 1
+            else:
+                alto = meio - 1
+
+        print(
+            f"[DEBUG] Alvo ajustado para {sum(melhor['distribuicao_final'].values())} "
+            f"pecas (proporcional ao mix)"
         )
+        return melhor
 
     # ========================================================================
     # GRAMATURA REAL POR PEÇA (para o AlocadorRiscos)
@@ -1352,7 +1446,10 @@ class DistribuicaoService:
                 f"{total_plano_corte} pecas no plano, {consumo_total_real:.2f} kg"
             )
 
-            if pecas_possiveis_media < demanda_total:
+            # O ajuste é decidido pelo total efetivamente redistribuído, não pela
+            # estimativa por média: o plano físico pode não fechar mesmo quando a
+            # média sugeria que o tecido bastava.
+            if total_redistribuido < demanda_total:
                 tipo_ajuste = "redistribuicao_proporcional"
                 houve_ajuste = True
                 mensagens.append(
