@@ -21,6 +21,45 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.3.0',
+    date: '2026-08-13',
+    novidades: [],
+    correcoes: [
+      {
+        titulo: 'Redistribuição proporcional quando o tecido não é suficiente',
+        resumo: 'Quando a grade pedida não cabe no tecido disponível, todos os tamanhos voltam a ser reduzidos na mesma proporção — como já era antes.',
+        detalhes: `
+Quando a demanda pedida não cabe no tecido disponível, o sistema passa a seguir o mesmo raciocínio de uma conferência manual:
+
+1. Monta o plano de corte da grade completa, sem se preocupar ainda com o limite de tecido.
+2. Soma o consumo desse plano e divide pela quantidade de peças — essa é a **média real** (já considerando folha inteira e o desperdício da distribuição dupla, não uma estimativa).
+3. Divide o tecido disponível por essa média real para saber quantas peças cabem de fato.
+4. Redistribui esse total entre os tamanhos, mantendo a proporção da grade pedida.
+5. Confere no plano de corte físico e ajusta se necessário, até garantir que o plano seja realmente cortável.
+
+Antes, o sistema calculava com uma média estimada (sem considerar arredondamento de folha nem o desperdício da distribuição dupla) e aceitava o resultado do corte físico sem conferir se batia com essa estimativa. Quando o tecido acabava no meio do corte, o déficit inteiro caía sobre os últimos tamanhos da fila — geralmente os menores:
+
+| Tamanho | Antes | Agora |
+|---|---|---|
+| 2 | 68% do pedido | 93% do pedido |
+| 4 | 91% do pedido | 93% do pedido |
+| 6, 8, 10, 12 | 98% do pedido | 93% do pedido |
+
+Agora todos os tamanhos ficam na mesma proporção, sem nenhum tamanho sendo prejudicado sozinho — vale tanto para tecido calculado por metro quanto por quilo.
+`,
+      },
+      {
+        titulo: 'Histórico mostrando "kg" em telas de tecido calculado por metro',
+        resumo: 'Corrigido: os históricos de Distribuição e de Risco mostravam valores em metros com o rótulo "kg".',
+        detalhes: `
+Telas afetadas: resumo de consumo da variante, riscos utilizados e consolidado final da estratégia (Histórico de Distribuição), além do card de peso médio (Histórico de Risco).
+
+O sistema já sabe diferenciar tecido calculado por **peso** (kg) de tecido calculado por **comprimento** (metros), mas essa informação não estava chegando até esses componentes específicos — por isso eles sempre assumiam "kg", mesmo quando o cálculo era em metros.
+`,
+      },
+    ],
+  },
+  {
     version: '1.2.0',
     date: '2026-08-10',
     novidades: [
