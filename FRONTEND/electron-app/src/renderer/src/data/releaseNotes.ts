@@ -21,6 +21,75 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.4.0',
+    date: '2026-08-15',
+    novidades: [
+      {
+        titulo: 'Metragem total do viés',
+        resumo: 'O cálculo de Viés agora mostra quantos metros de tecido o lote inteiro consome, e quanto disso cabe a cada peça.',
+        detalhes: `
+Até agora o Viés só dizia quantas placas seriam usadas — a conversão para metros ficava por conta de quem estava operando. Agora o próprio sistema fecha essa conta:
+
+\`\`\`
+metragem total = placas para consumo × 2 m + 3 m
+\`\`\`
+
+Cada placa de viés tem **2 metros** de comprimento, e os **3 metros** fixos cobrem as sobras de emenda do lote — entram uma única vez, não por placa.
+
+Exemplo com 2 placas: \`2 × 2 + 3 = 7 m\`.
+
+A **metragem por peça** é essa metragem total dividida pela quantidade de peças do lote. Ela aparece no formulário, no detalhe do cálculo salvo e no histórico do Debrum.
+`,
+      },
+      {
+        titulo: 'Viés no cálculo médio de tecido (metros)',
+        resumo: 'Riscos calculados em metros agora aceitam viés do mesmo tecido, somando o consumo na média da peça — como o Debrum já fazia para malha.',
+        detalhes: `
+O Debrum já podia ser vinculado a uma média em **Malha** (quilos), somando o peso do acabamento na média de cada peça. O Viés agora percorre esse mesmo caminho para riscos em **Tecido** (metros).
+
+Como funciona:
+
+1. Na etapa de gramatura, ao escolher o tipo de cálculo **Tecido**, a seção "Viés (mesmo tecido)" fica disponível. Não há campo de gramatura nem escolha entre Aberto e Ribana — em metros só existe Viés.
+2. Você informa o comprimento da placa enviesada, a largura do viés e o comprimento de viés por peça. A prévia já mostra a metragem por peça que será somada.
+3. A média final da peça passa a ser:
+   \`\`\`
+   média do risco + margem + metragem do viés
+   \`\`\`
+4. Ao salvar uma distribuição desse risco, o viés é **refeito com a produção real** do plano de corte, do mesmo jeito que o Debrum já era. A metragem estimada no cálculo médio é substituída pela metragem definitiva.
+
+Peças com mais de um viés são somadas normalmente. Diferente do peso, que arredonda o acréscimo para gramas inteiras, a metragem mantém as casas decimais.
+
+As combinações inválidas continuam bloqueadas: uma média em Malha não aceita viés, e uma média em Tecido não aceita Debrum Aberto ou Ribana.
+`,
+      },
+    ],
+    correcoes: [
+      {
+        titulo: 'Arredondamento de placas na prévia do Debrum e do Viés',
+        resumo: 'A prévia do formulário arredondava as placas sempre para cima, ignorando a regra da meia placa — e por consequência mostrava produção maior do que a real.',
+        detalhes: `
+A regra acordada é que a placa pode ser cortada pela metade:
+
+| Placas exatas | Consumo correto | Mostrava antes |
+|---|---|---|
+| 1,04 | 1,5 placas | 2 placas |
+| 5,2 | 5,5 placas | 6 placas |
+| 5,7 | 6 placas | 6 placas |
+
+Ou seja: fração até 0,5 sobe para meia placa; acima de 0,5 sobe para a placa inteira seguinte.
+
+O cálculo salvo no histórico **sempre esteve correto** — o erro estava só na prévia exibida enquanto o formulário era preenchido, e no campo "Placas necessárias" da tela de detalhe. Como a produção sugerida deriva das placas, ela também vinha inflada (no exemplo de 1,04 placa, mostrava 210 peças em vez de 157).
+
+A correção vale para os três tipos: Aberto, Ribana e Viés.
+`,
+      },
+      {
+        titulo: 'Detalhes cortados na tela de Novidades',
+        resumo: 'Ao abrir "Ver detalhes" de um item, o conteúdo passava da altura da janela e não era possível rolar até o fim.',
+      },
+    ],
+  },
+  {
     version: '1.3.0',
     date: '2026-08-13',
     novidades: [],

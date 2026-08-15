@@ -1,5 +1,22 @@
-.release-notes-modal {
+/* O modal reusa as classes globais .modal-content/.modal-body, que têm definições
+   concorrentes em vários CSS de tela (Distribuicao.css, HistoricoRiscos.css, ...).
+   Dependendo da ordem de carga, o corpo podia ficar sem `overflow-y: auto` enquanto
+   o container mantinha `max-height` + `overflow: hidden` — ao abrir um "Ver detalhes"
+   o conteúdo crescia e era cortado, sem scroll. Estas regras têm especificidade maior
+   e tornam o modal autossuficiente, independente de qual CSS global vence. */
+.modal-content.release-notes-modal {
   max-width: 640px;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.release-notes-modal .modal-body {
+  flex: 1 1 auto;
+  /* Sem min-height: 0 o item flex não encolhe abaixo do conteúdo e o scroll não ativa. */
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .release-note-version {
@@ -214,6 +231,9 @@
   border-collapse: collapse;
   margin-bottom: var(--spacing-sm);
   font-size: var(--font-size-sm);
+  /* Tabela larga rola sozinha em vez de estourar a largura do modal. */
+  display: block;
+  overflow-x: auto;
 }
 
 .release-note-markdown th,
