@@ -70,6 +70,12 @@ class DebrumRunCreate(BaseModel):
     peso_unitario_tecnico_g: Optional[float] = Field(default=None)
     peso_total_placas_g: Optional[float] = Field(default=None)
     gramatura_por_peca_g: Optional[float] = Field(default=None)
+    metragem_total_vies_m: Optional[float] = Field(
+        default=None, description="Metragem total consumida (apenas Viés): placas_para_consumo * 2 + 3"
+    )
+    metragem_por_peca_vies_m: Optional[float] = Field(
+        default=None, description="Metragem rateada por peça (apenas Viés)"
+    )
 
 
 class DebrumRunResponse(BaseModel):
@@ -98,6 +104,8 @@ class DebrumRunResponse(BaseModel):
     peso_unitario_tecnico_g: Optional[float]
     peso_total_placas_g: Optional[float]
     gramatura_por_peca_g: Optional[float]
+    metragem_total_vies_m: Optional[float] = None
+    metragem_por_peca_vies_m: Optional[float] = None
 
     # Vínculos opcionais
     risk_cut_id: Optional[int]

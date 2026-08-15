@@ -19,6 +19,11 @@ ALTURA_PLACA_REAL_CONSUMO_RIBANA_M = 1.30  # Ribana (aprovado com Felipe/Alphabe
 LIMITE_GRAMATURA_LINEAR_EM_KG_M = 10
 DIVISAO_OPERACIONAL_TOLERANCIA = 1e-9
 
+# Metragem real consumida por placa de Vies e margem fixa por calculo (validado
+# com Felipe/Alphabeto): metragem_total_m = placas_para_consumo * 2 + 3.
+METRAGEM_VIES_POR_PLACA_M = 2.0
+METRAGEM_VIES_MARGEM_FIXA_M = 3.0
+
 
 def resolver_altura_real_consumo_padrao(tipo_debrum: Optional[str]) -> float:
     """Altura real para consumo quando o cliente nao informa o valor explicitamente."""
@@ -155,6 +160,10 @@ def calcular_debrum(dados: DebrumRunCreate) -> dict:
         peso_total_placas_g = placas_para_consumo × altura_placa_real_m × gramatura_linear_g_m
         gramatura_por_peca_g = peso_total_placas_g / total_pecas
 
+    Metragem do Viés (validado com Felipe/Alphabeto; sem exceção):
+        metragem_total_vies_m = placas_para_consumo × 2 + 3
+        metragem_por_peca_vies_m = metragem_total_vies_m / total_pecas
+
     Returns:
         Dicionário com os campos calculados.
 
@@ -225,6 +234,19 @@ def calcular_debrum(dados: DebrumRunCreate) -> dict:
             2,
         )
 
+    metragem_total_vies_m: Optional[float] = None
+    metragem_por_peca_vies_m: Optional[float] = None
+    if tipo_debrum == "vies":
+        metragem_total_vies_m = arredondar_decimal(
+            placas_para_consumo * METRAGEM_VIES_POR_PLACA_M + METRAGEM_VIES_MARGEM_FIXA_M,
+            2,
+        )
+        # 4 casas: este valor sera somado a uma media em metros (ver LengthConsumptionPolicy).
+        metragem_por_peca_vies_m = arredondar_decimal(
+            metragem_total_vies_m / dados.total_pecas,
+            4,
+        )
+
     return {
         "tipo_debrum": tipo_debrum,
         "altura_placa_real_m": altura_placa_real_m,
@@ -240,4 +262,6 @@ def calcular_debrum(dados: DebrumRunCreate) -> dict:
         "peso_unitario_tecnico_g": peso_unitario_tecnico_g,
         "peso_total_placas_g": peso_total_placas_g,
         "gramatura_por_peca_g": gramatura_por_peca_g,
+        "metragem_total_vies_m": metragem_total_vies_m,
+        "metragem_por_peca_vies_m": metragem_por_peca_vies_m,
     }

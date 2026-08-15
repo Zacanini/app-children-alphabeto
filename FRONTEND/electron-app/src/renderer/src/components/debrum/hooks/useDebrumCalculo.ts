@@ -8,6 +8,7 @@ import {
 } from 'react'
 import distribuicaoService from '../../../services/distribuicao.service'
 import { debrumService } from '../../../services/debrum.service'
+import { arredondarPlacasMeia } from '../../../utils/placas'
 import type { DebrumInput, DebrumResultado, DebrumRunResponse } from '../../../types/debrum.types'
 import type {
   DistribuicaoHistoricoResponse,
@@ -20,6 +21,9 @@ const ALTURA_PLACA_PADRAO_M = '1.15'
 const ALTURA_PLACA_REAL_CONSUMO_M = 1.35 // Aberto
 const ALTURA_PLACA_REAL_CONSUMO_RIBANA_M = 1.30 // Ribana
 const DIVISAO_OPERACIONAL_TOLERANCIA = 1e-9
+// Validado com Felipe/Alphabeto: metragem_total_m = placas_para_consumo × 2 + 3.
+const METRAGEM_VIES_POR_PLACA_M = 2
+const METRAGEM_VIES_MARGEM_FIXA_M = 3
 
 const resolverAlturaRealConsumoPadrao = (tipoDebrum: string): number =>
   tipoDebrum === 'ribana' ? ALTURA_PLACA_REAL_CONSUMO_RIBANA_M : ALTURA_PLACA_REAL_CONSUMO_M
@@ -207,12 +211,12 @@ function calcularLocal(input: DebrumInput): DebrumResultado | null {
   const placasNecessarias = totalPecas !== null && pecasPorPlaca !== null && pecasPorPlaca > 0
     ? totalPecas / pecasPorPlaca
     : null
-  const placasParaConsumo = placasNecessarias !== null ? Math.ceil(placasNecessarias) : null
+  const placasParaConsumo = placasNecessarias !== null ? arredondarPlacasMeia(placasNecessarias) : null
   const pecasProduzidasExatas = placasNecessarias !== null && pecasPorPlaca !== null
     ? arredondarOperacional(arredondarOperacional(placasNecessarias) * pecasPorPlaca)
     : null
-  const pecasProduzidasSugeridas = placasNecessarias !== null && pecasPorPlaca !== null
-    ? Math.ceil(placasNecessarias) * pecasPorPlaca
+  const pecasProduzidasSugeridas = placasParaConsumo !== null && pecasPorPlaca !== null
+    ? Math.floor(placasParaConsumo * pecasPorPlaca + DIVISAO_OPERACIONAL_TOLERANCIA)
     : null
 
   // Viés não tem altura real de consumo nem peso: a altura real é a própria
@@ -236,6 +240,15 @@ function calcularLocal(input: DebrumInput): DebrumResultado | null {
       ? arredondarOperacional(pesoTotalPlacasG / totalPecas)
       : null
 
+  const metragemTotalM =
+    isVies && placasParaConsumo !== null
+      ? arredondarOperacional(placasParaConsumo * METRAGEM_VIES_POR_PLACA_M + METRAGEM_VIES_MARGEM_FIXA_M)
+      : null
+  const metragemPorPecaM =
+    metragemTotalM !== null && totalPecas !== null
+      ? Number((metragemTotalM / totalPecas).toFixed(4))
+      : null
+
   return {
     tipoDebrum: input.tipoDebrum,
     alturaPlacaRealM: alturaRealConsumoM,
@@ -251,6 +264,8 @@ function calcularLocal(input: DebrumInput): DebrumResultado | null {
     pesoUnitarioTecnicoG,
     pesoTotalPlacasG,
     gramaturaPorPecaG,
+    metragemTotalM,
+    metragemPorPecaM,
   }
 }
 

@@ -16,6 +16,9 @@ from utils.historico_filtros import clausulas_busca_historico
 
 DEBRUM_SOURCE_CONTEXTO_CALCULO_MEDIO = "calculo_medio_mesmo_tecido"
 DEBRUM_SOURCE_CONTEXTO_FECHAMENTO_DISTRIBUICAO = "calculo_medio_fechamento_distribuicao"
+# Espelha services/debrum_service.py::METRAGEM_VIES_POR_PLACA_M/_MARGEM_FIXA_M (backfill).
+_METRAGEM_VIES_POR_PLACA_M = 2.0
+_METRAGEM_VIES_MARGEM_FIXA_M = 3.0
 FECHAMENTO_DISTRIBUICAO_RE = re.compile(r"distribuicao #(\d+)", re.IGNORECASE)
 DEBRUM_CAMPOS_FECHAMENTO_PENDENTE = (
     "total_pecas",
@@ -92,6 +95,8 @@ class DebrumRepository:
                 peso_unitario_tecnico_g REAL,
                 peso_total_placas_g     REAL,
                 gramatura_por_peca_g    REAL,
+                metragem_total_vies_m   REAL,
+                metragem_por_peca_vies_m REAL,
                 risk_cut_id             INTEGER,
                 distribution_run_id     INTEGER,
                 source_context          TEXT,
@@ -189,6 +194,14 @@ class DebrumRepository:
             conn.execute(
                 "ALTER TABLE debrum_run ADD COLUMN gramatura_por_peca_g REAL"
             )
+        if "metragem_total_vies_m" not in existing_columns:
+            conn.execute(
+                "ALTER TABLE debrum_run ADD COLUMN metragem_total_vies_m REAL"
+            )
+        if "metragem_por_peca_vies_m" not in existing_columns:
+            conn.execute(
+                "ALTER TABLE debrum_run ADD COLUMN metragem_por_peca_vies_m REAL"
+            )
         if "label" not in existing_columns:
             conn.execute(
                 "ALTER TABLE debrum_run ADD COLUMN label TEXT"
@@ -202,6 +215,7 @@ class DebrumRepository:
 
         self._backfill_metricas_producao(conn)
         self._backfill_consumo_real(conn)
+        self._backfill_metragem_vies(conn)
         self._backfill_source_context(conn)
         self._backfill_distribution_run_id_por_observacoes(conn)
         self._migrar_fechamentos_integrados(conn)
@@ -315,6 +329,35 @@ class DebrumRepository:
                     gramatura_por_peca_g,
                     row["id"],
                 ),
+            )
+
+    def _backfill_metragem_vies(self, conn: sqlite3.Connection) -> None:
+        rows = conn.execute(
+            """
+            SELECT id, placas_para_consumo, total_pecas
+            FROM debrum_run
+            WHERE tipo_debrum = 'vies'
+              AND placas_para_consumo IS NOT NULL
+              AND total_pecas > 0
+              AND metragem_total_vies_m IS NULL
+            """
+        ).fetchall()
+
+        for row in rows:
+            metragem_total = _arredondar_decimal(
+                row["placas_para_consumo"] * _METRAGEM_VIES_POR_PLACA_M + _METRAGEM_VIES_MARGEM_FIXA_M,
+                2,
+            )
+            metragem_por_peca = _arredondar_decimal(metragem_total / row["total_pecas"], 4)
+
+            conn.execute(
+                """
+                UPDATE debrum_run
+                SET metragem_total_vies_m = ?,
+                    metragem_por_peca_vies_m = ?
+                WHERE id = ?
+                """,
+                (metragem_total, metragem_por_peca, row["id"]),
             )
 
     def _backfill_source_context(self, conn: sqlite3.Connection) -> None:
@@ -467,6 +510,8 @@ class DebrumRepository:
             peso_unitario_tecnico_g=row["peso_unitario_tecnico_g"],
             peso_total_placas_g=row["peso_total_placas_g"],
             gramatura_por_peca_g=row["gramatura_por_peca_g"],
+            metragem_total_vies_m=row["metragem_total_vies_m"],
+            metragem_por_peca_vies_m=row["metragem_por_peca_vies_m"],
             risk_cut_id=row["risk_cut_id"],
             distribution_run_id=distribution_run_id,
             source_context=row["source_context"],
@@ -491,9 +536,10 @@ class DebrumRepository:
                     pecas_produzidas_exatas, pecas_produzidas_sugeridas,
                     peso_placa_real_g, peso_unitario_tecnico_g,
                     peso_total_placas_g, gramatura_por_peca_g,
+                    metragem_total_vies_m, metragem_por_peca_vies_m,
                     risk_cut_id, distribution_run_id, source_context, observacoes,
                     label, display_order
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     dados.tipo_debrum or "aberto",
@@ -516,6 +562,8 @@ class DebrumRepository:
                     dados.peso_unitario_tecnico_g,
                     dados.peso_total_placas_g,
                     dados.gramatura_por_peca_g,
+                    dados.metragem_total_vies_m,
+                    dados.metragem_por_peca_vies_m,
                     dados.risk_cut_id,
                     dados.distribution_run_id,
                     dados.source_context,
@@ -663,6 +711,8 @@ class DebrumRepository:
                     peso_unitario_tecnico_g = ?,
                     peso_total_placas_g = ?,
                     gramatura_por_peca_g = ?,
+                    metragem_total_vies_m = ?,
+                    metragem_por_peca_vies_m = ?,
                     risk_cut_id = ?,
                     distribution_run_id = ?,
                     source_context = ?,
@@ -692,6 +742,8 @@ class DebrumRepository:
                     dados.peso_unitario_tecnico_g,
                     dados.peso_total_placas_g,
                     dados.gramatura_por_peca_g,
+                    dados.metragem_total_vies_m,
+                    dados.metragem_por_peca_vies_m,
                     dados.risk_cut_id,
                     dados.distribution_run_id,
                     dados.source_context,

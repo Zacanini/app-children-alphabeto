@@ -120,3 +120,48 @@ class TestBackfillNaoContaminaVies:
         assert registros[0].peso_placa_real_g is None
         assert registros[0].peso_total_placas_g is None
         assert registros[0].gramatura_linear_g_m is None
+
+
+class TestMetragemViesPersistencia:
+    def test_round_trip_dos_campos_de_metragem(self, repository: DebrumRepository):
+        salvo = repository.criar(
+            _dados_vies(metragem_total_vies_m=17.0, metragem_por_peca_vies_m=0.0283)
+        )
+
+        recarregado = repository.buscar_por_id(salvo.id)
+
+        assert recarregado is not None
+        assert recarregado.metragem_total_vies_m == pytest.approx(17.0)
+        assert recarregado.metragem_por_peca_vies_m == pytest.approx(0.0283)
+
+    def test_aberto_persiste_metragem_como_none(self, repository: DebrumRepository):
+        salvo = repository.criar(_dados_aberto())
+
+        assert salvo.metragem_total_vies_m is None
+        assert salvo.metragem_por_peca_vies_m is None
+
+    def test_backfill_preenche_metragem_de_registro_vies_antigo(
+        self, repository: DebrumRepository
+    ):
+        """Registro vies salvo antes da coluna existir deve ganhar a metragem no backfill."""
+        db_path = repository.db_path
+        with sqlite3.connect(db_path) as conn:
+            conn.execute(
+                """
+                INSERT INTO debrum_run (
+                    tipo_debrum, altura_placa_m, altura_placa_real_m, largura_placa_m,
+                    largura_vies_m, comprimento_vies_peca_m, total_pecas,
+                    tiras_por_placa, pecas_por_placa,
+                    placas_necessarias, placas_para_consumo
+                ) VALUES ('vies', 1.15, 1.15, 1.60, 0.05, 0.40, 600, 23, 92, 6.52, 7)
+                """
+            )
+            conn.commit()
+
+        # Nova conexão dispara _ensure_schema → _backfill_metragem_vies (idempotente).
+        registros = DebrumRepository(db_path).listar(tipo_debrum="vies")
+
+        assert len(registros) == 1
+        # 7 placas × 2 + 3 = 17m; 17 / 600 = 0,028333...
+        assert registros[0].metragem_total_vies_m == pytest.approx(17.0)
+        assert registros[0].metragem_por_peca_vies_m == pytest.approx(0.0283, abs=1e-4)

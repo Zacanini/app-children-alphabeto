@@ -37,6 +37,8 @@ class TestDebrumService:
         assert resultado["peso_unitario_tecnico_g"] is None
         assert resultado["peso_total_placas_g"] is None
         assert resultado["gramatura_por_peca_g"] is None
+        assert resultado["metragem_total_vies_m"] is None
+        assert resultado["metragem_por_peca_vies_m"] is None
 
     def test_calcula_gramatura_opcional_por_peca(self):
         """Usa placa inteira e altura real de consumo para pesar o debrum."""
@@ -227,6 +229,8 @@ class TestDebrumRibana:
         assert resultado["altura_placa_real_m"] == pytest.approx(1.30)
         assert resultado["peso_placa_real_g"] == pytest.approx(390)  # 1,30 × 300
         assert resultado["peso_unitario_tecnico_g"] == pytest.approx(4.33)  # 390 / 90
+        assert resultado["metragem_total_vies_m"] is None
+        assert resultado["metragem_por_peca_vies_m"] is None
 
     def test_default_aberto_preserva_comportamento_atual(self):
         """Sem tipo_debrum, o cálculo segue como Aberto (retrocompatibilidade)."""
@@ -322,6 +326,22 @@ class TestDebrumVies:
     def test_nenhuma_peca_cabe_gera_erro(self):
         with pytest.raises(ValueError):
             calcular_debrum(self._dados_base(largura_vies_m=2.0))
+
+    def test_metragem_total_bate_com_exemplo_validado_pelo_cliente(self):
+        """Exemplo validado com Felipe/Alphabeto: 2 placas × 2 + 3 = 7 metros."""
+        # 180/92 = 1,956... → meia placa: fração 0,956 > 0,5 → 2 placas
+        resultado = calcular_debrum(self._dados_base(total_pecas=180))
+
+        assert resultado["placas_para_consumo"] == 2
+        assert resultado["metragem_total_vies_m"] == pytest.approx(7.0)
+        assert resultado["metragem_por_peca_vies_m"] == pytest.approx(7.0 / 180, abs=1e-4)
+
+    def test_metragem_por_peca_usa_quatro_casas_decimais(self):
+        resultado = calcular_debrum(self._dados_base(total_pecas=600))
+
+        # 600/92 = 6,52... → 7 placas → 7×2+3 = 17m; 17/600 = 0,028333...
+        assert resultado["metragem_total_vies_m"] == pytest.approx(17.0)
+        assert resultado["metragem_por_peca_vies_m"] == pytest.approx(0.0283, abs=1e-4)
 
 
 class TestDespachoTipoDebrum:

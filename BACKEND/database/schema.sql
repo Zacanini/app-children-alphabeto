@@ -130,6 +130,8 @@ CREATE TABLE IF NOT EXISTS debrum_run (
     peso_unitario_tecnico_g REAL,
     peso_total_placas_g     REAL,
     gramatura_por_peca_g    REAL,
+    metragem_total_vies_m   REAL,      -- Viés: placas_para_consumo * 2 + 3 (metros)
+    metragem_por_peca_vies_m REAL,     -- Viés: metragem_total_vies_m / total_pecas
     risk_cut_id             INTEGER,
     distribution_run_id     INTEGER,
     source_context          TEXT,

@@ -403,11 +403,31 @@ export function FormCalculo({
                   </div>
                 </>
               )}
+
+              {isVies && (
+                <div className="debrum-resultado-item debrum-resultado-destaque">
+                  <span className="debrum-resultado-label">Metragem total</span>
+                  <strong className="debrum-resultado-valor">
+                    {renderMetric(resultado.metragemTotalM, current => `${current.toFixed(2)} m`)}
+                  </strong>
+                  <small className="debrum-resultado-sub">
+                    {resultado.placasParaConsumo !== null
+                      ? `${resultado.placasParaConsumo} × 2 + 3`
+                      : 'aguardando placas'}
+                  </small>
+                </div>
+              )}
             </div>
 
             {!isVies && resultado.gramaturaPorPecaG !== null && (
               <div className="debrum-highlight-chip">
                 Consumo rateado do lote: <strong>{resultado.gramaturaPorPecaG} g/peça</strong>
+              </div>
+            )}
+
+            {isVies && resultado.metragemPorPecaM !== null && (
+              <div className="debrum-highlight-chip">
+                Metragem por peça: <strong>{resultado.metragemPorPecaM} m/peça</strong>
               </div>
             )}
           </>
@@ -418,6 +438,7 @@ export function FormCalculo({
               <span className="debrum-formula-pill">Sequência</span>
               <span className="debrum-formula-pill">Placas</span>
               {!isVies && <span className="debrum-formula-pill">Peso técnico</span>}
+              {isVies && <span className="debrum-formula-pill">Metragem</span>}
             </div>
           </div>
         )}

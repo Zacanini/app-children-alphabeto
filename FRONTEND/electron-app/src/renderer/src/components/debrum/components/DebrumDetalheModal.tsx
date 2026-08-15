@@ -57,8 +57,8 @@ function formatarMetro(valor: number, casasDecimais: number): string {
   return `${valor.toFixed(casasDecimais)} m`
 }
 
-function formatarPlacas(valor: number): string {
-  return `${valor.toFixed(2)} exatas (${Math.ceil(valor)} sugeridas)`
+function formatarPlacas(exato: number, paraConsumo: number): string {
+  return `${exato.toFixed(2)} exatas (${paraConsumo} para consumo)`
 }
 
 function formatarPecas(valor: number, casasDecimais = 0): string {
@@ -244,6 +244,26 @@ export function DebrumDetalheModal({
                   </div>
                 </>
               )}
+              {isVies && (
+                <div className="debrum-modal-metric primary">
+                  <span>Metragem total</span>
+                  {producaoPendente ? (
+                    <>
+                      <strong>Pendente</strong>
+                      <small>consumo fecha no plano</small>
+                    </>
+                  ) : (
+                    <>
+                      <strong>
+                        {item.metragem_total_vies_m !== null
+                          ? `${formatarPecas(item.metragem_total_vies_m, 2)} m`
+                          : '--'}
+                      </strong>
+                      <small>{placasParaConsumo} × 2 + 3</small>
+                    </>
+                  )}
+                </div>
+              )}
             </div>
           </section>
 
@@ -279,6 +299,18 @@ export function DebrumDetalheModal({
                   <strong>{formatarMetro(item.altura_placa_real_m, 2)}</strong>
                 </div>
               )}
+              {isVies && (
+                <div>
+                  <span>Metragem por peça</span>
+                  <strong>
+                    {producaoPendente
+                      ? 'Pendente'
+                      : item.metragem_por_peca_vies_m !== null
+                      ? `${item.metragem_por_peca_vies_m} m`
+                      : 'Não calculada'}
+                  </strong>
+                </div>
+              )}
               <div>
                 <span>{isRibana ? 'Largura do debrum' : 'Largura do viés'}</span>
                 <strong>{formatarMetro(item.largura_vies_m, 3)}</strong>
@@ -295,7 +327,11 @@ export function DebrumDetalheModal({
               </div>
               <div>
                 <span>Placas necessárias</span>
-                <strong>{demandaPendente ? 'Aguardando distribuição' : formatarPlacas(placasNecessarias ?? 0)}</strong>
+                <strong>
+                  {demandaPendente
+                    ? 'Aguardando distribuição'
+                    : formatarPlacas(placasNecessarias ?? 0, placasParaConsumo ?? 0)}
+                </strong>
               </div>
               <div>
                 <span>Produção com placas exatas</span>

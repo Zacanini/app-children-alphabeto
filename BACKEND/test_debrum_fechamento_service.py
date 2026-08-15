@@ -36,6 +36,7 @@ class FakeDebrumRepository:
         self.updated.append((debrum_id, dados))
         return DebrumRunResponse(
             id=debrum_id,
+            tipo_debrum=dados.tipo_debrum or "aberto",
             altura_placa_m=dados.altura_placa_m,
             altura_placa_real_m=dados.altura_placa_real_m,
             largura_placa_m=dados.largura_placa_m,
@@ -55,6 +56,8 @@ class FakeDebrumRepository:
             peso_unitario_tecnico_g=dados.peso_unitario_tecnico_g,
             peso_total_placas_g=dados.peso_total_placas_g,
             gramatura_por_peca_g=dados.gramatura_por_peca_g,
+            metragem_total_vies_m=dados.metragem_total_vies_m,
+            metragem_por_peca_vies_m=dados.metragem_por_peca_vies_m,
             risk_cut_id=dados.risk_cut_id,
             distribution_run_id=dados.distribution_run_id,
             source_context=dados.source_context,
@@ -87,6 +90,39 @@ def criar_debrum_integrado_base() -> DebrumRunResponse:
         peso_unitario_tecnico_g=3.97,
         peso_total_placas_g=None,
         gramatura_por_peca_g=None,
+        risk_cut_id=136,
+        distribution_run_id=None,
+        source_context="calculo_medio_mesmo_tecido",
+        observacoes=None,
+        created_at=datetime.now().isoformat(),
+    )
+
+
+def criar_debrum_integrado_vies_base() -> DebrumRunResponse:
+    return DebrumRunResponse(
+        id=3,
+        tipo_debrum="vies",
+        altura_placa_m=1.15,
+        altura_placa_real_m=1.15,
+        largura_placa_m=1.60,
+        largura_vies_m=0.05,
+        comprimento_vies_peca_m=0.40,
+        total_pecas=None,
+        gramatura_linear_g_m=None,
+        gramatura_vies_g_m2=None,
+        tiras_por_placa=23,
+        pecas_por_tira=4,
+        pecas_por_placa=92,
+        placas_necessarias=None,
+        placas_para_consumo=None,
+        pecas_produzidas_exatas=None,
+        pecas_produzidas_sugeridas=None,
+        peso_placa_real_g=None,
+        peso_unitario_tecnico_g=None,
+        peso_total_placas_g=None,
+        gramatura_por_peca_g=None,
+        metragem_total_vies_m=None,
+        metragem_por_peca_vies_m=None,
         risk_cut_id=136,
         distribution_run_id=None,
         source_context="calculo_medio_mesmo_tecido",
@@ -133,6 +169,24 @@ def test_fechamento_recalcula_rateio_com_producao_real_sem_mudar_peso_tecnico():
     assert resultado.peso_total_placas_g == pytest.approx(2025)
     assert resultado.gramatura_por_peca_g == pytest.approx(4.12)
     assert repository.updated[0][0] == 1
+
+
+def test_fechamento_vies_calcula_metragem_com_producao_real():
+    repository = FakeDebrumRepository(criar_debrum_integrado_vies_base())
+
+    resultado = fechar_debrum_integrado_pos_distribuicao(criar_distribuicao(), repository)
+
+    assert resultado is not None
+    assert resultado.tipo_debrum == "vies"
+    assert resultado.total_pecas == 492
+    assert resultado.pecas_por_placa == 92
+    # 492/92 = 5,347... → meia placa: fração 0,347 ≤ 0,5 → 5,5 placas
+    assert resultado.placas_para_consumo == 5.5
+    # Validado com Felipe/Alphabeto: 5,5 × 2 + 3 = 14 metros.
+    assert resultado.metragem_total_vies_m == pytest.approx(14.0)
+    assert resultado.metragem_por_peca_vies_m == pytest.approx(14.0 / 492, abs=1e-4)
+    assert resultado.peso_placa_real_g is None
+    assert resultado.peso_unitario_tecnico_g is None
 
 
 class FakeDebrumRepositoryMultiplos(FakeDebrumRepository):

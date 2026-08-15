@@ -612,7 +612,11 @@ export function HistoricoDebrum({
                         </strong>
                         <span>{item.pecas_por_placa} peças por placa</span>
                         <small>
-                          {demandaPendente && item.peso_unitario_tecnico_g !== null
+                          {item.tipo_debrum === 'vies'
+                            ? demandaPendente || item.metragem_total_vies_m === null
+                              ? 'Metragem pendente'
+                              : `${formatarNumero(item.metragem_total_vies_m, 2)} m total | ${formatarNumero(item.metragem_por_peca_vies_m ?? 0, 4)} m/peça`
+                            : demandaPendente && item.peso_unitario_tecnico_g !== null
                             ? `${formatarNumero(item.peso_unitario_tecnico_g, 2)} g técnico | rateio pendente`
                             : item.peso_unitario_tecnico_g !== null
                             ? `${formatarNumero(item.peso_unitario_tecnico_g, 2)} g técnico | ${formatarNumero(item.gramatura_por_peca_g ?? 0, 2)} g rateio`

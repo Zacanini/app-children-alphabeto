@@ -100,6 +100,8 @@ def _fechar_debrum_individual(
     dados.peso_unitario_tecnico_g = resultado["peso_unitario_tecnico_g"]
     dados.peso_total_placas_g = resultado["peso_total_placas_g"]
     dados.gramatura_por_peca_g = resultado["gramatura_por_peca_g"]
+    dados.metragem_total_vies_m = resultado["metragem_total_vies_m"]
+    dados.metragem_por_peca_vies_m = resultado["metragem_por_peca_vies_m"]
 
     return debrum_repository.atualizar_fechamento_calculo_medio(
         debrum_integrado.id,

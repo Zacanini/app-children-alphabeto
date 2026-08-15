@@ -56,6 +56,10 @@ export interface DebrumResultado {
   pesoTotalPlacasG: number | null
   /** Consumo rateado por peça em gramas (null se gramatura não fornecida) */
   gramaturaPorPecaG: number | null
+  /** Metragem total consumida (apenas Viés): placasParaConsumo × 2 + 3. */
+  metragemTotalM: number | null
+  /** Metragem rateada por peça (apenas Viés). */
+  metragemPorPecaM: number | null
 }
 
 /** Resposta da API ao salvar/listar um cálculo de debrum. */
@@ -82,6 +86,8 @@ export interface DebrumRunResponse {
   peso_unitario_tecnico_g: number | null
   peso_total_placas_g: number | null
   gramatura_por_peca_g: number | null
+  metragem_total_vies_m: number | null
+  metragem_por_peca_vies_m: number | null
   risk_cut_id: number | null
   distribution_run_id: number | null
   source_context: string | null
