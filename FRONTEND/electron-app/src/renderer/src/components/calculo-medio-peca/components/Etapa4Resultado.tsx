@@ -65,6 +65,8 @@ function getDebrunsIntegrados(calculos: CalculoIntermediario): CalculoIntermedia
 /** Equação `parcela + parcela = total` exibida como chips numa linha. */
 function EquacaoChips({ calculos }: { calculos: CalculoIntermediario }): React.JSX.Element {
   if (isLengthCalculation(calculos)) {
+    const metragemVies = calculos.peso_debrum_g_peca ?? 0
+
     return (
       <div className="resultado-equacao">
         <span className="equacao-chip">
@@ -74,6 +76,14 @@ function EquacaoChips({ calculos }: { calculos: CalculoIntermediario }): React.J
         <span className="equacao-chip">
           margem <strong>{formatNumber(calculos.margem_final_por_peca ?? 0.01, 2)} m</strong>
         </span>
+        {metragemVies > 0 && (
+          <>
+            <span className="equacao-operador">+</span>
+            <span className="equacao-chip">
+              viés <strong>{formatNumber(metragemVies, 4)} m</strong>
+            </span>
+          </>
+        )}
         <span className="equacao-operador">=</span>
         <span className="equacao-chip is-total">
           total <strong>{formatAverage(calculos.peso_medio_final, calculos)}</strong>
@@ -101,33 +111,48 @@ function EquacaoChips({ calculos }: { calculos: CalculoIntermediario }): React.J
   )
 }
 
+function tituloTipoDebrum(tipo: string): string {
+  if (tipo === 'vies') return 'Viés'
+  if (tipo === 'ribana') return 'Ribana'
+  return 'Aberto'
+}
+
 function DebrumDetails({ calculos }: { calculos: CalculoIntermediario }): React.JSX.Element | null {
   const debruns = getDebrunsIntegrados(calculos) ?? []
   if (debruns.length === 0) return null
 
+  const isLength = isLengthCalculation(calculos)
   const somaTecnica = debruns.reduce((acc, d) => acc + (d.peso_unitario_tecnico_g ?? 0), 0)
-  const resumo =
-    debruns.length === 1
-      ? `${debruns[0].tipo_debrum === 'ribana' ? 'Ribana' : 'Aberto'} · ${formatNumber(somaTecnica)} g/peça`
+  const somaMetragem = debruns.reduce((acc, d) => acc + (d.metragem_por_peca_vies_m ?? 0), 0)
+
+  const resumo = isLength
+    ? `${debruns.length > 1 ? `${debruns.length} viés` : 'Viés'} · ${formatNumber(somaMetragem, 4)} m/peça`
+    : debruns.length === 1
+      ? `${tituloTipoDebrum(debruns[0].tipo_debrum)} · ${formatNumber(somaTecnica)} g/peça`
       : `${debruns.length} debruns · ${formatNumber(somaTecnica)} g/peça`
 
   return (
     <details className="resultado-debrum-details">
-      <summary>Debrum integrado — {resumo}</summary>
+      <summary>{isLength ? 'Viés integrado' : 'Debrum integrado'} — {resumo}</summary>
       <div className="resultado-debrum-meta">
         {debruns.map((debrum, idx) => {
           const gramaturaLinear = debrum.gramatura_linear_g_m ?? debrum.gramatura_vies_g_m2
           const consumoFechado =
             debrum.placas_necessarias !== null && debrum.placas_para_consumo !== null
           const isRibana = debrum.tipo_debrum === 'ribana'
+          const isVies = debrum.tipo_debrum === 'vies'
           const titulo = debrum.nome || `Debrum ${idx + 1}`
 
           return (
             <div className="resultado-debrum-item" key={debrum.debrum_run_id ?? `debrum-${idx}`}>
               <p className="resultado-debrum-titulo">
                 {debruns.length > 1 && <strong>{titulo} · </strong>}
-                <span className={`debrum-badge ${isRibana ? 'debrum-badge-ribana' : 'debrum-badge-aberto'}`}>
-                  {isRibana ? 'Ribana' : 'Aberto'}
+                <span
+                  className={`debrum-badge ${
+                    isVies ? 'debrum-badge-vies' : isRibana ? 'debrum-badge-ribana' : 'debrum-badge-aberto'
+                  }`}
+                >
+                  {tituloTipoDebrum(debrum.tipo_debrum)}
                 </span>
               </p>
               <div className="resultado-fatos-grid">
@@ -138,10 +163,12 @@ function DebrumDetails({ calculos }: { calculos: CalculoIntermediario }): React.
                     {isRibana ? ' (ribana)' : ''}
                   </strong>
                 </div>
-                <div className="fato">
-                  <span className="fato-label">Altura consumo</span>
-                  <strong>{formatNumber(debrum.altura_placa_real_m)} m</strong>
-                </div>
+                {!isVies && (
+                  <div className="fato">
+                    <span className="fato-label">Altura consumo</span>
+                    <strong>{formatNumber(debrum.altura_placa_real_m)} m</strong>
+                  </div>
+                )}
                 <div className="fato">
                   <span className="fato-label">{isRibana ? 'Debrum' : 'Viés'}</span>
                   <strong>
@@ -149,10 +176,12 @@ function DebrumDetails({ calculos }: { calculos: CalculoIntermediario }): React.
                     {isRibana ? '/tira' : '/peça'}
                   </strong>
                 </div>
-                <div className="fato">
-                  <span className="fato-label">Gramatura linear</span>
-                  <strong>{formatNumber(gramaturaLinear)} g/m</strong>
-                </div>
+                {!isVies && (
+                  <div className="fato">
+                    <span className="fato-label">Gramatura linear</span>
+                    <strong>{formatNumber(gramaturaLinear ?? 0)} g/m</strong>
+                  </div>
+                )}
                 <div className="fato">
                   <span className="fato-label">Peças por placa</span>
                   <strong>{debrum.pecas_por_placa}</strong>
@@ -165,17 +194,31 @@ function DebrumDetails({ calculos }: { calculos: CalculoIntermediario }): React.
                       : 'aguardando distribuição'}
                   </strong>
                 </div>
-                <div className="fato">
-                  <span className="fato-label">Peso técnico</span>
-                  <strong>{formatNumber(debrum.peso_unitario_tecnico_g)} g/peça</strong>
-                </div>
-                {typeof debrum.gramatura_por_peca_g === 'number' && (
+                {!isVies && (
+                  <div className="fato">
+                    <span className="fato-label">Peso técnico</span>
+                    <strong>{formatNumber(debrum.peso_unitario_tecnico_g ?? 0)} g/peça</strong>
+                  </div>
+                )}
+                {isVies && typeof debrum.metragem_total_vies_m === 'number' && (
+                  <div className="fato">
+                    <span className="fato-label">Metragem total</span>
+                    <strong>{formatNumber(debrum.metragem_total_vies_m)} m</strong>
+                  </div>
+                )}
+                {isVies && typeof debrum.metragem_por_peca_vies_m === 'number' && (
+                  <div className="fato">
+                    <span className="fato-label">Metragem por peça</span>
+                    <strong>{formatNumber(debrum.metragem_por_peca_vies_m, 4)} m/peça</strong>
+                  </div>
+                )}
+                {!isVies && typeof debrum.gramatura_por_peca_g === 'number' && (
                   <div className="fato">
                     <span className="fato-label">Rateio do lote</span>
                     <strong>{formatNumber(debrum.gramatura_por_peca_g)} g/peça</strong>
                   </div>
                 )}
-                {typeof debrum.peso_total_placas_g === 'number' && (
+                {!isVies && typeof debrum.peso_total_placas_g === 'number' && (
                   <div className="fato">
                     <span className="fato-label">Peso das placas</span>
                     <strong>{formatNumber(debrum.peso_total_placas_g)} g</strong>
@@ -186,10 +229,16 @@ function DebrumDetails({ calculos }: { calculos: CalculoIntermediario }): React.
           )
         })}
         {debruns.length > 1 && (
-          <p className="resultado-debrum-soma">
-            <strong>Soma dos debruns:</strong> {formatNumber(somaTecnica)} g/peça → acréscimo de{' '}
-            <strong>+{Math.round(somaTecnica)} g</strong> na média (arredondado uma vez sobre o total)
-          </p>
+          isLength ? (
+            <p className="resultado-debrum-soma">
+              <strong>Soma dos viés:</strong> {formatNumber(somaMetragem, 4)} m/peça na média
+            </p>
+          ) : (
+            <p className="resultado-debrum-soma">
+              <strong>Soma dos debruns:</strong> {formatNumber(somaTecnica)} g/peça → acréscimo de{' '}
+              <strong>+{Math.round(somaTecnica)} g</strong> na média (arredondado uma vez sobre o total)
+            </p>
+          )
         )}
       </div>
     </details>

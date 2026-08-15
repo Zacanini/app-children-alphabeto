@@ -149,7 +149,10 @@ class DebrumIntegradoConfig(BaseModel):
     """Configuração operacional do debrum integrado ao cálculo médio."""
     tipo_debrum: str = Field(
         default="aberto",
-        description="Tipo de debrum: 'aberto' (tecido aberto) ou 'ribana' (tubular sem costura)"
+        description=(
+            "Tipo de debrum: 'aberto' (tecido aberto) ou 'ribana' (tubular sem costura) "
+            "quando o risco é peso (Malha); 'vies' quando o risco é comprimento (Tecido)"
+        )
     )
     largura_placa_m: float = Field(..., gt=0, description="Largura da placa em metros")
     largura_vies_m: float = Field(..., gt=0, description="Largura do viés em metros")
@@ -172,7 +175,7 @@ class DebrumIntegradoConfig(BaseModel):
 
 class DebrumIntegradoCalculo(BaseModel):
     """Snapshot técnico do cálculo de debrum integrado retornado ao frontend."""
-    tipo_debrum: str = Field(default="aberto", description="Tipo de debrum: 'aberto' ou 'ribana'")
+    tipo_debrum: str = Field(default="aberto", description="Tipo de debrum: 'aberto', 'ribana' ou 'vies'")
     altura_placa_m: float = Field(..., gt=0, description="Altura operacional fixa da placa")
     altura_placa_real_m: float = Field(..., gt=0, description="Altura real da placa para consumo")
     largura_placa_m: float = Field(..., gt=0, description="Largura da placa em metros")
@@ -180,9 +183,10 @@ class DebrumIntegradoCalculo(BaseModel):
     comprimento_vies_peca_m: float = Field(
         ..., gt=0, description="Comprimento de viés por peça em metros"
     )
-    gramatura_tecido_g_m: float = Field(..., gt=0, description="Gramatura do tecido base em g/m")
-    gramatura_linear_g_m: float = Field(..., gt=0, description="Gramatura linear usada no consumo em g/m")
-    gramatura_vies_g_m2: float = Field(..., gt=0, description="Campo legado: use gramatura_linear_g_m")
+    # Gramatura/peso não existem para tipo_debrum='vies' (risco em comprimento) — Optional.
+    gramatura_tecido_g_m: Optional[float] = Field(default=None, gt=0, description="Gramatura do tecido base em g/m")
+    gramatura_linear_g_m: Optional[float] = Field(default=None, gt=0, description="Gramatura linear usada no consumo em g/m")
+    gramatura_vies_g_m2: Optional[float] = Field(default=None, gt=0, description="Campo legado: use gramatura_linear_g_m")
     tiras_por_placa: int = Field(..., ge=0, description="Quantidade de tiras por placa")
     pecas_por_tira: Optional[int] = Field(default=None, ge=0, description="Quantidade de peças por tira (None em Ribana)")
     pecas_por_placa: int = Field(..., ge=0, description="Quantidade de peças por placa")
@@ -191,9 +195,15 @@ class DebrumIntegradoCalculo(BaseModel):
     pecas_produzidas_exatas: Optional[float] = Field(default=None, ge=0, description="Produção exata exibida")
     pecas_produzidas_sugeridas: Optional[int] = Field(default=None, ge=0, description="Produção sugerida inteira")
     peso_placa_real_g: Optional[float] = Field(default=None, ge=0, description="Peso de uma placa real de debrum")
-    peso_unitario_tecnico_g: float = Field(..., ge=0, description="Peso físico/técnico do debrum por peça")
+    peso_unitario_tecnico_g: Optional[float] = Field(default=None, ge=0, description="Peso físico/técnico do debrum por peça")
     peso_total_placas_g: Optional[float] = Field(default=None, ge=0, description="Peso total das placas de debrum")
     gramatura_por_peca_g: Optional[float] = Field(default=None, ge=0, description="Consumo rateado do lote em gramas por peça")
+    metragem_total_vies_m: Optional[float] = Field(
+        default=None, ge=0, description="Metragem total consumida (apenas Viés): placas_para_consumo * 2 + 3"
+    )
+    metragem_por_peca_vies_m: Optional[float] = Field(
+        default=None, ge=0, description="Metragem rateada por peça (apenas Viés)"
+    )
     debrum_run_id: Optional[int] = Field(
         default=None,
         description="ID do histórico de debrum integrado, quando já persistido"

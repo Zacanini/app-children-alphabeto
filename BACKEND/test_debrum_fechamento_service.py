@@ -152,6 +152,19 @@ def criar_distribuicao() -> DistribuicaoHistoricoResponse:
     )
 
 
+def test_controller_dispara_fechamento_tambem_em_modo_comprimento():
+    """O fechamento vale para os dois modos: Viés só fecha se o controller não filtrar.
+
+    Guarda contra a regressão de voltar a pular o fechamento quando
+    `calculation_mode == 'length'` (o Viés integrado nunca receberia a
+    metragem real da produção).
+    """
+    fonte = Path(__file__).resolve().parent / "controllers" / "distribuicao_controller.py"
+    corpo = fonte.read_text(encoding="utf-8")
+
+    assert 'calculation_mode", "weight") != "length"' not in corpo
+
+
 def test_fechamento_recalcula_rateio_com_producao_real_sem_mudar_peso_tecnico():
     repository = FakeDebrumRepository(criar_debrum_integrado_base())
 

@@ -2,8 +2,9 @@ import React, { useState } from 'react'
 import { FiChevronDown, FiChevronRight, FiPlus, FiX } from 'react-icons/fi'
 import { useRiscoCorte } from '../../../contexts/RiscoCorteContext'
 import { montarNomeFinal } from '../../../utils/nome-arquivo'
+import { arredondarPlacasMeia } from '../../../utils/placas'
 import { BlocoGramatura, CalculationMode, normalizarDebrunsDoBloco } from '../types'
-import type { DebrumBlocoConfig } from '../../../types/debrum.types'
+import type { DebrumBlocoConfig, TipoDebrum } from '../../../types/debrum.types'
 
 interface DebrumPreview {
   gramaturaTecidoGm: number
@@ -13,10 +14,22 @@ interface DebrumPreview {
   pesoUnitarioTecnicoG: number
 }
 
+interface DebrumPreviewVies {
+  tirasPorPlaca: number
+  pecasPorTira: number
+  pecasPorPlaca: number
+  placasParaConsumo: number
+  metragemTotalM: number
+  metragemPorPecaM: number
+}
+
 const ALTURA_PLACA_OPERACIONAL_M = 1.15
 const ALTURA_PLACA_REAL_CONSUMO_M = 1.35 // Aberto
 const ALTURA_PLACA_REAL_CONSUMO_RIBANA_M = 1.30 // Ribana
 const DIVISAO_OPERACIONAL_TOLERANCIA = 1e-9
+// Validado com Felipe/Alphabeto: metragem_total_m = placas_para_consumo × 2 + 3.
+const METRAGEM_VIES_POR_PLACA_M = 2
+const METRAGEM_VIES_MARGEM_FIXA_M = 3
 
 const resolverAlturaRealConsumoPadrao = (tipoDebrum: string | undefined): number =>
   (tipoDebrum ?? 'aberto') === 'ribana' ? ALTURA_PLACA_REAL_CONSUMO_RIBANA_M : ALTURA_PLACA_REAL_CONSUMO_M
@@ -44,10 +57,10 @@ function floorDivisaoOperacional(dividendo: number, divisor: number): number {
   return Math.floor(quociente)
 }
 
-function criarDebrumConfigVazio(): DebrumBlocoConfig {
+function criarDebrumConfigVazio(tipoDebrum: TipoDebrum = 'aberto'): DebrumBlocoConfig {
   return {
     enabled: true,
-    tipoDebrum: 'aberto',
+    tipoDebrum,
     nome: '',
     larguraPlacaM: '',
     larguraViesM: '',
@@ -91,11 +104,44 @@ function calcularPreviewDebrum(
   }
 }
 
+/** Calcula o preview de UM Viés (modo Tecido/comprimento) a partir das dimensões e do total de peças do risco. */
+function calcularPreviewVies(
+  config: DebrumBlocoConfig,
+  totalPecas: number
+): DebrumPreviewVies | null {
+  const larguraPlaca = parsePositiveNumber(config.larguraPlacaM) // comprimento da placa enviesada
+  const larguraVies = parsePositiveNumber(config.larguraViesM)
+  const comprimentoViesPeca = parsePositiveNumber(config.comprimentoViesPecaM)
+  if (!larguraPlaca || !larguraVies || !comprimentoViesPeca || totalPecas <= 0) {
+    return null
+  }
+
+  const tirasPorPlaca = floorDivisaoOperacional(ALTURA_PLACA_OPERACIONAL_M, larguraVies)
+  const pecasPorTira = floorDivisaoOperacional(larguraPlaca, comprimentoViesPeca)
+  const pecasPorPlaca = tirasPorPlaca * pecasPorTira
+  if (pecasPorPlaca <= 0) return null
+
+  const placasNecessarias = totalPecas / pecasPorPlaca
+  const placasParaConsumo = arredondarPlacasMeia(placasNecessarias)
+  const metragemTotalM = roundTo(placasParaConsumo * METRAGEM_VIES_POR_PLACA_M + METRAGEM_VIES_MARGEM_FIXA_M)
+
+  return {
+    tirasPorPlaca,
+    pecasPorTira,
+    pecasPorPlaca,
+    placasParaConsumo,
+    metragemTotalM,
+    metragemPorPecaM: Number((metragemTotalM / totalPecas).toFixed(4))
+  }
+}
+
 interface BlocoGramaturaCardProps {
   bloco: BlocoGramatura
   /** Índice 1-based exibido no cabeçalho (ex.: "Média 1 / 3"). */
   indice: number
   totalBlocos: number
+  /** Total de peças do risco — usado só na prévia do Viés (modo Tecido). */
+  totalPecas: number
   temMultiplosModelos: boolean
   modelosDetectados: Array<{ modelo_base: string; quantidade_paginas: number }>
   /** Indica se o bloco passa na validação atual (controla classe visual). */
@@ -122,6 +168,7 @@ export function BlocoGramaturaCard({
   bloco,
   indice,
   totalBlocos,
+  totalPecas,
   temMultiplosModelos,
   modelosDetectados,
   isValido,
@@ -151,6 +198,10 @@ export function BlocoGramaturaCard({
     ? debruns.map(() => null)
     : debruns.map(config => calcularPreviewDebrum(gramaturaTecido, config))
 
+  const previewsVies: Array<DebrumPreviewVies | null> = isLengthMode
+    ? debruns.map(config => calcularPreviewVies(config, totalPecas))
+    : debruns.map(() => null)
+
   // Round da soma (regra de negócio): o acréscimo na média é round(Σ pesos técnicos),
   // arredondado UMA vez sobre o total — ex: 3,4 + 3,4 = 6,8 → +7g (e não 3+3=6g).
   const previewsValidos = previews.filter((p): p is DebrumPreview => p !== null)
@@ -160,13 +211,19 @@ export function BlocoGramaturaCard({
       : null
   const acrescimoArredondadoG = somaDebrunsG !== null ? Math.round(somaDebrunsG) : null
 
+  const previewsViesValidos = previewsVies.filter((p): p is DebrumPreviewVies => p !== null)
+  const somaMetragemPorPecaM =
+    previewsViesValidos.length > 0
+      ? Number(previewsViesValidos.reduce((acc, p) => acc + p.metragemPorPecaM, 0).toFixed(4))
+      : null
+
   const atualizarDebrum = (index: number, patch: Partial<DebrumBlocoConfig>): void => {
     const novos = debruns.map((d, i) => (i === index ? { ...d, ...patch, enabled: true } : d))
     onAlterarDebruns(novos)
   }
 
   const adicionarDebrum = (): void => {
-    onAlterarDebruns([...debruns, criarDebrumConfigVazio()])
+    onAlterarDebruns([...debruns, criarDebrumConfigVazio(isLengthMode ? 'vies' : 'aberto')])
   }
 
   const removerDebrum = (index: number): void => {
@@ -364,8 +421,8 @@ export function BlocoGramaturaCard({
         )}
       </div>
 
-      {/* ──── Seção Debrum (mesmo tecido) — suporta N debruns por peça ──── */}
-      {!isLengthMode && <div className="bloco-debrum-section">
+      {/* ──── Seção Debrum/Viés (mesmo tecido) — suporta N debruns por peça ──── */}
+      <div className="bloco-debrum-section">
         <button
           type="button"
           className={`bloco-debrum-toggle ${debrumOpen ? 'open' : ''}`}
@@ -373,23 +430,29 @@ export function BlocoGramaturaCard({
             const next = !debrumOpen
             setDebrumOpen(next)
             if (next && debruns.length === 0) {
-              onAlterarDebruns([criarDebrumConfigVazio()])
+              onAlterarDebruns([criarDebrumConfigVazio(isLengthMode ? 'vies' : 'aberto')])
             }
           }}
         >
           <span className="bloco-debrum-toggle-icon" aria-hidden="true">
             {debrumOpen ? <FiChevronDown /> : <FiChevronRight />}
           </span>
-          Debrum / Viés{' '}
+          {isLengthMode ? 'Viés' : 'Debrum / Viés'}{' '}
           <span className="form-label-optional">(mesmo tecido)</span>
-          {debrumOpen && somaDebrunsG !== null && (
+          {debrumOpen && !isLengthMode && somaDebrunsG !== null && (
             <span className="bloco-debrum-preview">
               +{somaDebrunsG} g/peça
               {debruns.length > 1 && ` (${previewsValidos.length} debruns)`}
             </span>
           )}
-          {debrumOpen && somaDebrunsG === null && previewIndisponivel && (
+          {debrumOpen && !isLengthMode && somaDebrunsG === null && previewIndisponivel && (
             <span className="bloco-debrum-preview is-neutral">calculado por referência</span>
+          )}
+          {debrumOpen && isLengthMode && somaMetragemPorPecaM !== null && (
+            <span className="bloco-debrum-preview">
+              +{somaMetragemPorPecaM} m/peça
+              {debruns.length > 1 && ` (${previewsViesValidos.length} viés)`}
+            </span>
           )}
         </button>
 
@@ -409,6 +472,7 @@ export function BlocoGramaturaCard({
           <div className="bloco-debrum-body">
             {debruns.map((debrum, idx) => {
               const preview = previews[idx]
+              const previewVies = previewsVies[idx]
               const tituloDebrum = debrum.nome?.trim() || `Debrum ${idx + 1}`
               const tipoDebrum = debrum.tipoDebrum ?? 'aberto'
               const isRibana = tipoDebrum === 'ribana'
@@ -417,8 +481,10 @@ export function BlocoGramaturaCard({
                   <div className="bloco-debrum-item-header">
                     <div className="bloco-debrum-item-title-group">
                       <span className="bloco-debrum-item-titulo">{tituloDebrum}</span>
-                      <span className={`bloco-debrum-type-pill ${isRibana ? 'ribana' : 'aberto'}`}>
-                        {isRibana ? 'Ribana' : 'Aberto'}
+                      <span
+                        className={`bloco-debrum-type-pill ${isLengthMode ? 'vies' : isRibana ? 'ribana' : 'aberto'}`}
+                      >
+                        {isLengthMode ? 'Viés' : isRibana ? 'Ribana' : 'Aberto'}
                       </span>
                     </div>
                     {debruns.length > 1 && (
@@ -434,31 +500,33 @@ export function BlocoGramaturaCard({
                     )}
                   </div>
 
-                  <div className="gramatura-mode-toggle">
-                    <label className="gramatura-mode-label">Tipo de debrum:</label>
-                    <div className="gramatura-mode-options">
-                      <label className={`gramatura-mode-option ${!isRibana ? 'active' : ''}`}>
-                        <input
-                          type="radio"
-                          name={`tipoDebrum-${bloco.id}-${idx}`}
-                          value="aberto"
-                          checked={!isRibana}
-                          onChange={() => atualizarDebrum(idx, { tipoDebrum: 'aberto' })}
-                        />
-                        Aberto
-                      </label>
-                      <label className={`gramatura-mode-option ${isRibana ? 'active' : ''}`}>
-                        <input
-                          type="radio"
-                          name={`tipoDebrum-${bloco.id}-${idx}`}
-                          value="ribana"
-                          checked={isRibana}
-                          onChange={() => atualizarDebrum(idx, { tipoDebrum: 'ribana' })}
-                        />
-                        Ribana
-                      </label>
+                  {!isLengthMode && (
+                    <div className="gramatura-mode-toggle">
+                      <label className="gramatura-mode-label">Tipo de debrum:</label>
+                      <div className="gramatura-mode-options">
+                        <label className={`gramatura-mode-option ${!isRibana ? 'active' : ''}`}>
+                          <input
+                            type="radio"
+                            name={`tipoDebrum-${bloco.id}-${idx}`}
+                            value="aberto"
+                            checked={!isRibana}
+                            onChange={() => atualizarDebrum(idx, { tipoDebrum: 'aberto' })}
+                          />
+                          Aberto
+                        </label>
+                        <label className={`gramatura-mode-option ${isRibana ? 'active' : ''}`}>
+                          <input
+                            type="radio"
+                            name={`tipoDebrum-${bloco.id}-${idx}`}
+                            value="ribana"
+                            checked={isRibana}
+                            onChange={() => atualizarDebrum(idx, { tipoDebrum: 'ribana' })}
+                          />
+                          Ribana
+                        </label>
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   <div className="bloco-debrum-row">
                     <div className="form-group">
@@ -477,7 +545,11 @@ export function BlocoGramaturaCard({
 
                     <div className="form-group">
                       <label htmlFor={`dv-placa-${bloco.id}-${idx}`}>
-                        {isRibana ? 'Largura da ribana (m)' : 'Largura da placa (m)'}
+                        {isLengthMode
+                          ? 'Comprimento da placa enviesada (m)'
+                          : isRibana
+                            ? 'Largura da ribana (m)'
+                            : 'Largura da placa (m)'}
                       </label>
                       <div className="gramatura-input-wrapper">
                         <input
@@ -552,6 +624,30 @@ export function BlocoGramaturaCard({
                       </div>
                     </div>
                   )}
+
+                  {previewVies && (
+                    <div className="bloco-debrum-summary-grid">
+                      <div className="bloco-debrum-summary-item">
+                        <span>Sequência</span>
+                        <strong>
+                          {previewVies.tirasPorPlaca} × {previewVies.pecasPorTira} ={' '}
+                          {previewVies.pecasPorPlaca} peças/placa
+                        </strong>
+                      </div>
+                      <div className="bloco-debrum-summary-item">
+                        <span>Placas para consumo</span>
+                        <strong>{previewVies.placasParaConsumo}</strong>
+                      </div>
+                      <div className="bloco-debrum-summary-item">
+                        <span>Metragem total</span>
+                        <strong>{previewVies.metragemTotalM} m</strong>
+                      </div>
+                      <div className="bloco-debrum-summary-item highlight">
+                        <span>Metragem por peça</span>
+                        <strong>{previewVies.metragemPorPecaM} m/peça</strong>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )
             })}
@@ -562,11 +658,34 @@ export function BlocoGramaturaCard({
               onClick={adicionarDebrum}
             >
               <FiPlus aria-hidden="true" />
-              Adicionar debrum
+              {isLengthMode ? 'Adicionar viés' : 'Adicionar debrum'}
             </button>
 
             <div className="bloco-debrum-summary">
-              {somaDebrunsG !== null ? (
+              {isLengthMode ? (
+                somaMetragemPorPecaM !== null ? (
+                  <>
+                    {debruns.length > 1 && (
+                      <div className="bloco-debrum-summary-grid">
+                        <div className="bloco-debrum-summary-item highlight">
+                          <span>Soma da metragem</span>
+                          <strong>{somaMetragemPorPecaM} m/peça</strong>
+                        </div>
+                      </div>
+                    )}
+                    <p className="bloco-debrum-note">
+                      O viés usa o mesmo tecido desta média. A média soma a metragem por peça de
+                      todos os viés informados; a metragem por placas fica para a auditoria e o
+                      fechamento da distribuição.
+                    </p>
+                  </>
+                ) : (
+                  <p className="bloco-debrum-note">
+                    Preencha o comprimento da placa enviesada, a largura do viés e o comprimento
+                    por peça para ver o acréscimo na média.
+                  </p>
+                )
+              ) : somaDebrunsG !== null ? (
                 <>
                   {debruns.length > 1 && (
                     <div className="bloco-debrum-summary-grid">
@@ -596,7 +715,7 @@ export function BlocoGramaturaCard({
             </div>
           </div>
         )}
-      </div>}
+      </div>
     </div>
   )
 }

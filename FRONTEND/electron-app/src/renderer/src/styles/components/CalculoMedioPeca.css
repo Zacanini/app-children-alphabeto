@@ -1574,12 +1574,22 @@
   color: #6a1b9a;
 }
 
+.bloco-debrum-type-pill.vies {
+  border-color: rgba(244, 114, 182, 0.26);
+  background: rgba(244, 114, 182, 0.14);
+  color: #be185d;
+}
+
 [data-theme="dark"] .bloco-debrum-type-pill {
   color: #90caf9;
 }
 
 [data-theme="dark"] .bloco-debrum-type-pill.ribana {
   color: #ce93d8;
+}
+
+[data-theme="dark"] .bloco-debrum-type-pill.vies {
+  color: #f9a8d4;
 }
 
 .bloco-debrum-remove {

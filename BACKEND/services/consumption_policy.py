@@ -141,7 +141,10 @@ class LengthConsumptionPolicy(ConsumptionPolicy):
 
         total_m = total_length_cm / 100
         average_without_margin = round(total_m / total_pieces, 4)
-        average_final_m = round(average_without_margin + MEIA_MALHA_MARGEM_FINAL_M_PECA, 4)
+        average_final_m = round(
+            average_without_margin + MEIA_MALHA_MARGEM_FINAL_M_PECA + round(extra_piece_consumption, 4),
+            4,
+        )
 
         return ConsumptionMetrics(
             calculation_mode="length",

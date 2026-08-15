@@ -50,11 +50,16 @@ class FakeRiskCutRepository:
             id=risk_cut_id,
             nome_arquivo=risco.nome_arquivo,
             gramatura_metro=risco.gramatura_metro,
+            calculation_mode=risco.calculation_mode,
             data_criacao=datetime.now(),
             largura_total_cm=calculos.largura_total_cm,
             peso_total_kg=calculos.peso_total_kg,
             quantidade_total_pecas=calculos.quantidade_total_pecas,
             peso_medio_gramas_peca=calculos.peso_medio_final,
+            average_piece_consumption=calculos.average_piece_consumption,
+            total_resource_consumption=calculos.total_resource_consumption,
+            resource_unit=calculos.resource_unit or "kg",
+            average_unit=calculos.average_unit or "g/peca",
             gramatura_por_tamanho=calculos.gramatura_por_tamanho,
             medidas_por_pagina=risco.medidas_por_pagina,
             distribuicao_tamanhos=risco.distribuicao_tamanhos,
@@ -88,6 +93,7 @@ class FakeDebrumRepository:
         self.created_runs.append(dados)
         response = DebrumRunResponse(
             id=run_id,
+            tipo_debrum=dados.tipo_debrum or "aberto",
             altura_placa_m=dados.altura_placa_m,
             altura_placa_real_m=dados.altura_placa_real_m,
             largura_placa_m=dados.largura_placa_m,
@@ -107,6 +113,8 @@ class FakeDebrumRepository:
             peso_unitario_tecnico_g=dados.peso_unitario_tecnico_g,
             peso_total_placas_g=dados.peso_total_placas_g,
             gramatura_por_peca_g=dados.gramatura_por_peca_g,
+            metragem_total_vies_m=dados.metragem_total_vies_m,
+            metragem_por_peca_vies_m=dados.metragem_por_peca_vies_m,
             risk_cut_id=dados.risk_cut_id,
             distribution_run_id=dados.distribution_run_id,
             source_context=dados.source_context,
@@ -454,3 +462,135 @@ class TestRiscoCorteService:
         assert resultado.calculos_intermediarios.peso_roupa_g_peca == risco_salvo.peso_medio_gramas_peca
         assert resultado.calculos_intermediarios.peso_debrum_g_peca == 0.0
         assert resultado.calculos_intermediarios.debrum_integrado is None
+
+
+class TestRiscoCorteServiceVies:
+    """Viés integrado ao cálculo médio em modo Tecido (comprimento)."""
+
+    def _debrum_vies_config(self, **overrides) -> DebrumIntegradoConfig:
+        campos = dict(
+            tipo_debrum="vies",
+            largura_placa_m=1.6,   # comprimento da placa enviesada
+            largura_vies_m=0.03,
+            comprimento_vies_peca_m=0.6,
+        )
+        campos.update(overrides)
+        return DebrumIntegradoConfig(**campos)
+
+    def test_length_com_vies_soma_metragem_na_media(self):
+        repository = FakeRiskCutRepository()
+        debrum_repository = FakeDebrumRepository()
+        service = RiscoCorteService(repository=repository, debrum_repository=debrum_repository)
+
+        resultado = service.calcular_peso_medio(
+            nome_arquivo="risco.pdf",
+            gramatura_metro=0,
+            medidas_por_pagina=[criar_medida("BASE")],
+            calculation_mode="length",
+            debrum_integrado=self._debrum_vies_config(),
+        )
+
+        calculos = resultado.calculos_intermediarios
+        # 4 peças / 76 peças-por-placa = 0,0526 -> meia placa: fração <= 0,5 -> 0,5
+        # metragem_total = 0,5 x 2 + 3 = 4m; por peça = 4/4 = 1,0m
+        assert calculos.debrum_integrado.tipo_debrum == "vies"
+        assert calculos.debrum_integrado.placas_para_consumo == 0.5
+        assert calculos.debrum_integrado.metragem_total_vies_m == pytest.approx(4.0)
+        assert calculos.debrum_integrado.metragem_por_peca_vies_m == pytest.approx(1.0)
+        assert calculos.debrum_integrado.peso_unitario_tecnico_g is None
+        assert calculos.debrum_integrado.gramatura_linear_g_m is None
+        # média sem margem 0,2575 + margem 0,01 + viés 1,0 = 1,2675
+        assert calculos.peso_medio_sem_seguranca == pytest.approx(0.2575)
+        assert calculos.peso_debrum_g_peca == pytest.approx(1.0)
+        assert calculos.peso_medio_final == pytest.approx(1.2675)
+        assert resultado.peso_medio_gramas_peca == pytest.approx(1.2675)
+        assert resultado.average_piece_consumption == pytest.approx(1.2675)
+        # Persistência: metragem provisória já salva (não fica None esperando fechamento).
+        assert len(debrum_repository.created_runs) == 1
+        run_salvo = debrum_repository.created_runs[0]
+        assert run_salvo.metragem_total_vies_m == pytest.approx(4.0)
+        assert run_salvo.metragem_por_peca_vies_m == pytest.approx(1.0)
+        assert run_salvo.total_pecas is None
+        assert run_salvo.placas_para_consumo is None
+
+    def test_length_sem_debrum_media_nao_muda(self):
+        """Sem viés, a média em metros continua igual à de antes desta mudança."""
+        repository = FakeRiskCutRepository()
+        debrum_repository = FakeDebrumRepository()
+        service = RiscoCorteService(repository=repository, debrum_repository=debrum_repository)
+
+        resultado = service.calcular_peso_medio(
+            nome_arquivo="risco.pdf",
+            gramatura_metro=0,
+            medidas_por_pagina=[criar_medida("BASE")],
+            calculation_mode="length",
+        )
+
+        calculos = resultado.calculos_intermediarios
+        assert calculos.peso_medio_sem_seguranca == pytest.approx(0.2575)
+        assert calculos.peso_medio_final == pytest.approx(0.2675)
+        assert calculos.debrum_integrado is None
+        assert len(debrum_repository.created_runs) == 0
+
+    def test_length_bloqueia_debrum_aberto(self):
+        repository = FakeRiskCutRepository()
+        debrum_repository = FakeDebrumRepository()
+        service = RiscoCorteService(repository=repository, debrum_repository=debrum_repository)
+
+        with pytest.raises(ValueError):
+            service.calcular_peso_medio(
+                nome_arquivo="risco.pdf",
+                gramatura_metro=0,
+                medidas_por_pagina=[criar_medida("BASE")],
+                calculation_mode="length",
+                debrum_integrado=DebrumIntegradoConfig(
+                    tipo_debrum="aberto",
+                    largura_placa_m=1.6,
+                    largura_vies_m=0.03,
+                    comprimento_vies_peca_m=0.6,
+                ),
+            )
+
+    def test_weight_bloqueia_debrum_vies(self):
+        repository = FakeRiskCutRepository()
+        debrum_repository = FakeDebrumRepository()
+        service = RiscoCorteService(repository=repository, debrum_repository=debrum_repository)
+
+        with pytest.raises(ValueError):
+            service.calcular_peso_medio(
+                nome_arquivo="risco.pdf",
+                gramatura_metro=160,
+                medidas_por_pagina=[criar_medida("BASE")],
+                debrum_integrado=self._debrum_vies_config(),
+            )
+
+    def test_reidrata_breakdown_vies_recompoe_media_em_metros(self):
+        repository = FakeRiskCutRepository()
+        debrum_repository = FakeDebrumRepository()
+        service = RiscoCorteService(repository=repository, debrum_repository=debrum_repository)
+
+        risco_salvo = service.calcular_peso_medio(
+            nome_arquivo="risco.pdf",
+            gramatura_metro=0,
+            medidas_por_pagina=[criar_medida("BASE")],
+            calculation_mode="length",
+            debrum_integrado=self._debrum_vies_config(),
+        )
+
+        # Simula nova leitura do banco: remove o breakdown em memória.
+        intermediarios = repository.responses_by_id[risco_salvo.id].calculos_intermediarios
+        intermediarios.peso_debrum_g_peca = 0.0
+        intermediarios.debrum_integrado = None
+        intermediarios.debruns_integrados = []
+
+        resultado = service.buscar_por_id(risco_salvo.id)
+
+        assert resultado is not None
+        calculos = resultado.calculos_intermediarios
+        assert calculos.debrum_integrado is not None
+        assert calculos.debrum_integrado.tipo_debrum == "vies"
+        assert calculos.debrum_integrado.metragem_por_peca_vies_m == pytest.approx(1.0)
+        assert calculos.peso_debrum_g_peca == pytest.approx(1.0)
+        assert calculos.peso_medio_final == pytest.approx(1.2675)
+        assert resultado.peso_medio_gramas_peca == pytest.approx(1.2675)
+        assert resultado.average_piece_consumption == pytest.approx(1.2675)

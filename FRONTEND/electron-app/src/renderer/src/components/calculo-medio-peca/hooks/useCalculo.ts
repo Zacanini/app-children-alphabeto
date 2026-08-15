@@ -79,13 +79,12 @@ export function useCalculo(
     !!modelosInfo?.tem_multiplos_modelos && modelosAgrupados.length > 1
 
   const montarDebrunsIntegradosPayload = useCallback((bloco: BlocoGramatura) => {
-    if (bloco.calculationMode === 'length') return null
-
+    const isLengthMode = bloco.calculationMode === 'length'
     const configs = normalizarDebrunsDoBloco(bloco).filter(d => d.enabled)
     if (configs.length === 0) return null
 
     const payload: Array<{
-      tipo_debrum: 'aberto' | 'ribana'
+      tipo_debrum: 'aberto' | 'ribana' | 'vies'
       largura_placa_m: number
       largura_vies_m: number
       comprimento_vies_peca_m: number
@@ -106,8 +105,8 @@ export function useCalculo(
       }
 
       payload.push({
-        // O cálculo médio só trabalha com aberto/ribana; 'vies' não entra aqui.
-        tipo_debrum: config.tipoDebrum === 'ribana' ? 'ribana' : 'aberto',
+        // Modo Tecido só aceita 'vies'; modo Malha só aceita 'aberto'/'ribana'.
+        tipo_debrum: isLengthMode ? 'vies' : config.tipoDebrum === 'ribana' ? 'ribana' : 'aberto',
         largura_placa_m: larguraPlaca,
         largura_vies_m: larguraVies,
         comprimento_vies_peca_m: comprimentoViesPeca,
@@ -177,7 +176,7 @@ export function useCalculo(
           ...montarAuditoriaPdfPayload()
         }
 
-        if (calculationMode === 'weight' && debrunsIntegrados) {
+        if (debrunsIntegrados) {
           payload.debruns_integrados = debrunsIntegrados
         }
 
@@ -216,7 +215,7 @@ export function useCalculo(
         ...montarAuditoriaPdfPayload()
       }
 
-      if (calculationMode === 'weight' && debrunsIntegrados) {
+      if (debrunsIntegrados) {
         payload.debruns_integrados = debrunsIntegrados
       }
 

@@ -28,7 +28,7 @@ from services.debrum_service import (
     calcular_debrum,
     resolver_altura_real_consumo_padrao,
 )
-from services.consumption_policy import get_consumption_policy
+from services.consumption_policy import get_consumption_policy, MEIA_MALHA_MARGEM_FINAL_M_PECA
 from utils.text_parser import TextParser
 
 
@@ -75,6 +75,17 @@ class RiscoCorteService:
         soma = sum(c.peso_unitario_tecnico_g or 0.0 for c in calculos)
         return round(soma, 2), int(round(soma))
 
+    @staticmethod
+    def _somar_metragem_debrum_vies(calculos: List[DebrumIntegradoCalculo]) -> float:
+        """Soma a metragem por peça de todos os debruns Viés, mantendo 4 casas.
+
+        Diferente do peso (que arredonda para grama inteira UMA vez sobre a soma),
+        a metragem não tem essa regra — soma direto, mantendo a precisão que a
+        média em metros já usa (ver LengthConsumptionPolicy).
+        """
+        soma = sum(c.metragem_por_peca_vies_m or 0.0 for c in calculos)
+        return round(soma, 4)
+
     def _calcular_debrum_integrado(
         self,
         gramatura_metro: float,
@@ -82,9 +93,14 @@ class RiscoCorteService:
         config: Optional[DebrumIntegradoConfig],
         ordem: int = 0,
     ) -> Optional[DebrumIntegradoCalculo]:
-        """Deriva o debrum do mesmo tecido a partir da gramatura do risco."""
+        """Deriva o debrum integrado a partir da config: gramatura do risco (peso,
+        aberto/ribana) ou apenas dimensões (comprimento, viés — ver _calcular_debrum_vies_integrado).
+        """
         if config is None:
             return None
+
+        if (config.tipo_debrum or "aberto") == "vies":
+            return self._calcular_debrum_vies_integrado(quantidade_total_pecas, config, ordem)
 
         gramatura_linear_g_m = round(gramatura_metro, 2)
         dados_debrum = DebrumRunCreate(
@@ -123,6 +139,48 @@ class RiscoCorteService:
             peso_unitario_tecnico_g=peso_unitario_tecnico_g,
             peso_total_placas_g=calculo_debrum["peso_total_placas_g"],
             gramatura_por_peca_g=gramatura_por_peca_g,
+            nome=config.nome or f"Debrum {ordem + 1}",
+            display_order=ordem,
+        )
+
+    def _calcular_debrum_vies_integrado(
+        self,
+        quantidade_total_pecas: int,
+        config: DebrumIntegradoConfig,
+        ordem: int = 0,
+    ) -> DebrumIntegradoCalculo:
+        """Deriva o Viés integrado a partir só das dimensões (sem gramatura/peso).
+
+        Usa `quantidade_total_pecas` do próprio risco como estimativa provisória
+        (a mesma lógica do peso: o valor exato só é conhecido após a distribuição
+        real, quando `debrum_fechamento_service` recalcula com a produção real).
+        """
+        dados_debrum = DebrumRunCreate(
+            tipo_debrum="vies",
+            altura_placa_m=DEBRUM_ALTURA_PLACA_PADRAO_M,
+            largura_placa_m=config.largura_placa_m,
+            largura_vies_m=config.largura_vies_m,
+            comprimento_vies_peca_m=config.comprimento_vies_peca_m,
+            total_pecas=quantidade_total_pecas,
+        )
+        calculo_debrum = calcular_debrum(dados_debrum)
+
+        return DebrumIntegradoCalculo(
+            tipo_debrum="vies",
+            altura_placa_m=DEBRUM_ALTURA_PLACA_PADRAO_M,
+            altura_placa_real_m=calculo_debrum["altura_placa_real_m"],
+            largura_placa_m=config.largura_placa_m,
+            largura_vies_m=config.largura_vies_m,
+            comprimento_vies_peca_m=config.comprimento_vies_peca_m,
+            tiras_por_placa=calculo_debrum["tiras_por_placa"],
+            pecas_por_tira=calculo_debrum["pecas_por_tira"],
+            pecas_por_placa=calculo_debrum["pecas_por_placa"],
+            placas_necessarias=calculo_debrum["placas_necessarias"],
+            placas_para_consumo=calculo_debrum["placas_para_consumo"],
+            pecas_produzidas_exatas=calculo_debrum["pecas_produzidas_exatas"],
+            pecas_produzidas_sugeridas=calculo_debrum["pecas_produzidas_sugeridas"],
+            metragem_total_vies_m=calculo_debrum["metragem_total_vies_m"],
+            metragem_por_peca_vies_m=calculo_debrum["metragem_por_peca_vies_m"],
             nome=config.nome or f"Debrum {ordem + 1}",
             display_order=ordem,
         )
@@ -180,6 +238,13 @@ class RiscoCorteService:
                     peso_unitario_tecnico_g=calculo.peso_unitario_tecnico_g,
                     peso_total_placas_g=None,
                     gramatura_por_peca_g=None,
+                    # Viés não tem um valor "técnico" estável independente do lote
+                    # (diferente de peso_unitario_tecnico_g) — persiste a estimativa
+                    # provisória (a partir do total do próprio risco) já aqui, para a
+                    # média em metros e a reidratação funcionarem antes do fechamento;
+                    # debrum_fechamento_service substitui pelo valor real depois.
+                    metragem_total_vies_m=calculo.metragem_total_vies_m,
+                    metragem_por_peca_vies_m=calculo.metragem_por_peca_vies_m,
                 )
             )
             calculo.debrum_run_id = debrum_salvo.id
@@ -189,10 +254,7 @@ class RiscoCorteService:
         risco_response: RiscoCorteResponse,
     ) -> RiscoCorteResponse:
         if getattr(risco_response, "calculation_mode", "weight") == "length":
-            risco_response.calculos_intermediarios.debrum_integrado = None
-            risco_response.calculos_intermediarios.debruns_integrados = []
-            risco_response.calculos_intermediarios.peso_debrum_g_peca = 0.0
-            return risco_response
+            return self._reidratar_breakdown_debrum_vies(risco_response)
 
         debruns_salvos = self.debrum_repository.listar_por_risk_cut_id(
             risco_response.id,
@@ -260,7 +322,68 @@ class RiscoCorteService:
         risco_response.calculos_intermediarios.debruns_integrados = calculos_debrum
         risco_response.calculos_intermediarios.debrum_integrado = calculos_debrum[0]
         return risco_response
-    
+
+    def _reidratar_breakdown_debrum_vies(
+        self,
+        risco_response: RiscoCorteResponse,
+    ) -> RiscoCorteResponse:
+        """Equivalente a _reidratar_breakdown_debrum, mas para Viés em metros.
+
+        Recompõe a média em metros a partir de peso_medio_sem_seguranca (que, em
+        modo comprimento, guarda o valor sem margem — mesmo nome de campo,
+        reaproveitado para os dois modos) + margem fixa + metragem do(s) viés.
+        """
+        debruns_salvos = self.debrum_repository.listar_por_risk_cut_id(
+            risco_response.id,
+            source_context=DEBRUM_SOURCE_CONTEXTO_CALCULO_MEDIO,
+        )
+
+        if not debruns_salvos:
+            risco_response.calculos_intermediarios.debrum_integrado = None
+            risco_response.calculos_intermediarios.debruns_integrados = []
+            risco_response.calculos_intermediarios.peso_debrum_g_peca = 0.0
+            return risco_response
+
+        calculos_debrum: List[DebrumIntegradoCalculo] = []
+        for ordem, debrum_salvo in enumerate(debruns_salvos):
+            calculos_debrum.append(DebrumIntegradoCalculo(
+                tipo_debrum=debrum_salvo.tipo_debrum,
+                altura_placa_m=debrum_salvo.altura_placa_m,
+                altura_placa_real_m=debrum_salvo.altura_placa_real_m,
+                largura_placa_m=debrum_salvo.largura_placa_m,
+                largura_vies_m=debrum_salvo.largura_vies_m,
+                comprimento_vies_peca_m=debrum_salvo.comprimento_vies_peca_m,
+                tiras_por_placa=debrum_salvo.tiras_por_placa,
+                pecas_por_tira=debrum_salvo.pecas_por_tira,
+                pecas_por_placa=debrum_salvo.pecas_por_placa,
+                placas_necessarias=debrum_salvo.placas_necessarias,
+                placas_para_consumo=debrum_salvo.placas_para_consumo,
+                pecas_produzidas_exatas=debrum_salvo.pecas_produzidas_exatas,
+                pecas_produzidas_sugeridas=debrum_salvo.pecas_produzidas_sugeridas,
+                metragem_total_vies_m=debrum_salvo.metragem_total_vies_m,
+                metragem_por_peca_vies_m=debrum_salvo.metragem_por_peca_vies_m,
+                debrum_run_id=debrum_salvo.id,
+                nome=debrum_salvo.label or f"Debrum {ordem + 1}",
+                display_order=debrum_salvo.display_order or ordem,
+            ))
+
+        metragem_debrum_por_peca = self._somar_metragem_debrum_vies(calculos_debrum)
+        margem = (
+            risco_response.calculos_intermediarios.margem_final_por_peca
+            or MEIA_MALHA_MARGEM_FINAL_M_PECA
+        )
+        media_sem_margem = risco_response.calculos_intermediarios.peso_medio_sem_seguranca
+        average_final_m = round(media_sem_margem + margem + metragem_debrum_por_peca, 4)
+
+        risco_response.calculos_intermediarios.peso_debrum_g_peca = metragem_debrum_por_peca
+        risco_response.calculos_intermediarios.peso_medio_final = average_final_m
+        risco_response.calculos_intermediarios.average_piece_consumption = average_final_m
+        risco_response.peso_medio_gramas_peca = average_final_m
+        risco_response.average_piece_consumption = average_final_m
+        risco_response.calculos_intermediarios.debruns_integrados = calculos_debrum
+        risco_response.calculos_intermediarios.debrum_integrado = calculos_debrum[0]
+        return risco_response
+
     def calcular_peso_medio(
         self,
         nome_arquivo: str,
@@ -298,13 +421,18 @@ class RiscoCorteService:
         """
         # Validações
         policy = get_consumption_policy(calculation_mode)
+        configs_debrum = self._normalizar_configs_debrum(debrum_integrado, debruns_integrados)
         if policy.calculation_mode == "length":
-            if debrum_integrado or debruns_integrados or gramatura_adicional_g_peca:
-                raise ValueError("Tecido nao possui Debrum ou gramatura adicional neste momento")
+            if gramatura_adicional_g_peca:
+                raise ValueError("Tecido nao possui gramatura adicional neste momento")
+            if any((c.tipo_debrum or "aberto") != "vies" for c in configs_debrum):
+                raise ValueError("Tecido so aceita debrum do tipo 'vies'")
             gramatura_metro = 0.0
         else:
             policy.validate_risk_inputs(gramatura_metro)
-        
+            if any((c.tipo_debrum or "aberto") == "vies" for c in configs_debrum):
+                raise ValueError("Malha nao aceita debrum do tipo 'vies'")
+
         if not medidas_por_pagina:
             raise ValueError("Lista de medidas não pode estar vazia")
         
@@ -372,25 +500,25 @@ class RiscoCorteService:
         if quantidade_total_pecas == 0:
             raise ValueError("Quantidade total de peças não pode ser zero")
         
-        configs_debrum = self._normalizar_configs_debrum(debrum_integrado, debruns_integrados)
-        debruns_calculados: List[DebrumIntegradoCalculo] = []
-        if policy.calculation_mode == "weight":
-            debruns_calculados = self._calcular_debruns_integrados(
-                gramatura_metro=gramatura_metro,
-                quantidade_total_pecas=quantidade_total_pecas,
-                configs=configs_debrum,
-            )
-        if debruns_calculados:
-            peso_debrum_g_peca, acrescimo_debrum_g = self._somar_peso_debrum(debruns_calculados)
+        debruns_calculados = self._calcular_debruns_integrados(
+            gramatura_metro=gramatura_metro,
+            quantidade_total_pecas=quantidade_total_pecas,
+            configs=configs_debrum,
+        )
+        if policy.calculation_mode == "length":
+            extra_piece_consumption = self._somar_metragem_debrum_vies(debruns_calculados)
+            peso_debrum_g_peca = extra_piece_consumption
+        elif debruns_calculados:
+            peso_debrum_g_peca, extra_piece_consumption = self._somar_peso_debrum(debruns_calculados)
         else:
             peso_debrum_g_peca = round(gramatura_adicional_g_peca, 2)
-            acrescimo_debrum_g = int(round(peso_debrum_g_peca))
+            extra_piece_consumption = int(round(peso_debrum_g_peca))
 
         metrics = policy.calculate_risk_metrics(
             total_length_cm=comprimento_total_cm,
             total_pieces=quantidade_total_pecas,
             gramatura_metro=gramatura_metro,
-            extra_piece_consumption=acrescimo_debrum_g,
+            extra_piece_consumption=extra_piece_consumption,
         )
         peso_total_kg = metrics.total_resource
         peso_medio_sem_seguranca = metrics.average_without_margin

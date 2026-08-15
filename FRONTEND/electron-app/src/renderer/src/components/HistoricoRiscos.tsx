@@ -502,15 +502,17 @@ function HistoricoRiscos(): React.JSX.Element {
                 </div>
               </section>
 
-              {debrunsIntegradosSelecionados.map((debrumItem, debrumIdx) => (
+              {debrunsIntegradosSelecionados.map((debrumItem, debrumIdx) => {
+                const isVies = debrumItem.tipo_debrum === 'vies'
+                return (
                 <section
                   className="modal-section"
                   key={debrumItem.debrum_run_id ?? `debrum-${debrumIdx}`}
                 >
                   <h4>
                     {debrunsIntegradosSelecionados.length > 1
-                      ? `Debrum Integrado — ${debrumItem.nome || `Debrum ${debrumIdx + 1}`}`
-                      : 'Debrum Integrado'}
+                      ? `${isVies ? 'Viés Integrado' : 'Debrum Integrado'} — ${debrumItem.nome || `Debrum ${debrumIdx + 1}`}`
+                      : isVies ? 'Viés Integrado' : 'Debrum Integrado'}
                   </h4>
                   <div className="info-grid">
                     <div className="info-item">
@@ -540,21 +542,26 @@ function HistoricoRiscos(): React.JSX.Element {
                         {formatarMetro(debrumItem.comprimento_vies_peca_m)} m
                       </span>
                     </div>
-                    <div className="info-item">
-                      <span className="info-label">Gramatura do tecido:</span>
-                      <span className="info-value">
-                        {formatarPeso(debrumItem.gramatura_tecido_g_m)} g/m
-                      </span>
-                    </div>
-                    <div className="info-item">
-                      <span className="info-label">Gramatura linear:</span>
-                      <span className="info-value">
-                        {formatarPeso(
-                          debrumItem.gramatura_linear_g_m ??
-                            debrumItem.gramatura_vies_g_m2
-                        )} g/m
-                      </span>
-                    </div>
+                    {!isVies && (
+                      <>
+                        <div className="info-item">
+                          <span className="info-label">Gramatura do tecido:</span>
+                          <span className="info-value">
+                            {formatarPeso(debrumItem.gramatura_tecido_g_m ?? 0)} g/m
+                          </span>
+                        </div>
+                        <div className="info-item">
+                          <span className="info-label">Gramatura linear:</span>
+                          <span className="info-value">
+                            {formatarPeso(
+                              debrumItem.gramatura_linear_g_m ??
+                                debrumItem.gramatura_vies_g_m2 ??
+                                0
+                            )} g/m
+                          </span>
+                        </div>
+                      </>
+                    )}
                     <div className="info-item">
                       <span className="info-label">Placas consumo:</span>
                       <span className="info-value">
@@ -563,7 +570,7 @@ function HistoricoRiscos(): React.JSX.Element {
                           : 'Aguardando distribuição'}
                       </span>
                     </div>
-                    {typeof debrumItem.peso_total_placas_g === 'number' && (
+                    {!isVies && typeof debrumItem.peso_total_placas_g === 'number' && (
                       <div className="info-item">
                         <span className="info-label">Peso placas:</span>
                         <span className="info-value">
@@ -571,20 +578,45 @@ function HistoricoRiscos(): React.JSX.Element {
                         </span>
                       </div>
                     )}
-                    <div className="info-item">
-                      <span className="info-label">Debrum técnico:</span>
-                      <span className="info-value">
-                        {formatarPeso(debrumItem.peso_unitario_tecnico_g)} g/peça
-                      </span>
-                    </div>
-                    <div className="info-item">
-                      <span className="info-label">Rateio do lote:</span>
-                      <span className="info-value">
-                        {debrumItem.gramatura_por_peca_g !== null
-                          ? `${formatarPeso(debrumItem.gramatura_por_peca_g)} g/peça`
-                          : 'Aguardando distribuição'}
-                      </span>
-                    </div>
+                    {!isVies && (
+                      <>
+                        <div className="info-item">
+                          <span className="info-label">Debrum técnico:</span>
+                          <span className="info-value">
+                            {formatarPeso(debrumItem.peso_unitario_tecnico_g ?? 0)} g/peça
+                          </span>
+                        </div>
+                        <div className="info-item">
+                          <span className="info-label">Rateio do lote:</span>
+                          <span className="info-value">
+                            {debrumItem.gramatura_por_peca_g !== null &&
+                            debrumItem.gramatura_por_peca_g !== undefined
+                              ? `${formatarPeso(debrumItem.gramatura_por_peca_g)} g/peça`
+                              : 'Aguardando distribuição'}
+                          </span>
+                        </div>
+                      </>
+                    )}
+                    {isVies && (
+                      <>
+                        <div className="info-item">
+                          <span className="info-label">Metragem total:</span>
+                          <span className="info-value">
+                            {typeof debrumItem.metragem_total_vies_m === 'number'
+                              ? `${formatarPeso(debrumItem.metragem_total_vies_m)} m`
+                              : 'Aguardando distribuição'}
+                          </span>
+                        </div>
+                        <div className="info-item">
+                          <span className="info-label">Metragem por peça:</span>
+                          <span className="info-value">
+                            {typeof debrumItem.metragem_por_peca_vies_m === 'number'
+                              ? `${formatarPeso(debrumItem.metragem_por_peca_vies_m, 4)} m/peça`
+                              : 'Aguardando distribuição'}
+                          </span>
+                        </div>
+                      </>
+                    )}
                     <div className="info-item">
                       <span className="info-label">Produção:</span>
                       <span className="info-value">
@@ -604,7 +636,8 @@ function HistoricoRiscos(): React.JSX.Element {
                     </div>
                   </div>
                 </section>
-              ))}
+                )
+              })}
 
               {/* Medidas por Página */}
               <section className="modal-section">

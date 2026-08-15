@@ -49,15 +49,16 @@ export interface DistribuicaoTamanho {
 }
 
 export interface DebrumIntegradoCalculo {
-  tipo_debrum: 'aberto' | 'ribana'
+  tipo_debrum: 'aberto' | 'ribana' | 'vies'
   altura_placa_m: number
   altura_placa_real_m: number
   largura_placa_m: number
   largura_vies_m: number
   comprimento_vies_peca_m: number
-  gramatura_tecido_g_m: number
-  gramatura_linear_g_m: number
-  gramatura_vies_g_m2: number
+  /** Ausentes para tipo_debrum='vies' (sem gramatura/peso). */
+  gramatura_tecido_g_m?: number | null
+  gramatura_linear_g_m?: number | null
+  gramatura_vies_g_m2?: number | null
   tiras_por_placa: number
   /** null em Ribana (sem peças por tira). */
   pecas_por_tira: number | null
@@ -67,9 +68,12 @@ export interface DebrumIntegradoCalculo {
   pecas_produzidas_exatas: number | null
   pecas_produzidas_sugeridas: number | null
   peso_placa_real_g?: number | null
-  peso_unitario_tecnico_g: number
+  peso_unitario_tecnico_g?: number | null
   peso_total_placas_g?: number | null
-  gramatura_por_peca_g: number | null
+  gramatura_por_peca_g?: number | null
+  /** Apenas para tipo_debrum='vies': placas_para_consumo × 2 + 3. */
+  metragem_total_vies_m?: number | null
+  metragem_por_peca_vies_m?: number | null
   debrum_run_id?: number | null
   /** Nome do debrum (ex: gola, punho); backend envia "Debrum N" como fallback */
   nome?: string | null

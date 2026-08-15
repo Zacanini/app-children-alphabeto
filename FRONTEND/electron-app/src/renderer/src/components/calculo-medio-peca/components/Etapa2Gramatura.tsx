@@ -66,6 +66,7 @@ export function Etapa2Gramatura({ gramaturaHook }: Etapa2GramaturaProps): React.
             bloco={bloco}
             indice={idx + 1}
             totalBlocos={blocos.length}
+            totalPecas={calcularTotalPecas(medidasPorPagina)}
             temMultiplosModelos={temMultiplosModelos}
             modelosDetectados={modelosDetectados}
             isValido={validarBloco(bloco)}
