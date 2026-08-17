@@ -162,7 +162,9 @@ def calcular_debrum(dados: DebrumRunCreate) -> dict:
 
     Metragem do Viés (validado com Felipe/Alphabeto; sem exceção):
         metragem_total_vies_m = placas_para_consumo × 2 + 3
-        metragem_por_peca_vies_m = metragem_total_vies_m / total_pecas
+        metragem_por_peca_vies_m = 2 / pecas_por_placa
+            # comprimento da placa ÷ rendimento; é um valor técnico, constante
+            # para a configuração de corte e independente do tamanho do lote
 
     Returns:
         Dicionário com os campos calculados.
@@ -241,9 +243,11 @@ def calcular_debrum(dados: DebrumRunCreate) -> dict:
             placas_para_consumo * METRAGEM_VIES_POR_PLACA_M + METRAGEM_VIES_MARGEM_FIXA_M,
             2,
         )
-        # 4 casas: este valor sera somado a uma media em metros (ver LengthConsumptionPolicy).
+        # Valor TECNICO: depende so do rendimento do corte, nao do tamanho do lote
+        # (analogo ao peso_unitario_tecnico_g do Debrum em peso). 4 casas porque
+        # este valor e somado a uma media em metros (ver LengthConsumptionPolicy).
         metragem_por_peca_vies_m = arredondar_decimal(
-            metragem_total_vies_m / dados.total_pecas,
+            METRAGEM_VIES_POR_PLACA_M / pecas_por_placa,
             4,
         )
 

@@ -12,7 +12,10 @@ export type AverageUnit = 'g/peca' | 'm/peca'
 
 export interface DistribuicaoRequest {
   risco_corte_id: number
-  kg_disponivel: number
+  /** Omitido quando recurso_ilimitado = true. */
+  kg_disponivel?: number
+  /** Produção à vontade: ignora limite de material e rolos. */
+  recurso_ilimitado?: boolean
   calculation_mode?: CalculationMode
   demanda_tamanhos: Record<string, number> // Ex: { "2": 100, "4": 150, "6": 120 }
   incluir_redistribuicao_sobra?: boolean
@@ -20,7 +23,10 @@ export interface DistribuicaoRequest {
 
 export interface DistribuicaoMultiplaItemRequest {
   nome: string
-  kg_disponivel: number
+  /** Omitido quando recurso_ilimitado = true. */
+  kg_disponivel?: number
+  /** Produção à vontade: ignora limite de material e rolos. */
+  recurso_ilimitado?: boolean
   calculation_mode?: CalculationMode
   demanda_tamanhos: Record<string, number>
 }
@@ -71,6 +77,8 @@ export interface DistribuicaoVariante {
   description?: string | null
   source_variant_kind?: 'base' | 'surplus' | null
   viavel: boolean
+  /** Produção à vontade: campos de disponível/sobra/aproveitamento não se aplicam. */
+  recurso_ilimitado?: boolean
   kg_disponivel_inicial: number
   perda_tecido: number
   kg_ajustado: number
@@ -107,6 +115,8 @@ export interface DistribuicaoResponse {
   remaining_resource?: number
   average_piece_consumption?: number
   viavel: boolean
+  /** Produção à vontade: campos de disponível/sobra/aproveitamento não se aplicam. */
+  recurso_ilimitado?: boolean
   kg_disponivel_inicial: number
   perda_tecido: number
   kg_ajustado: number
@@ -177,6 +187,11 @@ export interface BlocoDistribuicao {
   nomeTecido: string
   kgDisponivel: string
   rollQuantity: string
+  /**
+   * Produção à vontade: o tecido é ilimitado, então metragem/kg e rolos são
+   * ignorados e o cálculo só apura o consumo da grade completa.
+   */
+  recursoIlimitado: boolean
   demandaTamanhos: Record<string, string>
 }
 
@@ -244,7 +259,9 @@ export interface DistribuicaoHistoricoCreate {
   kg_sobrando: number
   total_chapas: number
   viabilidade: boolean
-  percentual_utilizacao: number
+  /** null em produção à vontade: sem limite informado não há aproveitamento. */
+  percentual_utilizacao: number | null
+  recurso_ilimitado?: boolean
   demanda_tamanhos: Record<string, number>
   producao_tamanhos: Record<string, number>
   producao_plano_corte_tamanhos?: Record<string, number>
@@ -276,7 +293,9 @@ export interface DistribuicaoHistoricoResponse {
   kg_sobrando: number
   total_chapas: number
   viabilidade: boolean
-  percentual_utilizacao: number
+  /** null em produção à vontade: sem limite informado não há aproveitamento. */
+  percentual_utilizacao: number | null
+  recurso_ilimitado?: boolean
   demanda_tamanhos: Record<string, number>
   producao_tamanhos: Record<string, number>
   producao_plano_corte_tamanhos?: Record<string, number>
@@ -306,7 +325,9 @@ export interface DistribuicaoHistoricoListItem {
   kg_sobrando: number
   total_chapas: number
   viabilidade: boolean
-  percentual_utilizacao: number
+  /** null em produção à vontade: sem limite informado não há aproveitamento. */
+  percentual_utilizacao: number | null
+  recurso_ilimitado?: boolean
   selected_strategy?: 'base_only' | 'base_plus_surplus'
   has_surplus_variant?: boolean
   color_name?: string
@@ -337,6 +358,7 @@ export function criarBlocoDistribuicaoVazio(tamanhos: string[] = []): BlocoDistr
     nomeTecido: '',
     kgDisponivel: '',
     rollQuantity: '1',
+    recursoIlimitado: false,
     demandaTamanhos: criarDemandaTamanhosVazia(tamanhos)
   }
 }

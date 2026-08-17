@@ -46,8 +46,14 @@ export function DemandaBlocoCard({
         </div>
 
         <div className="demanda-bloco-resumo">
-          <span>{kgLiquido.toFixed(2)} {resourceUnit} líquidos</span>
-          <span>{rollNumero} rolo{rollNumero === 1 ? '' : 's'}</span>
+          {/* À vontade não informa material nem rolos: só o total de peças faz sentido. */}
+          {!bloco.recursoIlimitado && (
+            <>
+              <span>{kgLiquido.toFixed(2)} {resourceUnit} líquidos</span>
+              <span>{rollNumero} rolo{rollNumero === 1 ? '' : 's'}</span>
+            </>
+          )}
+          {bloco.recursoIlimitado && <span>Produção à vontade</span>}
           <span>{totalDemanda.toLocaleString('pt-BR')} peças</span>
         </div>
       </div>

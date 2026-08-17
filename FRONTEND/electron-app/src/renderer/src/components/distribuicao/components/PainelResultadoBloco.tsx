@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import distribuicaoService from '../../../services/distribuicao.service'
 import type { DistribuicaoResponse } from '../../../types/distribuicao.types'
 import { ordenarTamanhos, obterVariantesResultado } from '../utils'
+import { isRecursoIlimitado } from '../../../utils/consumoFormato'
 
 interface PainelResultadoBlocoProps {
   resultado: DistribuicaoResponse
@@ -92,7 +93,11 @@ export function PainelResultadoBloco({
     }
   })()
   const exibeConsumoReal = varianteAtiva.consumo_total_real != null
-  const podeRedistribuirSobra = resultado.kg_sobrando > 0 && !resultado.has_surplus_variant
+  // Produção à vontade não tem limite, logo não tem sobra nem aproveitamento:
+  // esses campos são ocultados em vez de mostrar zero sem significado.
+  const ilimitado = isRecursoIlimitado(resultado)
+  const podeRedistribuirSobra =
+    !ilimitado && resultado.kg_sobrando > 0 && !resultado.has_surplus_variant
   const mediaReferenciaSobra = resultado.media_real_gramatura ?? resultado.gramatura_peca_real
   const estimativaPecasSobra = mediaReferenciaSobra
     ? Math.floor(
@@ -218,8 +223,12 @@ export function PainelResultadoBloco({
             <p style={{ margin: '0.25rem 0' }}>
               <strong>{totalPlanoCorte.toLocaleString('pt-BR')}</strong> peças no plano
               {' · '}<strong>{varianteAtiva.kg_gasto.toFixed(2)}</strong> {unit} gastos
-              {' · '}<strong>{varianteAtiva.kg_sobrando.toFixed(2)}</strong> {unit} sobrando
-              {' · '}{percentualUtilizado}% utilização
+              {!ilimitado && (
+                <>
+                  {' · '}<strong>{varianteAtiva.kg_sobrando.toFixed(2)}</strong> {unit} sobrando
+                  {' · '}{percentualUtilizado}% utilização
+                </>
+              )}
             </p>
             <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.5rem' }}>
               <span
@@ -416,28 +425,34 @@ export function PainelResultadoBloco({
       <div className="resumo-consumo">
         <h4>Resumo de Consumo</h4>
         <div className="resumo-grid">
-          <div className="resumo-item">
-            <span className="resumo-label">{unitLabel} Disponível Inicial:</span>
-            <span className="resumo-value">{varianteAtiva.kg_disponivel_inicial.toFixed(2)} {unit}</span>
-          </div>
-          {taraCalculada > 0 && (
+          {!ilimitado && (
+            <div className="resumo-item">
+              <span className="resumo-label">{unitLabel} Disponível Inicial:</span>
+              <span className="resumo-value">{varianteAtiva.kg_disponivel_inicial.toFixed(2)} {unit}</span>
+            </div>
+          )}
+          {!ilimitado && taraCalculada > 0 && (
             <div className="resumo-item">
               <span className="resumo-label">Tara ({parseInt(rollQuantity || '0')} rolos):</span>
               <span className="resumo-value">{taraCalculada.toFixed(2)} {unit}</span>
             </div>
           )}
-          <div className="resumo-item">
-            <span className="resumo-label">{unitLabel} Ajustado (após tara):</span>
-            <span className="resumo-value">{varianteAtiva.kg_ajustado.toFixed(2)} {unit}</span>
-          </div>
+          {!ilimitado && (
+            <div className="resumo-item">
+              <span className="resumo-label">{unitLabel} Ajustado (após tara):</span>
+              <span className="resumo-value">{varianteAtiva.kg_ajustado.toFixed(2)} {unit}</span>
+            </div>
+          )}
           <div className="resumo-item">
             <span className="resumo-label">{unitLabel} Gasto:</span>
             <span className="resumo-value highlight">{varianteAtiva.kg_gasto.toFixed(2)} {unit}</span>
           </div>
-          <div className="resumo-item">
-            <span className="resumo-label">{unitLabel} Sobrando:</span>
-            <span className="resumo-value">{varianteAtiva.kg_sobrando.toFixed(2)} {unit}</span>
-          </div>
+          {!ilimitado && (
+            <div className="resumo-item">
+              <span className="resumo-label">{unitLabel} Sobrando:</span>
+              <span className="resumo-value">{varianteAtiva.kg_sobrando.toFixed(2)} {unit}</span>
+            </div>
+          )}
           <div className="resumo-item">
             <span className="resumo-label">Folhas:</span>
             <span className="resumo-value">
@@ -445,13 +460,15 @@ export function PainelResultadoBloco({
               {varianteAtiva.plano_corte_aproximado && <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}> (aprox.)</span>}
             </span>
           </div>
-          <div className="resumo-item">
-            <span className="resumo-label">Utilização:</span>
-            <span className={`resumo-value ${isApertado ? 'text-warning' : ''}`}>
-              {percentualUtilizado}%
-              {isApertado && ' ⚠'}
-            </span>
-          </div>
+          {!ilimitado && (
+            <div className="resumo-item">
+              <span className="resumo-label">Utilização:</span>
+              <span className={`resumo-value ${isApertado ? 'text-warning' : ''}`}>
+                {percentualUtilizado}%
+                {isApertado && ' ⚠'}
+              </span>
+            </div>
+          )}
           {varianteAtiva.gramatura_peca_real != null && (
             <div className="resumo-item resumo-item-destaque">
               <span className="resumo-label">Média ponderada (produção):</span>

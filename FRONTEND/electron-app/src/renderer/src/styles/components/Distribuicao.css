@@ -523,6 +523,36 @@
   margin-top: 1rem;
 }
 
+/* Toggle Produção limitada / à vontade (por bloco de cor).
+   Reusa o pill laranja `.tab-bloco-btn`; aqui só a versão compacta, já que é
+   um controle secundário dentro do card e não uma aba de navegação. */
+.bloco-distribuicao-modo {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-bottom: 0.9rem;
+}
+
+.bloco-distribuicao-modo-label {
+  font-size: 0.8rem;
+  color: var(--text-secondary, #6c757d);
+}
+
+.bloco-distribuicao-modo-options {
+  margin-bottom: 0;
+  gap: 0.35rem;
+}
+
+.tab-bloco-btn-sm {
+  padding: 0.32rem 0.85rem;
+  font-size: 0.8rem;
+}
+
+.tab-bloco-btn-sm.active {
+  box-shadow: 0 4px 10px rgba(255, 138, 101, 0.24);
+}
+
 .bloco-meta-item,
 .demanda-bloco-resumo span {
   display: inline-flex;

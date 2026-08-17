@@ -334,14 +334,39 @@ class TestDebrumVies:
 
         assert resultado["placas_para_consumo"] == 2
         assert resultado["metragem_total_vies_m"] == pytest.approx(7.0)
-        assert resultado["metragem_por_peca_vies_m"] == pytest.approx(7.0 / 180, abs=1e-4)
 
     def test_metragem_por_peca_usa_quatro_casas_decimais(self):
         resultado = calcular_debrum(self._dados_base(total_pecas=600))
 
-        # 600/92 = 6,52... → 7 placas → 7×2+3 = 17m; 17/600 = 0,028333...
+        # 600/92 = 6,52... → 7 placas → 7×2+3 = 17m
         assert resultado["metragem_total_vies_m"] == pytest.approx(17.0)
-        assert resultado["metragem_por_peca_vies_m"] == pytest.approx(0.0283, abs=1e-4)
+        # Metragem por peça = comprimento da placa ÷ peças por placa = 2/92
+        assert resultado["metragem_por_peca_vies_m"] == pytest.approx(0.0217, abs=1e-4)
+
+    def test_metragem_por_peca_nao_depende_do_tamanho_do_lote(self):
+        """Valor técnico: 2 m ÷ peças por placa, independente da demanda.
+
+        Regra corrigida com o cliente (reunião 15/08/2026): antes era
+        metragem_total ÷ total_pecas, o que fazia o valor variar com o lote.
+        """
+        lote_pequeno = calcular_debrum(self._dados_base(total_pecas=40))
+        lote_grande = calcular_debrum(self._dados_base(total_pecas=6000))
+
+        assert lote_pequeno["pecas_por_placa"] == 92
+        esperado = pytest.approx(2 / 92, abs=1e-4)
+        assert lote_pequeno["metragem_por_peca_vies_m"] == esperado
+        assert lote_grande["metragem_por_peca_vies_m"] == esperado
+        # A metragem TOTAL continua acompanhando o lote.
+        assert lote_grande["metragem_total_vies_m"] > lote_pequeno["metragem_total_vies_m"]
+
+    def test_metragem_por_peca_bate_com_o_print_do_cliente(self):
+        """35 tiras × 3 = 105 peças/placa → 2/105 = 0,019 m/peça."""
+        resultado = calcular_debrum(
+            self._dados_base(largura_vies_m=0.032, largura_placa_m=1.65, comprimento_vies_peca_m=0.50)
+        )
+
+        assert resultado["pecas_por_placa"] == 105
+        assert resultado["metragem_por_peca_vies_m"] == pytest.approx(0.0190, abs=1e-4)
 
 
 class TestDespachoTipoDebrum:

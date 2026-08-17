@@ -332,23 +332,43 @@ class DebrumRepository:
             )
 
     def _backfill_metragem_vies(self, conn: sqlite3.Connection) -> None:
+        """Preenche/corrige a metragem dos registros de Viés.
+
+        `metragem_por_peca_vies_m` é recalculada sempre que divergir do valor
+        correto: registros salvos na 1.4.0 usavam a fórmula antiga
+        (metragem_total / total_pecas) e precisam ser corrigidos para
+        2 / pecas_por_placa. `metragem_total_vies_m` só é preenchida quando
+        ainda estiver vazia — ela depende do lote e não muda de fórmula.
+        """
         rows = conn.execute(
             """
-            SELECT id, placas_para_consumo, total_pecas
+            SELECT id, placas_para_consumo, pecas_por_placa,
+                   metragem_total_vies_m, metragem_por_peca_vies_m
             FROM debrum_run
             WHERE tipo_debrum = 'vies'
-              AND placas_para_consumo IS NOT NULL
-              AND total_pecas > 0
-              AND metragem_total_vies_m IS NULL
+              AND pecas_por_placa > 0
             """
         ).fetchall()
 
         for row in rows:
-            metragem_total = _arredondar_decimal(
-                row["placas_para_consumo"] * _METRAGEM_VIES_POR_PLACA_M + _METRAGEM_VIES_MARGEM_FIXA_M,
-                2,
+            metragem_por_peca = _arredondar_decimal(
+                _METRAGEM_VIES_POR_PLACA_M / row["pecas_por_placa"],
+                4,
             )
-            metragem_por_peca = _arredondar_decimal(metragem_total / row["total_pecas"], 4)
+            metragem_total = row["metragem_total_vies_m"]
+            if metragem_total is None and row["placas_para_consumo"] is not None:
+                metragem_total = _arredondar_decimal(
+                    row["placas_para_consumo"] * _METRAGEM_VIES_POR_PLACA_M
+                    + _METRAGEM_VIES_MARGEM_FIXA_M,
+                    2,
+                )
+
+            ja_correto = (
+                row["metragem_por_peca_vies_m"] == metragem_por_peca
+                and row["metragem_total_vies_m"] == metragem_total
+            )
+            if ja_correto:
+                continue
 
             conn.execute(
                 """

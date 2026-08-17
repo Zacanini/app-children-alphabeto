@@ -244,9 +244,10 @@ function calcularLocal(input: DebrumInput): DebrumResultado | null {
     isVies && placasParaConsumo !== null
       ? arredondarOperacional(placasParaConsumo * METRAGEM_VIES_POR_PLACA_M + METRAGEM_VIES_MARGEM_FIXA_M)
       : null
+  // Valor técnico: comprimento da placa ÷ rendimento do corte. Não depende do lote.
   const metragemPorPecaM =
-    metragemTotalM !== null && totalPecas !== null
-      ? Number((metragemTotalM / totalPecas).toFixed(4))
+    isVies && pecasPorPlaca !== null && pecasPorPlaca > 0
+      ? Number((METRAGEM_VIES_POR_PLACA_M / pecasPorPlaca).toFixed(4))
       : null
 
   return {

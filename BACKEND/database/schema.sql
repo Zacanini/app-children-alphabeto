@@ -181,6 +181,7 @@ CREATE TABLE IF NOT EXISTS distribution_run (
     calculation_mode     TEXT NOT NULL DEFAULT 'weight', -- 'weight' | 'length' (tecido)
     selected_strategy    TEXT NOT NULL DEFAULT 'base_only', -- 'base_only' | 'base_plus_surplus'
     has_surplus_variant  INTEGER NOT NULL DEFAULT 0,
+    unlimited_resource   INTEGER NOT NULL DEFAULT 0,        -- 1 = producao a vontade (sem limite de material/rolos)
     color_name           TEXT,                              -- nome da cor (ex: 'branco', 'azul')
     fabric_name          TEXT,                              -- nome exibivel do tecido informado pelo operador
     fabric_name_normalized TEXT,                            -- chave normalizada para agrupamento case-insensitive
@@ -215,6 +216,7 @@ CREATE TABLE IF NOT EXISTS distribution_run_variant (
     has_multi_size_page      INTEGER NOT NULL DEFAULT 0,
     plan_is_approximate      INTEGER NOT NULL DEFAULT 0,
     possible_pieces_by_average INTEGER,
+    unlimited_resource       INTEGER NOT NULL DEFAULT 0,
     created_at               TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (distribution_run_id) REFERENCES distribution_run(id) ON DELETE CASCADE,
     FOREIGN KEY (source_variant_id) REFERENCES distribution_run_variant(id),

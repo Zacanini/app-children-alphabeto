@@ -23,3 +23,14 @@ export function formatarMedia(valor: number, calculationMode?: CalculationMode |
 export function labelRecurso(calculationMode?: CalculationMode | null): string {
   return isModoComprimento(calculationMode) ? 'm' : 'kg'
 }
+
+/**
+ * Produção à vontade: o tecido é ilimitado, então disponível, sobra e
+ * aproveitamento não têm significado e são ocultados nas telas. Centralizado
+ * aqui para a regra não se espalhar por resultado, histórico e relatórios.
+ */
+export function isRecursoIlimitado(
+  origem?: { recurso_ilimitado?: boolean | null } | null
+): boolean {
+  return Boolean(origem?.recurso_ilimitado)
+}

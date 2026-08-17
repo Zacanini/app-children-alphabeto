@@ -182,3 +182,66 @@ def test_quota_publicada_bate_com_o_plano_quando_falta_tecido(monkeypatch):
     for tamanho, desejado in demanda.items():
         proporcao = quotas[tamanho] / desejado
         assert 0.85 < proporcao < 1.0, f"tamanho {tamanho} fora da proporção: {proporcao}"
+
+
+def test_recurso_sem_limite_nao_dispara_bisseccao(monkeypatch):
+    """Produção à vontade deve fechar a grade completa numa única tentativa.
+
+    Com `_RECURSO_SEM_LIMITE` o corte nunca é limitado por recurso, então
+    `_buscar_melhor_resultado` retorna no primeiro `_tentar` e a bisseção (que
+    existe só para caber no tecido) não roda.
+    """
+    from services.distribuicao_service import _RECURSO_SEM_LIMITE
+
+    demanda = {'2': 40, '4': 50, '6': 70}
+    demanda_total = sum(demanda.values())
+    chamadas = []
+
+    def fake_redistribuir(
+        demanda_original,
+        kg_disponivel_ajustado,
+        gramatura_real_peca,
+        risco_analise,
+        gramatura_metro,
+        risco_completo,
+        pecas_possiveis_override=None,
+        gramatura_real_por_tamanho=None,
+        tem_pagina_dupla=False,
+        calculation_mode="weight",
+    ):
+        alvo = int(pecas_possiveis_override or 0)
+        chamadas.append(alvo)
+        quotas = DistribuicaoService._aplicar_hamilton_hare(demanda_original, alvo)
+
+        return {
+            'riscos_utilizados': [],
+            'distribuicao_final': quotas,
+            'kg_gasto': 123.45,
+            'kg_gasto_plano_corte': 123.45,
+            'total_chapas': 10,
+            'viavel': True,
+            'plano_corte_aproximado': False,
+            'demanda_restante': {t: 0 for t in demanda_original},
+            'saldo_nao_alocado': {},
+            'limitado_por_recurso': False,
+            'producao_real': quotas,
+        }
+
+    monkeypatch.setattr(
+        DistribuicaoService,
+        'redistribuir_proporcional',
+        staticmethod(fake_redistribuir),
+    )
+
+    resultado = DistribuicaoService._buscar_melhor_resultado(
+        demanda_original=demanda,
+        kg_disponivel_ajustado=_RECURSO_SEM_LIMITE,
+        risco_analise={},
+        risco_completo=None,
+        gramatura_metro=200.0,
+        gramatura_media_peca=100.0,
+    )
+
+    assert chamadas == [demanda_total], f"esperava 1 tentativa com a grade cheia, veio {chamadas}"
+    assert sum(resultado['distribuicao_final'].values()) == demanda_total
+    assert not resultado['limitado_por_recurso']

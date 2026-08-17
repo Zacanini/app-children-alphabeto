@@ -51,9 +51,11 @@ export function BlocoDistribuicaoCard({
     [bloco.nome, nomeRisco]
   )
 
+  const ilimitado = bloco.recursoIlimitado
   const kgValido = bloco.kgDisponivel !== '' && !Number.isNaN(kgNumero) && kgNumero > 0 && kgNumero <= 10000
   const rollValido = bloco.rollQuantity !== '' && !Number.isNaN(rollNumero) && rollNumero > 0 && rollNumero <= 1000
-  const blocoValido = kgValido && rollValido && kgLiquido > 0
+  // À vontade não pede material nem rolos: sem isto o card ficaria sempre pendente.
+  const blocoValido = ilimitado || (kgValido && rollValido && kgLiquido > 0)
 
   const handleAlterarKg = (value: string): void => {
     if (value === '' || /^\d*\.?\d*$/.test(value)) {
@@ -80,6 +82,31 @@ export function BlocoDistribuicaoCard({
             Remover
           </button>
         )}
+      </div>
+
+      {/* Produção limitada = fluxo de sempre. À vontade = tecido sem limite:
+          esconde material/rolos e calcula só o consumo da grade completa.
+          Reusa o pill laranja `.tab-bloco-btn` já usado nas abas de resultado. */}
+      <div className="bloco-distribuicao-modo">
+        <span className="bloco-distribuicao-modo-label">Tipo de produção:</span>
+        <div className="blocos-resultado-tabs bloco-distribuicao-modo-options">
+          <button
+            type="button"
+            className={`tab-bloco-btn tab-bloco-btn-sm ${!ilimitado ? 'active' : ''}`}
+            aria-pressed={!ilimitado}
+            onClick={() => onUpdate({ recursoIlimitado: false })}
+          >
+            Limitada
+          </button>
+          <button
+            type="button"
+            className={`tab-bloco-btn tab-bloco-btn-sm ${ilimitado ? 'active' : ''}`}
+            aria-pressed={ilimitado}
+            onClick={() => onUpdate({ recursoIlimitado: true })}
+          >
+            À vontade
+          </button>
+        </div>
       </div>
 
       <div className="bloco-distribuicao-grid">
@@ -111,7 +138,7 @@ export function BlocoDistribuicaoCard({
           <small className="form-hint">Usado no dashboard e nos históricos para agrupar consumo por tecido.</small>
         </div>
 
-        <div className="form-group bloco-distribuicao-field">
+        {!ilimitado && <div className="form-group bloco-distribuicao-field">
           <label htmlFor={`bloco-kg-${bloco.id}`} className="form-label-required">{resourceLabel}</label>
           <input
             id={`bloco-kg-${bloco.id}`}
@@ -127,9 +154,9 @@ export function BlocoDistribuicaoCard({
           {kgTouched && !kgValido && (
             <span className="validation-error">Informe um valor entre 0 e 10000 {resourceUnit}</span>
           )}
-        </div>
+        </div>}
 
-        <div className="form-group bloco-distribuicao-field">
+        {!ilimitado && <div className="form-group bloco-distribuicao-field">
           <label htmlFor={`bloco-roll-${bloco.id}`} className="form-label-required">Quantidade de rolos</label>
           <input
             id={`bloco-roll-${bloco.id}`}
@@ -144,9 +171,18 @@ export function BlocoDistribuicaoCard({
           {rollTouched && !rollValido && (
             <span className="validation-error">Informe um inteiro entre 1 e 1000</span>
           )}
-        </div>
+        </div>}
       </div>
 
+      {ilimitado ? (
+        <div className="bloco-distribuicao-meta">
+          <div className="bloco-meta-item bloco-meta-item-muted">
+            <span>
+              Sem limite de material ou rolos: o cálculo mostra apenas quanto esta grade consome.
+            </span>
+          </div>
+        </div>
+      ) : (
       <div className="bloco-distribuicao-meta">
         <div className="bloco-meta-item">
           <span className="bloco-meta-label">Tara total</span>
@@ -167,6 +203,7 @@ export function BlocoDistribuicaoCard({
           </div>
         )}
       </div>
+      )}
     </div>
   )
 }

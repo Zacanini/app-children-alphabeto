@@ -492,24 +492,25 @@ class TestRiscoCorteServiceVies:
 
         calculos = resultado.calculos_intermediarios
         # 4 peças / 76 peças-por-placa = 0,0526 -> meia placa: fração <= 0,5 -> 0,5
-        # metragem_total = 0,5 x 2 + 3 = 4m; por peça = 4/4 = 1,0m
+        # metragem_total = 0,5 x 2 + 3 = 4m; por peça = 2/76 = 0,0263m (valor técnico)
         assert calculos.debrum_integrado.tipo_debrum == "vies"
         assert calculos.debrum_integrado.placas_para_consumo == 0.5
+        assert calculos.debrum_integrado.pecas_por_placa == 76
         assert calculos.debrum_integrado.metragem_total_vies_m == pytest.approx(4.0)
-        assert calculos.debrum_integrado.metragem_por_peca_vies_m == pytest.approx(1.0)
+        assert calculos.debrum_integrado.metragem_por_peca_vies_m == pytest.approx(0.0263, abs=1e-4)
         assert calculos.debrum_integrado.peso_unitario_tecnico_g is None
         assert calculos.debrum_integrado.gramatura_linear_g_m is None
-        # média sem margem 0,2575 + margem 0,01 + viés 1,0 = 1,2675
+        # média sem margem 0,2575 + margem 0,01 + viés 0,0263 = 0,2938
         assert calculos.peso_medio_sem_seguranca == pytest.approx(0.2575)
-        assert calculos.peso_debrum_g_peca == pytest.approx(1.0)
-        assert calculos.peso_medio_final == pytest.approx(1.2675)
-        assert resultado.peso_medio_gramas_peca == pytest.approx(1.2675)
-        assert resultado.average_piece_consumption == pytest.approx(1.2675)
-        # Persistência: metragem provisória já salva (não fica None esperando fechamento).
+        assert calculos.peso_debrum_g_peca == pytest.approx(0.0263, abs=1e-4)
+        assert calculos.peso_medio_final == pytest.approx(0.2938, abs=1e-4)
+        assert resultado.peso_medio_gramas_peca == pytest.approx(0.2938, abs=1e-4)
+        assert resultado.average_piece_consumption == pytest.approx(0.2938, abs=1e-4)
+        # Persistência: metragem já salva definitiva (a por peça não depende do lote).
         assert len(debrum_repository.created_runs) == 1
         run_salvo = debrum_repository.created_runs[0]
         assert run_salvo.metragem_total_vies_m == pytest.approx(4.0)
-        assert run_salvo.metragem_por_peca_vies_m == pytest.approx(1.0)
+        assert run_salvo.metragem_por_peca_vies_m == pytest.approx(0.0263, abs=1e-4)
         assert run_salvo.total_pecas is None
         assert run_salvo.placas_para_consumo is None
 
@@ -589,8 +590,8 @@ class TestRiscoCorteServiceVies:
         calculos = resultado.calculos_intermediarios
         assert calculos.debrum_integrado is not None
         assert calculos.debrum_integrado.tipo_debrum == "vies"
-        assert calculos.debrum_integrado.metragem_por_peca_vies_m == pytest.approx(1.0)
-        assert calculos.peso_debrum_g_peca == pytest.approx(1.0)
-        assert calculos.peso_medio_final == pytest.approx(1.2675)
-        assert resultado.peso_medio_gramas_peca == pytest.approx(1.2675)
-        assert resultado.average_piece_consumption == pytest.approx(1.2675)
+        assert calculos.debrum_integrado.metragem_por_peca_vies_m == pytest.approx(0.0263, abs=1e-4)
+        assert calculos.peso_debrum_g_peca == pytest.approx(0.0263, abs=1e-4)
+        assert calculos.peso_medio_final == pytest.approx(0.2938, abs=1e-4)
+        assert resultado.peso_medio_gramas_peca == pytest.approx(0.2938, abs=1e-4)
+        assert resultado.average_piece_consumption == pytest.approx(0.2938, abs=1e-4)

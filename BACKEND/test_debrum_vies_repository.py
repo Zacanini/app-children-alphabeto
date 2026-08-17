@@ -124,15 +124,16 @@ class TestBackfillNaoContaminaVies:
 
 class TestMetragemViesPersistencia:
     def test_round_trip_dos_campos_de_metragem(self, repository: DebrumRepository):
+        # 2 / 92 peças por placa (ver _dados_vies) = 0,0217 m/peça
         salvo = repository.criar(
-            _dados_vies(metragem_total_vies_m=17.0, metragem_por_peca_vies_m=0.0283)
+            _dados_vies(metragem_total_vies_m=17.0, metragem_por_peca_vies_m=0.0217)
         )
 
         recarregado = repository.buscar_por_id(salvo.id)
 
         assert recarregado is not None
         assert recarregado.metragem_total_vies_m == pytest.approx(17.0)
-        assert recarregado.metragem_por_peca_vies_m == pytest.approx(0.0283)
+        assert recarregado.metragem_por_peca_vies_m == pytest.approx(0.0217)
 
     def test_aberto_persiste_metragem_como_none(self, repository: DebrumRepository):
         salvo = repository.criar(_dados_aberto())
@@ -162,6 +163,32 @@ class TestMetragemViesPersistencia:
         registros = DebrumRepository(db_path).listar(tipo_debrum="vies")
 
         assert len(registros) == 1
-        # 7 placas × 2 + 3 = 17m; 17 / 600 = 0,028333...
+        # 7 placas × 2 + 3 = 17m; por peça = 2 / 92 peças por placa
         assert registros[0].metragem_total_vies_m == pytest.approx(17.0)
-        assert registros[0].metragem_por_peca_vies_m == pytest.approx(0.0283, abs=1e-4)
+        assert registros[0].metragem_por_peca_vies_m == pytest.approx(0.0217, abs=1e-4)
+
+    def test_backfill_corrige_metragem_por_peca_da_formula_antiga(
+        self, repository: DebrumRepository
+    ):
+        """Registro salvo na 1.4.0 usava metragem_total/total_pecas; deve ser corrigido."""
+        db_path = repository.db_path
+        with sqlite3.connect(db_path) as conn:
+            conn.execute(
+                """
+                INSERT INTO debrum_run (
+                    tipo_debrum, altura_placa_m, altura_placa_real_m, largura_placa_m,
+                    largura_vies_m, comprimento_vies_peca_m, total_pecas,
+                    tiras_por_placa, pecas_por_placa,
+                    placas_necessarias, placas_para_consumo,
+                    metragem_total_vies_m, metragem_por_peca_vies_m
+                ) VALUES ('vies', 1.15, 1.15, 1.60, 0.05, 0.40, 600, 23, 92, 6.52, 7, 17.0, 0.0283)
+                """
+            )
+            conn.commit()
+
+        registros = DebrumRepository(db_path).listar(tipo_debrum="vies")
+
+        assert len(registros) == 1
+        # Total não muda; a por peça é recalculada de 0,0283 para 2/92 = 0,0217.
+        assert registros[0].metragem_total_vies_m == pytest.approx(17.0)
+        assert registros[0].metragem_por_peca_vies_m == pytest.approx(0.0217, abs=1e-4)

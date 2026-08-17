@@ -21,6 +21,51 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.5.0',
+    date: '2026-08-17',
+    novidades: [
+      {
+        titulo: 'Produção à vontade na Distribuição',
+        resumo: 'Para tecidos que você tem sem limite, agora dá para calcular só quanto a grade consome, sem precisar informar metragem e rolos.',
+        detalhes: `
+Antes toda distribuição exigia informar a metragem (ou os quilos) disponível e a quantidade de rolos, e o sistema encaixava a grade dentro desse limite — reduzindo os tamanhos proporcionalmente quando não cabia. Para os tecidos que a fábrica tem à vontade isso não fazia sentido: a pergunta ali não é "cabe?", e sim **"quanto essa grade gasta?"**.
+
+Na etapa em que você informa os dados de cada cor há agora um seletor **Limitada / À vontade**:
+
+- **Limitada** é exatamente o comportamento de sempre, sem nenhuma mudança.
+- **À vontade** esconde os campos de material e de rolos e calcula o plano de corte da grade inteira, informando o consumo real.
+
+A escolha é **por cor**: na mesma operação você pode ter uma cor com metragem contada e outra com tecido à vontade.
+
+No modo à vontade, os campos que dependem de um limite — disponível, sobra e percentual de aproveitamento — não aparecem nem na tela de resultado nem no histórico, já que não teriam significado. O que continua aparecendo é o que importa: consumo gasto, folhas e média ponderada.
+
+O consumo dessas distribuições **entra normalmente nos relatórios** de quilos e metros gastos. Já a média de aproveitamento do painel inicial ignora essas execuções, para não ser puxada para baixo por distribuições que nunca tiveram um limite a aproveitar.
+`,
+      },
+    ],
+    correcoes: [
+      {
+        titulo: 'Metragem por peça do viés',
+        resumo: 'A metragem por peça estava sendo dividida pelo tamanho do lote; agora usa o comprimento da placa dividido pelas peças que saem dela.',
+        detalhes: `
+A fórmula correta, alinhada na reunião, é:
+
+\`\`\`
+metragem por peça = comprimento da placa (2 m) ÷ peças por placa
+\`\`\`
+
+Exemplo do caso reportado: uma placa que rende **105 peças** consome \`2 ÷ 105 = 0,019 m\` por peça. O sistema mostrava \`0,025 m\`, porque dividia a metragem total do lote pela quantidade de peças pedidas.
+
+A diferença prática é que o valor agora é **técnico**: depende só do rendimento do corte, não de quantas peças você vai produzir. Fazer 40 peças ou 6.000 dá exatamente a mesma metragem por peça — do mesmo jeito que o peso técnico do Debrum já funcionava.
+
+A **metragem total** não mudou: continua \`placas × 2 + 3\`.
+
+Cálculos de viés salvos na versão anterior são corrigidos automaticamente ao abrir esta versão. Riscos de Tecido que tenham viés vinculado ao cálculo médio terão a média por peça atualizada, já que essa metragem entra na média.
+`,
+      },
+    ],
+  },
+  {
     version: '1.4.0',
     date: '2026-08-15',
     novidades: [

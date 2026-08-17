@@ -80,6 +80,10 @@ export function useDistribuicaoWizard() {
   }, [atualizarBlocoDistribuicao, blocosDistribuicao])
 
   const validarBlocoEtapa1 = useCallback((bloco: (typeof blocosDistribuicao)[number]): boolean => {
+    // Produção à vontade não informa material nem rolos — nada a validar aqui.
+    if (bloco.recursoIlimitado) {
+      return true
+    }
     const kg = parseFloat(bloco.kgDisponivel)
     const rollQty = parseInt(bloco.rollQuantity || '0')
     if (Number.isNaN(kg) || kg <= 0 || kg > 10000) {

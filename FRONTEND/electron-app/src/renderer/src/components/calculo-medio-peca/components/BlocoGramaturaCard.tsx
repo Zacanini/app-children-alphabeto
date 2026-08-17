@@ -131,7 +131,8 @@ function calcularPreviewVies(
     pecasPorPlaca,
     placasParaConsumo,
     metragemTotalM,
-    metragemPorPecaM: Number((metragemTotalM / totalPecas).toFixed(4))
+    // Valor técnico: comprimento da placa ÷ rendimento do corte. Não depende do lote.
+    metragemPorPecaM: Number((METRAGEM_VIES_POR_PLACA_M / pecasPorPlaca).toFixed(4))
   }
 }
 

@@ -954,6 +954,7 @@ class DistribuicaoService:
             description=description,
             source_variant_kind=source_variant_kind,
             viavel=response.viavel,
+            recurso_ilimitado=response.recurso_ilimitado,
             kg_disponivel_inicial=response.kg_disponivel_inicial,
             perda_tecido=response.perda_tecido,
             kg_ajustado=response.kg_ajustado,
@@ -1309,8 +1310,14 @@ class DistribuicaoService:
                 DistribuicaoRequest(
                     risco_corte_id=request.risco_corte_id,
                     kg_disponivel=distribuicao.kg_disponivel,
+                    recurso_ilimitado=distribuicao.recurso_ilimitado,
                     demanda_tamanhos=distribuicao.demanda_tamanhos,
-                    incluir_redistribuicao_sobra=request.incluir_redistribuicao_sobra,
+                    # A flag de sobra e global da operacao, mas nao se aplica a um
+                    # item a vontade — sem este "and not", o validator do request
+                    # rejeitaria esse item e quebraria a operacao multi-cor inteira.
+                    incluir_redistribuicao_sobra=(
+                        request.incluir_redistribuicao_sobra and not distribuicao.recurso_ilimitado
+                    ),
                 )
             )
             resultados.append(
@@ -1365,11 +1372,22 @@ class DistribuicaoService:
         mensagens.append(f"[OK] Risco '{risco.nome_arquivo}' carregado com sucesso")
         
         # 2. Calcular perda e kg ajustado
-        perda = self.calcular_perda(request.kg_disponivel, risco.gramatura_metro)
-        kg_ajustado = self.calcular_kg_disponivel_ajustado(request.kg_disponivel, perda)
-        
-        mensagens.append(f"[OK] Perda calculada: {perda:.2f} {resource_unit}")
-        mensagens.append(f"[OK] Recurso disponivel ajustado: {kg_ajustado:.2f} {resource_unit}")
+        #
+        # Producao a vontade: o motor roda com _RECURSO_SEM_LIMITE, mas TUDO que e
+        # publicado (response, sobra, viabilidade, persistencia) usa os valores
+        # zerados. Manter os dois nomes bem distintos e proposital — vazar o
+        # 1e9 para um campo publicado seria um bug silencioso e grave.
+        ilimitado = request.recurso_ilimitado
+        kg_informado = 0.0 if ilimitado else request.kg_disponivel
+        perda = 0.0 if ilimitado else self.calcular_perda(kg_informado, risco.gramatura_metro)
+        kg_ajustado = 0.0 if ilimitado else self.calcular_kg_disponivel_ajustado(kg_informado, perda)
+        kg_ajustado_motor = _RECURSO_SEM_LIMITE if ilimitado else kg_ajustado
+
+        if ilimitado:
+            mensagens.append("[OK] Producao a vontade: sem limite de material ou rolos")
+        else:
+            mensagens.append(f"[OK] Perda calculada: {perda:.2f} {resource_unit}")
+            mensagens.append(f"[OK] Recurso disponivel ajustado: {kg_ajustado:.2f} {resource_unit}")
         
         # 3. Analisar risco
         risco_analise = self.analisar_risco(risco)
@@ -1393,7 +1411,11 @@ class DistribuicaoService:
 
         print(f"[DEBUG] === DISTRIBUICAO ===")
         print(f"[DEBUG] Demanda total: {demanda_total} pecas")
-        print(f"[DEBUG] Recurso disponivel: {kg_ajustado:.2f} {resource_unit}")
+        print(
+            "[DEBUG] Recurso disponivel: SEM LIMITE (producao a vontade)"
+            if ilimitado
+            else f"[DEBUG] Recurso disponivel: {kg_ajustado:.2f} {resource_unit}"
+        )
         print(f"[DEBUG] Media por peca (media global): {risco.peso_medio_gramas_peca}{average_unit}")
 
         # Verificar se temos dados de página para o cálculo real
@@ -1409,7 +1431,7 @@ class DistribuicaoService:
             # Gramatura real por tamanho é mantida como dado informacional.
             # ==============================================================
             metodo_calculo = "consumo_folha"
-            pecas_possiveis_media = policy.possible_pieces(kg_ajustado, risco.peso_medio_gramas_peca)
+            pecas_possiveis_media = policy.possible_pieces(kg_ajustado_motor, risco.peso_medio_gramas_peca)
 
             print(f"[DEBUG] === FLUXO CONSUMO POR FOLHA (unificado) ===")
             print(f"[DEBUG] Pecas possiveis pela MEDIA (informativo): {pecas_possiveis_media}")
@@ -1421,7 +1443,7 @@ class DistribuicaoService:
 
             resultado = DistribuicaoService._buscar_melhor_resultado(
                 request.demanda_tamanhos,
-                kg_ajustado,
+                kg_ajustado_motor,
                 risco_analise,
                 risco,
                 risco.gramatura_metro,
@@ -1458,6 +1480,8 @@ class DistribuicaoService:
                 )
                 mensagens.append(
                     f"[INFO] Consumo total real recalculado por folha: {consumo_total_real:.2f} {resource_unit} de {kg_ajustado:.2f} {resource_unit}"
+                    if not ilimitado
+                    else f"[INFO] Consumo total real por folha: {consumo_total_real:.2f} {resource_unit}"
                 )
             else:
                 mensagens.append(
@@ -1470,7 +1494,7 @@ class DistribuicaoService:
             print(f"[DEBUG] Sem dados de pagina, usando fluxo por media global")
             metodo_calculo = "media_global"
 
-            pecas_possiveis_media = policy.possible_pieces(kg_ajustado, risco.peso_medio_gramas_peca)
+            pecas_possiveis_media = policy.possible_pieces(kg_ajustado_motor, risco.peso_medio_gramas_peca)
             houve_escassez = pecas_possiveis_media < demanda_total
 
             if houve_escassez:
@@ -1480,7 +1504,7 @@ class DistribuicaoService:
 
                 resultado = DistribuicaoService.redistribuir_proporcional(
                     request.demanda_tamanhos,
-                    kg_ajustado,
+                    kg_ajustado_motor,
                     risco.peso_medio_gramas_peca,
                     risco_analise,
                     risco.gramatura_metro,
@@ -1501,7 +1525,7 @@ class DistribuicaoService:
 
                 resultado = DistribuicaoService.redistribuir_proporcional(
                     request.demanda_tamanhos,
-                    kg_ajustado,
+                    kg_ajustado_motor,
                     risco.peso_medio_gramas_peca,
                     risco_analise,
                     risco.gramatura_metro,
@@ -1522,7 +1546,13 @@ class DistribuicaoService:
         )
         total_produzido_estimado = sum(resultado['distribuicao_final'].values())
         total_produzido_plano = sum(producao_plano_corte.values())
-        viavel_final = pecas_possiveis_media >= demanda_total and resultado['kg_gasto'] <= kg_ajustado
+        if ilimitado:
+            # Sem limite de tecido a viabilidade depende so do plano fechar a grade:
+            # o alocador ainda pode nao fechar por restricao de pagina/chapa, e nesse
+            # caso o usuario precisa ver o aviso (por isso nao e hardcoded True).
+            viavel_final = total_produzido_estimado >= demanda_total
+        else:
+            viavel_final = pecas_possiveis_media >= demanda_total and resultado['kg_gasto'] <= kg_ajustado
 
         if viavel_final:
             mensagens.append("[SUCESSO] Distribuicao viavel! Producao pode ser realizada.")
@@ -1535,7 +1565,8 @@ class DistribuicaoService:
                 f"mas o plano de corte produz {total_produzido_plano} peças."
             )
 
-        kg_sobrando = max(0, kg_ajustado - resultado['kg_gasto'])
+        # Producao a vontade nao tem sobra: nao havia limite para sobrar.
+        kg_sobrando = 0.0 if ilimitado else max(0, kg_ajustado - resultado['kg_gasto'])
 
         # Calcular média real a partir das páginas utilizadas
         media_real_gramatura = None
@@ -1550,7 +1581,8 @@ class DistribuicaoService:
 
         base_response = DistribuicaoResponse(
             viavel=viavel_final,
-            kg_disponivel_inicial=request.kg_disponivel,
+            recurso_ilimitado=ilimitado,
+            kg_disponivel_inicial=kg_informado,
             perda_tecido=perda,
             kg_ajustado=kg_ajustado,
             kg_gasto=resultado['kg_gasto'],
@@ -1558,7 +1590,7 @@ class DistribuicaoService:
             calculation_mode=policy.calculation_mode,
             resource_unit=policy.resource_unit,
             average_unit=policy.average_unit,
-            available_resource_initial=request.kg_disponivel,
+            available_resource_initial=kg_informado,
             adjusted_resource=kg_ajustado,
             used_resource=resultado['kg_gasto'],
             remaining_resource=kg_sobrando,
@@ -1581,7 +1613,10 @@ class DistribuicaoService:
             consumo_real_por_tamanho=None,
             consumo_total_real=consumo_total_real,
             metodo_calculo=metodo_calculo,
-            pecas_possiveis_media=pecas_possiveis_media,
+            # Sem limite, "pecas possiveis pela media" seria ~1e9/media: numero sem
+            # significado para o usuario. Publica None (o calculo interno acima
+            # continua usando o valor real para escolher o ramo do fluxo legado).
+            pecas_possiveis_media=None if ilimitado else pecas_possiveis_media,
             gramatura_real_por_tamanho=None,
             media_real_gramatura=media_real_gramatura,
             tem_pagina_dupla=tem_pagina_dupla,
@@ -1600,7 +1635,9 @@ class DistribuicaoService:
         )
         base_response.variantes = [base_variant]
 
-        if not request.incluir_redistribuicao_sobra:
+        # Guarda defensiva: o validator do request ja barra a combinacao, mas
+        # chamadas internas nao passam por ele. Sem limite nao existe sobra.
+        if ilimitado or not request.incluir_redistribuicao_sobra:
             return base_response
 
         if base_response.kg_sobrando <= 0:

@@ -3,23 +3,38 @@ Modelos para o módulo de Distribuição de Produção Têxtil
 Gerencia cálculos de otimização de recursos e distribuição de tamanhos
 """
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from typing import Dict, List, Literal, Optional
 from datetime import datetime
 
 CalculationMode = Literal["weight", "length"]
 
+_ERRO_SEM_RECURSO = (
+    "kg_disponivel e obrigatorio quando recurso_ilimitado e falso"
+)
+_ERRO_SOBRA_ILIMITADA = (
+    "Nao existe sobra para redistribuir quando recurso_ilimitado e verdadeiro"
+)
+
+_DESC_RECURSO_ILIMITADO = (
+    "Producao a vontade: ignora o limite de material e rolos e calcula so o "
+    "consumo da grade completa. Quando True, kg_disponivel e ignorado."
+)
+
 
 class DistribuicaoRequest(BaseModel):
     """Request para calcular distribuição de produção"""
     risco_corte_id: int = Field(..., description="ID do risco de corte cadastrado")
-    kg_disponivel: float = Field(..., gt=0, description="Kg de tecido disponível")
+    kg_disponivel: Optional[float] = Field(
+        default=None, gt=0, description="Kg de tecido disponível (obrigatório se recurso_ilimitado=False)"
+    )
+    recurso_ilimitado: bool = Field(default=False, description=_DESC_RECURSO_ILIMITADO)
     calculation_mode: Optional[CalculationMode] = Field(
         default=None,
         description="Opcional; quando omitido, o backend deriva do risco selecionado"
     )
     demanda_tamanhos: Dict[str, int] = Field(
-        ..., 
+        ...,
         description="Demanda de peças por tamanho. Ex: {'2': 15, '4': 20, '6': 10}"
     )
     incluir_redistribuicao_sobra: bool = Field(
@@ -27,16 +42,33 @@ class DistribuicaoRequest(BaseModel):
         description="Se True, calcula também uma segunda distribuição completa para a sobra de tecido"
     )
 
+    @model_validator(mode="after")
+    def validar_modo_de_recurso(self):
+        if not self.recurso_ilimitado and self.kg_disponivel is None:
+            raise ValueError(_ERRO_SEM_RECURSO)
+        if self.recurso_ilimitado and self.incluir_redistribuicao_sobra:
+            raise ValueError(_ERRO_SOBRA_ILIMITADA)
+        return self
+
 
 class DistribuicaoItemRequest(BaseModel):
     """Item individual de uma operação multi-cor de distribuição."""
     nome: str = Field(..., min_length=1, description="Nome final composto da distribuição")
-    kg_disponivel: float = Field(..., gt=0, description="Kg de tecido disponível para esta distribuição")
+    kg_disponivel: Optional[float] = Field(
+        default=None, gt=0, description="Kg disponível para esta distribuição (obrigatório se recurso_ilimitado=False)"
+    )
+    recurso_ilimitado: bool = Field(default=False, description=_DESC_RECURSO_ILIMITADO)
     calculation_mode: Optional[CalculationMode] = None
     demanda_tamanhos: Dict[str, int] = Field(
         ...,
         description="Demanda desta distribuição por tamanho. Ex: {'2': 15, '4': 20, '6': 10}"
     )
+
+    @model_validator(mode="after")
+    def validar_modo_de_recurso(self):
+        if not self.recurso_ilimitado and self.kg_disponivel is None:
+            raise ValueError(_ERRO_SEM_RECURSO)
+        return self
 
 
 class DistribuicaoMultiplaRequest(BaseModel):
@@ -119,7 +151,9 @@ class DistribuicaoVariante(BaseModel):
         description="Variante de origem da qual esta distribuição deriva"
     )
     viavel: bool = Field(..., description="Se esta variante atende a própria demanda informada")
-    kg_disponivel_inicial: float = Field(..., gt=0, description="Kg disponíveis no início desta variante")
+    recurso_ilimitado: bool = Field(default=False, description=_DESC_RECURSO_ILIMITADO)
+    # ge=0 (nao gt=0): producao a vontade grava 0 aqui, pois nao ha limite informado.
+    kg_disponivel_inicial: float = Field(..., ge=0, description="Kg disponíveis no início desta variante")
     perda_tecido: float = Field(..., ge=0, description="Perda aplicada nesta variante")
     kg_ajustado: float = Field(..., ge=0, description="Kg ajustado desta variante")
     kg_gasto: float = Field(..., ge=0, description="Kg efetivamente gastos nesta variante")
@@ -204,7 +238,9 @@ class DistribuicaoVariante(BaseModel):
 class DistribuicaoResponse(BaseModel):
     """Response com resultado completo da distribuição"""
     viavel: bool = Field(..., description="Se é possível produzir com tecido disponível")
-    kg_disponivel_inicial: float = Field(..., gt=0, description="Kg informado inicialmente")
+    recurso_ilimitado: bool = Field(default=False, description=_DESC_RECURSO_ILIMITADO)
+    # ge=0 (nao gt=0): producao a vontade grava 0 aqui, pois nao ha limite informado.
+    kg_disponivel_inicial: float = Field(..., ge=0, description="Kg informado inicialmente")
     perda_tecido: float = Field(..., ge=0, description="Perda de tecido calculada")
     kg_ajustado: float = Field(..., ge=0, description="Kg após descontar perda")
     kg_gasto: float = Field(..., ge=0, description="Kg total gasto na produção")

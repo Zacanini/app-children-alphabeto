@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS distribution_run_variant (
     has_multi_size_page INTEGER NOT NULL DEFAULT 0,
     plan_is_approximate INTEGER NOT NULL DEFAULT 0,
     possible_pieces_by_average INTEGER,
+    unlimited_resource INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (distribution_run_id) REFERENCES distribution_run(id) ON DELETE CASCADE,
     FOREIGN KEY (source_variant_id) REFERENCES distribution_run_variant(id),
@@ -155,6 +156,10 @@ class DistributionRunRepository:
                 conn.execute(
                     "CREATE INDEX IF NOT EXISTS idx_distribution_run_group_id ON distribution_run(group_id)"
                 )
+            if "unlimited_resource" not in existing_columns:
+                conn.execute(
+                    "ALTER TABLE distribution_run ADD COLUMN unlimited_resource INTEGER NOT NULL DEFAULT 0"
+                )
 
             conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_distribution_run_fabric_name_normalized ON distribution_run(fabric_name_normalized)"
@@ -171,6 +176,20 @@ class DistributionRunRepository:
             )
 
             conn.executescript(VARIANT_SCHEMA_SQL)
+
+            # distribution_run_variant e criada com CREATE TABLE IF NOT EXISTS acima,
+            # entao colunas novas na constante NAO chegam em banco ja existente —
+            # precisam do ALTER proprio, e so depois do executescript (a tabela pode
+            # nao existir ainda na primeira execucao).
+            variant_columns = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(distribution_run_variant)").fetchall()
+            }
+            if variant_columns and "unlimited_resource" not in variant_columns:
+                conn.execute(
+                    "ALTER TABLE distribution_run_variant ADD COLUMN unlimited_resource INTEGER NOT NULL DEFAULT 0"
+                )
+
             conn.commit()
 
     @staticmethod
@@ -210,7 +229,14 @@ class DistributionRunRepository:
             average_unit=response.average_unit,
             total_chapas=response.total_chapas,
             viabilidade=response.viavel,
-            percentual_utilizacao=self._calcular_percentual(response.kg_gasto, response.kg_ajustado),
+            recurso_ilimitado=response.recurso_ilimitado,
+            # NULL (nao 0) em producao a vontade: o dashboard faz AVG desta coluna
+            # e o SQLite ignora NULL, entao a media de aproveitamento nao e afetada.
+            percentual_utilizacao=(
+                None
+                if response.recurso_ilimitado
+                else self._calcular_percentual(response.kg_gasto, response.kg_ajustado)
+            ),
             demanda_tamanhos=response.demanda_original,
             producao_tamanhos=response.distribuicao_final,
             producao_plano_corte_tamanhos=response.producao_plano_corte,
@@ -252,8 +278,9 @@ class DistributionRunRepository:
                     loss_kg, adjusted_kg, used_kg, remaining_kg,
                     total_sheets, is_feasible, utilization_percent,
                     adjustment_type, calculation_mode, selected_strategy,
-                    has_surplus_variant, color_name, fabric_name, fabric_name_normalized, group_id, created_at
-                ) VALUES (?, ?, NULL, 1.0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    has_surplus_variant, color_name, fabric_name, fabric_name_normalized, group_id,
+                    unlimited_resource, created_at
+                ) VALUES (?, ?, NULL, 1.0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     dados.risco_corte_id,
                     dados.kg_disponivel_inicial,
@@ -272,6 +299,7 @@ class DistributionRunRepository:
                     fabric_name,
                     fabric_name_normalized,
                     dados.group_id,
+                    1 if dados.recurso_ilimitado else 0,
                     agora,
                 ),
             )
@@ -312,7 +340,11 @@ class DistributionRunRepository:
             )
         )
         adjustment_type = variante.tipo_ajuste or self._resolver_adjustment_type('base_only', variante.viavel)
-        utilization_percent = self._calcular_percentual(variante.kg_gasto, variante.kg_ajustado)
+        utilization_percent = (
+            None
+            if variante.recurso_ilimitado
+            else self._calcular_percentual(variante.kg_gasto, variante.kg_ajustado)
+        )
 
         cur = conn.execute(
             """INSERT INTO distribution_run_variant (
@@ -322,8 +354,8 @@ class DistributionRunRepository:
                 is_feasible, utilization_percent, adjustment_type, calculation_mode,
                 piece_weight_base_g, piece_weight_real_g, real_consumption_total_kg,
                 real_average_piece_weight_g, has_multi_size_page, plan_is_approximate,
-                possible_pieces_by_average, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                possible_pieces_by_average, unlimited_resource, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 run_id,
                 variante.variant_kind,
@@ -348,6 +380,7 @@ class DistributionRunRepository:
                 1 if tem_pagina_dupla else 0,
                 1 if variante.plano_corte_aproximado else 0,
                 variante.pecas_possiveis_media,
+                1 if variante.recurso_ilimitado else 0,
                 datetime.now().isoformat(),
             ),
         )
@@ -534,6 +567,13 @@ class DistributionRunRepository:
                 (risk_cut_id,),
             ).fetchall()
         return {row["page_number"]: row["id"] for row in rows}
+
+    @staticmethod
+    def _ler_recurso_ilimitado(row: sqlite3.Row) -> bool:
+        """Le a flag de producao a vontade tolerando SELECTs que nao trouxeram a coluna."""
+        if 'unlimited_resource' not in row.keys():
+            return False
+        return bool(row['unlimited_resource'])
 
     @staticmethod
     def _calcular_percentual(kg_gasto: float, kg_ajustado: float) -> float:
@@ -793,7 +833,10 @@ class DistributionRunRepository:
             resource_unit='m' if self._normalizar_calculation_mode(row) == 'length' else 'kg',
             total_chapas=row['total_sheets'],
             viabilidade=bool(row['is_feasible']),
-            percentual_utilizacao=row['utilization_percent'] or 0.0,
+            # Sem "or 0.0": NULL significa "sem aproveitamento aplicavel" (producao
+            # a vontade) e precisa chegar como null no frontend.
+            percentual_utilizacao=row['utilization_percent'],
+            recurso_ilimitado=self._ler_recurso_ilimitado(row),
             selected_strategy=row['selected_strategy'] or 'base_only',
             has_surplus_variant=bool(row['has_surplus_variant']),
             color_name=row['color_name'] if 'color_name' in row.keys() else None,
@@ -877,7 +920,8 @@ class DistributionRunRepository:
             average_unit='m/peca' if self._normalizar_calculation_mode(row) == 'length' else 'g/peca',
             total_chapas=row['total_sheets'],
             viabilidade=bool(row['is_feasible']),
-            percentual_utilizacao=row['utilization_percent'] or 0.0,
+            percentual_utilizacao=row['utilization_percent'],
+            recurso_ilimitado=self._ler_recurso_ilimitado(row),
             demanda_tamanhos=demanda_tamanhos,
             producao_tamanhos=producao_tamanhos,
             producao_plano_corte_tamanhos=producao_plano_corte_tamanhos,
@@ -1010,6 +1054,7 @@ class DistributionRunRepository:
             description=variant_row['description'],
             source_variant_kind=cast(Optional[Literal['base', 'surplus']], id_to_kind.get(variant_row['source_variant_id'])),
             viavel=bool(variant_row['is_feasible']),
+            recurso_ilimitado=self._ler_recurso_ilimitado(variant_row),
             kg_disponivel_inicial=variant_row['available_kg_initial'],
             perda_tecido=variant_row['loss_kg'],
             kg_ajustado=variant_row['adjusted_kg'],
@@ -1195,7 +1240,8 @@ class DistributionRunRepository:
             average_unit='m/peca' if self._normalizar_calculation_mode(row) == 'length' else 'g/peca',
             total_chapas=row['total_sheets'],
             viabilidade=bool(row['is_feasible']),
-            percentual_utilizacao=row['utilization_percent'] or 0.0,
+            percentual_utilizacao=row['utilization_percent'],
+            recurso_ilimitado=self._ler_recurso_ilimitado(row),
             demanda_tamanhos=demanda,
             producao_tamanhos=producao,
             producao_plano_corte_tamanhos=producao_plano_corte,

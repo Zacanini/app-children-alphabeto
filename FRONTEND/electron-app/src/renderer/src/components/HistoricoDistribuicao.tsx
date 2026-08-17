@@ -565,9 +565,9 @@ function HistoricoDistribuicao(): React.JSX.Element {
                           <td className="cor-cell">{renderCorCell(item)}</td>
                           <td className="tecido-cell">{renderTecidoCell(item)}</td>
                           <td>{formatarData(item.data_criacao)}</td>
-                          <td>{formatKg(item.kg_disponivel_inicial, item.calculation_mode)}</td>
+                          <td>{item.recurso_ilimitado ? '' : formatKg(item.kg_disponivel_inicial, item.calculation_mode)}</td>
                           <td>{formatKg(item.kg_gasto, item.calculation_mode)}</td>
-                          <td>{formatKg(item.kg_sobrando, item.calculation_mode)}</td>
+                          <td>{item.recurso_ilimitado ? '' : formatKg(item.kg_sobrando, item.calculation_mode)}</td>
                           <td>{item.total_chapas}</td>
                           <td>
                             <span className={`badge ${(item.has_surplus_variant || item.selected_strategy === 'base_plus_surplus') ? 'badge-info' : 'badge-secondary'}`}>
@@ -580,9 +580,11 @@ function HistoricoDistribuicao(): React.JSX.Element {
                             </span>
                           </td>
                           <td>
-                            <span className={`badge ${item.percentual_utilizacao >= 90 ? 'badge-warning' : 'badge-info'}`}>
-                              {item.percentual_utilizacao}%
-                            </span>
+                            {item.percentual_utilizacao != null && (
+                              <span className={`badge ${item.percentual_utilizacao >= 90 ? 'badge-warning' : 'badge-info'}`}>
+                                {item.percentual_utilizacao}%
+                              </span>
+                            )}
                           </td>
                           <td className="acoes-cell">
                             <button
@@ -636,9 +638,9 @@ function HistoricoDistribuicao(): React.JSX.Element {
                     <td className="cor-cell">{renderCorCell(item)}</td>
                     <td className="tecido-cell">{renderTecidoCell(item)}</td>
                     <td>{formatarData(item.data_criacao)}</td>
-                    <td>{formatKg(item.kg_disponivel_inicial, item.calculation_mode)}</td>
+                    <td>{item.recurso_ilimitado ? '' : formatKg(item.kg_disponivel_inicial, item.calculation_mode)}</td>
                     <td>{formatKg(item.kg_gasto, item.calculation_mode)}</td>
-                    <td>{formatKg(item.kg_sobrando, item.calculation_mode)}</td>
+                    <td>{item.recurso_ilimitado ? '' : formatKg(item.kg_sobrando, item.calculation_mode)}</td>
                     <td>{item.total_chapas}</td>
                     <td>
                       <span className={`badge ${(item.has_surplus_variant || item.selected_strategy === 'base_plus_surplus') ? 'badge-info' : 'badge-secondary'}`}>
@@ -651,9 +653,11 @@ function HistoricoDistribuicao(): React.JSX.Element {
                       </span>
                     </td>
                     <td>
-                      <span className={`badge ${item.percentual_utilizacao >= 90 ? 'badge-warning' : 'badge-info'}`}>
-                        {item.percentual_utilizacao}%
-                      </span>
+                      {item.percentual_utilizacao != null && (
+                        <span className={`badge ${item.percentual_utilizacao >= 90 ? 'badge-warning' : 'badge-info'}`}>
+                          {item.percentual_utilizacao}%
+                        </span>
+                      )}
                     </td>
                     <td className="acoes-cell">
                       <button
@@ -812,8 +816,8 @@ function HistoricoDistribuicao(): React.JSX.Element {
               <section className="modal-section destaque">
                 <h4>Resumo de Consumo da Variante</h4>
                 <div className="consumo-visual">
-                  {/* Barra de Progresso Visual */}
-                  <div className="consumo-barra-container">
+                  {/* Barra de Progresso Visual — sem limite não há denominador. */}
+                  {!varianteAtiva.recurso_ilimitado && <div className="consumo-barra-container">
                     <div className="consumo-barra-labels">
                       <span>0 {labelRecurso(varianteAtiva.calculation_mode)}</span>
                       <span>{formatKg(varianteAtiva.kg_disponivel_inicial, varianteAtiva.calculation_mode)}</span>
@@ -834,11 +838,11 @@ function HistoricoDistribuicao(): React.JSX.Element {
                         />
                       )}
                     </div>
-                  </div>
+                  </div>}
 
                   {/* Cards de métricas */}
                   <div className="consumo-metricas">
-                    <div className="metrica-card metrica-disponivel">
+                    {!varianteAtiva.recurso_ilimitado && <div className="metrica-card metrica-disponivel">
                       <svg className="metrica-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                         <rect x="2" y="7" width="20" height="14" rx="2" ry="2"/>
                         <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>
@@ -847,7 +851,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
                         <span className="metrica-valor">{formatKg(varianteAtiva.kg_disponivel_inicial, varianteAtiva.calculation_mode)}</span>
                         <span className="metrica-label">Disponível Inicial</span>
                       </div>
-                    </div>
+                    </div>}
 
                     <div className="metrica-card metrica-perda">
                       <svg className="metrica-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -873,7 +877,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
                       </div>
                     </div>
 
-                    <div className="metrica-card metrica-sobra">
+                    {!varianteAtiva.recurso_ilimitado && <div className="metrica-card metrica-sobra">
                       <svg className="metrica-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                         <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
                         <polyline points="22 4 12 14.01 9 11.01"/>
@@ -882,7 +886,7 @@ function HistoricoDistribuicao(): React.JSX.Element {
                         <span className="metrica-valor">{formatKg(varianteAtiva.kg_sobrando, varianteAtiva.calculation_mode)}</span>
                         <span className="metrica-label">Sobrando</span>
                       </div>
-                    </div>
+                    </div>}
                   </div>
 
                   {(varianteAtiva.consumo_total_real != null || varianteAtiva.tem_pagina_dupla) && (

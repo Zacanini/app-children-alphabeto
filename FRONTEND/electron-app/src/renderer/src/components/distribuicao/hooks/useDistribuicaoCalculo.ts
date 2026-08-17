@@ -28,6 +28,11 @@ export function useDistribuicaoCalculo() {
   } = useDistribuicao()
 
   const calcularTaraDoBloco = useCallback((bloco: BlocoDistribuicao): number => {
+    // Produção à vontade não tem rolos, logo não tem tara.
+    if (bloco.recursoIlimitado) {
+      return 0
+    }
+
     if (riscoSelecionado?.calculation_mode === 'length') {
       const rollQty = parseInt(bloco.rollQuantity || '0')
       return (Number.isNaN(rollQty) ? 0 : rollQty) * calcularTaraMeiaMalhaPorRolo()
@@ -78,6 +83,17 @@ export function useDistribuicaoCalculo() {
         return null
       }
 
+      // À vontade: sem material informado, o guard abaixo bloquearia o envio.
+      if (bloco.recursoIlimitado) {
+        return {
+          risco_corte_id: riscoSelecionado.id,
+          recurso_ilimitado: true,
+          calculation_mode: riscoSelecionado.calculation_mode ?? 'weight',
+          demanda_tamanhos: demandaNumeros,
+          incluir_redistribuicao_sobra: false
+        }
+      }
+
       const kgBase = parseFloat(bloco.kgDisponivel)
       const kgDisponivelAjustado = kgBase - calcularTaraDoBloco(bloco)
 
@@ -93,6 +109,7 @@ export function useDistribuicaoCalculo() {
       return {
         risco_corte_id: riscoSelecionado.id,
         kg_disponivel: kgDisponivelAjustado,
+        recurso_ilimitado: false,
         calculation_mode: riscoSelecionado.calculation_mode ?? 'weight',
         demanda_tamanhos: demandaNumeros,
         incluir_redistribuicao_sobra: incluirRedistribuicaoSobra
@@ -119,6 +136,7 @@ export function useDistribuicaoCalculo() {
         return {
           nome: montarNomeFinal(bloco.nome, riscoSelecionado.nome),
           kg_disponivel: request.kg_disponivel,
+          recurso_ilimitado: request.recurso_ilimitado,
           calculation_mode: request.calculation_mode,
           demanda_tamanhos: request.demanda_tamanhos
         }
@@ -185,10 +203,13 @@ export function useDistribuicaoCalculo() {
         const colorName = bloco.nome.trim()
         const fabricName = bloco.nomeTecido.trim()
         const resultado = resultadosDistribuicaoPorBloco[bloco.id]
-        const percentualUtilizado = distribuicaoService.calcularPercentualViabilidade(
-          resultado.kg_gasto,
-          resultado.kg_ajustado
-        )
+        // À vontade: kg_ajustado é 0, então o cálculo daria NaN/Infinity (JSON inválido).
+        const percentualUtilizado = resultado.recurso_ilimitado
+          ? null
+          : distribuicaoService.calcularPercentualViabilidade(
+              resultado.kg_gasto,
+              resultado.kg_ajustado
+            )
 
         const riscosDetalhados: RiscoDetalhadoHistorico[] = resultado.riscos_utilizados.map(
           (risco) => ({
@@ -222,6 +243,7 @@ export function useDistribuicaoCalculo() {
           total_chapas: resultado.total_chapas,
           viabilidade: resultado.viavel,
           percentual_utilizacao: percentualUtilizado,
+          recurso_ilimitado: resultado.recurso_ilimitado ?? false,
           demanda_tamanhos: resultado.demanda_original,
           producao_tamanhos: resultado.distribuicao_final,
           producao_plano_corte_tamanhos: resultado.producao_plano_corte,

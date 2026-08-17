@@ -197,7 +197,8 @@ def test_fechamento_vies_calcula_metragem_com_producao_real():
     assert resultado.placas_para_consumo == 5.5
     # Validado com Felipe/Alphabeto: 5,5 × 2 + 3 = 14 metros.
     assert resultado.metragem_total_vies_m == pytest.approx(14.0)
-    assert resultado.metragem_por_peca_vies_m == pytest.approx(14.0 / 492, abs=1e-4)
+    # Valor técnico: 2 m ÷ 92 peças por placa. Não muda com a produção real.
+    assert resultado.metragem_por_peca_vies_m == pytest.approx(2 / 92, abs=1e-4)
     assert resultado.peso_placa_real_g is None
     assert resultado.peso_unitario_tecnico_g is None
 

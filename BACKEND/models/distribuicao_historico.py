@@ -43,7 +43,11 @@ class DistribuicaoHistoricoCreate(BaseModel):
 
     total_chapas: int = Field(..., description="Total de chapas utilizadas")
     viabilidade: bool = Field(..., description="Se a producao e viavel")
-    percentual_utilizacao: float = Field(..., description="Percentual de utilizacao")
+    # None em producao a vontade: sem limite informado nao existe aproveitamento.
+    percentual_utilizacao: Optional[float] = Field(default=None, description="Percentual de utilizacao")
+    recurso_ilimitado: bool = Field(
+        default=False, description="Producao a vontade: sem limite de material e rolos"
+    )
 
     demanda_tamanhos: dict[str, int] = Field(..., description="Demanda por tamanho")
     producao_tamanhos: dict[str, int] = Field(..., description="Producao possivel por tamanho")
@@ -80,7 +84,8 @@ class DistribuicaoHistoricoResponse(BaseModel):
 
     total_chapas: int
     viabilidade: bool
-    percentual_utilizacao: float
+    percentual_utilizacao: Optional[float] = None
+    recurso_ilimitado: bool = False
 
     demanda_tamanhos: dict[str, int]
     producao_tamanhos: dict[str, int]
@@ -114,7 +119,8 @@ class DistribuicaoHistoricoListItem(BaseModel):
     resource_unit: Literal["kg", "m"] = "kg"
     total_chapas: int
     viabilidade: bool
-    percentual_utilizacao: float
+    percentual_utilizacao: Optional[float] = None
+    recurso_ilimitado: bool = False
     selected_strategy: Literal["base_only", "base_plus_surplus"] = "base_only"
     has_surplus_variant: bool = False
     color_name: Optional[str] = None
