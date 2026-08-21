@@ -289,3 +289,139 @@ class TestPersistenciaIlimitada:
         # Reabrir nao pode falhar por tentar adicionar a coluna de novo.
         DistributionRunRepository(str(db_path))
         DistributionRunRepository(str(db_path))
+
+
+class TestControllerIlimitado:
+    """O controller valida kg antes do service — e era ai que o modo a vontade
+    quebrava com 500 (`'<=' not supported between NoneType and int`), porque os
+    testes acima chamam o service direto e pulam essa camada."""
+
+    def _service(self, calculation_mode: str = "weight") -> DistribuicaoService:
+        return DistribuicaoService(repository=FakeRiskCutRepository(_risco(calculation_mode)))
+
+    def test_calcular_multiplas_aceita_item_sem_kg(self):
+        from controllers.distribuicao_controller import calcular_distribuicao_multiplas
+        from models.distribuicao import DistribuicaoMultiplaRequest
+
+        request = DistribuicaoMultiplaRequest(
+            risco_corte_id=1,
+            distribuicoes=[
+                DistribuicaoItemRequest(
+                    nome="cor a vontade",
+                    recurso_ilimitado=True,
+                    demanda_tamanhos=DEMANDA,
+                )
+            ],
+        )
+
+        resposta = asyncio.run(
+            calcular_distribuicao_multiplas(
+                request=request,
+                current_user=None,
+                distribuicao_service=self._service(),
+            )
+        )
+
+        assert resposta.quantidade == 1
+        assert resposta.resultados[0].resultado.recurso_ilimitado is True
+
+    def test_calcular_multiplas_mistura_os_dois_modos(self):
+        """Uma cor limitada e outra a vontade na mesma operacao."""
+        from controllers.distribuicao_controller import calcular_distribuicao_multiplas
+        from models.distribuicao import DistribuicaoMultiplaRequest
+
+        request = DistribuicaoMultiplaRequest(
+            risco_corte_id=1,
+            distribuicoes=[
+                DistribuicaoItemRequest(
+                    nome="limitada", kg_disponivel=10_000.0, demanda_tamanhos=DEMANDA
+                ),
+                DistribuicaoItemRequest(
+                    nome="a vontade", recurso_ilimitado=True, demanda_tamanhos=DEMANDA
+                ),
+            ],
+        )
+
+        resposta = asyncio.run(
+            calcular_distribuicao_multiplas(
+                request=request,
+                current_user=None,
+                distribuicao_service=self._service(),
+            )
+        )
+
+        limitada, a_vontade = (item.resultado for item in resposta.resultados)
+        assert limitada.recurso_ilimitado is False
+        assert limitada.kg_sobrando > 0
+        assert a_vontade.recurso_ilimitado is True
+        assert a_vontade.kg_sobrando == 0.0
+
+    def test_calcular_multiplas_com_sobra_global_e_item_a_vontade(self):
+        """A flag de sobra e global; sem o `and not recurso_ilimitado` no service
+        o item a vontade seria rejeitado e derrubaria a operacao inteira."""
+        from controllers.distribuicao_controller import calcular_distribuicao_multiplas
+        from models.distribuicao import DistribuicaoMultiplaRequest
+
+        request = DistribuicaoMultiplaRequest(
+            risco_corte_id=1,
+            incluir_redistribuicao_sobra=True,
+            distribuicoes=[
+                DistribuicaoItemRequest(
+                    nome="a vontade", recurso_ilimitado=True, demanda_tamanhos=DEMANDA
+                ),
+            ],
+        )
+
+        resposta = asyncio.run(
+            calcular_distribuicao_multiplas(
+                request=request,
+                current_user=None,
+                distribuicao_service=self._service(),
+            )
+        )
+
+        assert resposta.resultados[0].resultado.has_surplus_variant is False
+
+    def test_calcular_multiplas_ainda_rejeita_limitada_sem_kg_valido(self):
+        """A protecao do modo de sempre continua valendo."""
+        from fastapi import HTTPException
+
+        from controllers.distribuicao_controller import calcular_distribuicao_multiplas
+        from models.distribuicao import DistribuicaoMultiplaRequest
+
+        request = DistribuicaoMultiplaRequest(
+            risco_corte_id=1,
+            distribuicoes=[
+                DistribuicaoItemRequest(
+                    nome="limitada", kg_disponivel=50.0, demanda_tamanhos=DEMANDA
+                )
+            ],
+        )
+        # Simula o valor chegando zerado depois da validacao do modelo.
+        request.distribuicoes[0].kg_disponivel = 0
+
+        with pytest.raises(HTTPException) as erro:
+            asyncio.run(
+                calcular_distribuicao_multiplas(
+                    request=request,
+                    current_user=None,
+                    distribuicao_service=self._service(),
+                )
+            )
+
+        assert erro.value.status_code == 400
+
+    def test_calcular_simples_aceita_sem_kg(self):
+        from controllers.distribuicao_controller import calcular_distribuicao
+
+        resultado = asyncio.run(
+            calcular_distribuicao(
+                request=DistribuicaoRequest(
+                    risco_corte_id=1, recurso_ilimitado=True, demanda_tamanhos=DEMANDA
+                ),
+                current_user=None,
+                distribuicao_service=self._service(),
+            )
+        )
+
+        assert resultado.recurso_ilimitado is True

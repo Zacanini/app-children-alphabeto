@@ -118,8 +118,8 @@ async def calcular_distribuicao(
     - 500: Erro interno no processamento
     """
     try:
-        # Validar kg disponível
-        if request.kg_disponivel <= 0:
+        # Validar kg disponível (producao a vontade nao informa material)
+        if not request.recurso_ilimitado and (request.kg_disponivel or 0) <= 0:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="A quantidade de kg disponível deve ser maior que zero"
@@ -183,7 +183,8 @@ async def calcular_distribuicao_multiplas(
             )
 
         for distribuicao in request.distribuicoes:
-            if distribuicao.kg_disponivel <= 0:
+            # Producao a vontade nao informa material: kg_disponivel vem None.
+            if not distribuicao.recurso_ilimitado and (distribuicao.kg_disponivel or 0) <= 0:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail=f"A quantidade de kg disponível deve ser maior que zero para '{distribuicao.nome}'"
