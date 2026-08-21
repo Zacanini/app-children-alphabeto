@@ -21,6 +21,24 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.5.1',
+    date: '2026-08-20',
+    novidades: [],
+    correcoes: [
+      {
+        titulo: 'Erro ao calcular distribuição em produção à vontade',
+        resumo: 'Calcular uma distribuição com o tipo de produção "à vontade" falhava e não chegava a mostrar o resultado.',
+        detalhes: `
+A tela de Distribuição travava ao avançar da demanda para o resultado quando alguma cor estava marcada como **à vontade**, exibindo apenas uma mensagem de erro genérica.
+
+O motivo: nesse modo a metragem disponível não é informada, e uma verificação antiga do sistema ainda tentava conferir se esse valor era maior que zero — comparação impossível quando o campo simplesmente não existe.
+
+A verificação agora só é feita no modo **limitada**, onde a metragem é obrigatória de fato. O modo limitada continua exatamente como antes, inclusive recusando valores zerados ou negativos.
+`,
+      },
+    ],
+  },
+  {
     version: '1.5.0',
     date: '2026-08-17',
     novidades: [
