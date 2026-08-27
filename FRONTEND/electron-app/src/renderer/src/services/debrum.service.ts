@@ -10,7 +10,8 @@ interface SalvarDebrumPayload {
   tipo_debrum?: TipoDebrum
   altura_placa_m: number
   altura_placa_real_m?: number
-  largura_placa_m: number
+  /** No fio reto o comprimento a cortar e derivado pelo backend; pode ir nulo. */
+  largura_placa_m: number | null
   largura_vies_m: number
   comprimento_vies_peca_m: number
   total_pecas: number

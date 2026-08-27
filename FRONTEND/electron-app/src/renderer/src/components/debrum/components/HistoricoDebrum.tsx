@@ -30,11 +30,18 @@ const DISTRIBUICAO_OBSERVACAO_RE = /distribuicao #(\d+)/i
 const TIPO_BADGE: Record<string, { label: string; className: string }> = {
   aberto: { label: 'Aberto', className: 'debrum-badge-aberto' },
   ribana: { label: 'Ribana', className: 'debrum-badge-ribana' },
-  vies: { label: 'Viés', className: 'debrum-badge-vies' }
+  vies: { label: 'Viés', className: 'debrum-badge-vies' },
+  fio_reto: { label: 'Fio reto', className: 'debrum-badge-fio-reto' }
 }
 
+/** Tipos de cada domínio da tela; o modo Viés cobre enviesado e fio reto. */
+const TIPOS_POR_MODO = {
+  vies: ['vies', 'fio_reto'],
+  debrum: ['aberto', 'ribana']
+} as const
+
 interface HistoricoDebrumProps {
-  /** Modo da tela: 'debrum' (aberto+ribana) ou 'vies' (só viés). */
+  /** Modo da tela: 'debrum' (aberto+ribana) ou 'vies' (enviesado+fio reto). */
   modo: 'debrum' | 'vies'
   historico: DebrumRunResponse[]
   isLoading: boolean
@@ -161,8 +168,9 @@ export function HistoricoDebrum({
     const timer = setTimeout(() => {
       onBuscar({
         q: filtros.q.trim() || undefined,
-        // No modo Viés o tipo é fixo; no modo Debrum vale o select (aberto/ribana).
-        tipo_debrum: isVies ? 'vies' : filtros.tipoDebrum || undefined,
+        // Sem escolha no select, pede o domínio inteiro do modo (o backend
+        // aceita a lista); com escolha, pede só aquele tipo.
+        tipo_debrum: filtros.tipoDebrum || TIPOS_POR_MODO[isVies ? 'vies' : 'debrum'].join(','),
         data_inicio: filtros.dataInicio || undefined,
         data_fim: filtros.dataFim || undefined
       })
@@ -243,9 +251,11 @@ export function HistoricoDebrum({
     const sourceContext = filtros.sourceContext.trim()
 
     return historico.filter((item) => {
-      // Separação dos domínios: o modo Debrum nunca exibe viés e vice-versa
-      // (cobre o "Todos os tipos" e o item recém-salvo injetado no estado).
-      if (isVies !== (item.tipo_debrum === 'vies')) return false
+      // Separação dos domínios: o modo Debrum nunca exibe viés/fio reto e
+      // vice-versa (cobre o "Todos os tipos" e o item recém-salvo no estado).
+      const isDoDominioVies = (TIPOS_POR_MODO.vies as readonly string[]).includes(item.tipo_debrum)
+      if (isVies !== isDoDominioVies) return false
+      if (filtros.tipoDebrum && item.tipo_debrum !== filtros.tipoDebrum) return false
       if (!isNaN(riskCutId) && riskCutId > 0 && item.risk_cut_id !== riskCutId) return false
       if (
         !isNaN(distributionRunId) &&
@@ -339,20 +349,21 @@ export function HistoricoDebrum({
             />
           </div>
 
-          {!isVies && (
-            <div className="form-group">
-              <label htmlFor="debrum-hist-tipo">Tipo</label>
-              <select
-                id="debrum-hist-tipo"
-                value={filtros.tipoDebrum}
-                onChange={(event) => atualizarFiltro({ tipoDebrum: event.target.value })}
-              >
-                <option value="">Todos os tipos</option>
-                <option value="aberto">Aberto</option>
-                <option value="ribana">Ribana</option>
-              </select>
-            </div>
-          )}
+          <div className="form-group">
+            <label htmlFor="debrum-hist-tipo">Tipo</label>
+            <select
+              id="debrum-hist-tipo"
+              value={filtros.tipoDebrum}
+              onChange={(event) => atualizarFiltro({ tipoDebrum: event.target.value })}
+            >
+              <option value="">Todos os tipos</option>
+              {TIPOS_POR_MODO[isVies ? 'vies' : 'debrum'].map((tipo) => (
+                <option key={tipo} value={tipo}>
+                  {TIPO_BADGE[tipo].label}
+                </option>
+              ))}
+            </select>
+          </div>
 
           <div className="form-group">
             <label htmlFor="debrum-hist-data-inicio">De</label>
@@ -498,6 +509,7 @@ export function HistoricoDebrum({
                 const contexto = obterContextoVisual(item)
                 const origem = obterOrigemVisual(item.source_context)
                 const isRibana = item.tipo_debrum === 'ribana'
+                const isFioReto = item.tipo_debrum === 'fio_reto'
                 const gramaturaLinear = item.gramatura_linear_g_m ?? item.gramatura_vies_g_m2
                 const distributionRunId = obterDistributionRunId(item)
                 const aguardandoDistribuicao =
@@ -557,10 +569,17 @@ export function HistoricoDebrum({
                     </td>
                     <td>
                       <div className="debrum-history-cell-stack">
-                        <strong>Viés {formatarMetro(item.largura_vies_m, 3)} m</strong>
-                        <span>Peça {formatarMetro(item.comprimento_vies_peca_m, 2)} m</span>
+                        <strong>
+                          {isFioReto ? 'Tira' : 'Viés'} {formatarMetro(item.largura_vies_m, 3)} m
+                        </strong>
+                        <span>
+                          {isFioReto ? 'Comprimento' : 'Peça'}{' '}
+                          {formatarMetro(item.comprimento_vies_peca_m, 2)} m
+                        </span>
                         <small>
-                          {item.tipo_debrum === 'vies'
+                          {isFioReto
+                            ? `Tecido ${formatarMetro(item.altura_placa_m, 2)} m de largura`
+                            : item.tipo_debrum === 'vies'
                             ? `Placa ${formatarMetro(item.altura_placa_m, 2)} m`
                             : `Placa ${formatarMetro(item.altura_placa_m, 2)} m op. / ${formatarMetro(item.altura_placa_real_m, 2)} m consumo`}
                         </small>
@@ -577,8 +596,17 @@ export function HistoricoDebrum({
                         ) : (
                           <>
                             <strong>{formatarNumero(totalPecas ?? 0)} peças</strong>
-                            <span>{(placasNecessarias ?? 0).toFixed(2)} placas exatas</span>
-                            <small>{placasParaConsumo} placas para consumo</small>
+                            {isFioReto ? (
+                              <>
+                                <span>{item.pecas_por_tira ?? 0} fileiras</span>
+                                <small>corte contínuo, sem placas</small>
+                              </>
+                            ) : (
+                              <>
+                                <span>{(placasNecessarias ?? 0).toFixed(2)} placas exatas</span>
+                                <small>{placasParaConsumo} placas para consumo</small>
+                              </>
+                            )}
                           </>
                         )}
                       </div>
@@ -610,9 +638,13 @@ export function HistoricoDebrum({
                             ? `${item.tiras_por_placa} tiras`
                             : `${item.tiras_por_placa} × ${item.pecas_por_tira}`}
                         </strong>
-                        <span>{item.pecas_por_placa} peças por placa</span>
+                        <span>
+                          {isFioReto
+                            ? `${item.pecas_por_placa} tiras no total`
+                            : `${item.pecas_por_placa} peças por placa`}
+                        </span>
                         <small>
-                          {item.tipo_debrum === 'vies'
+                          {item.tipo_debrum === 'vies' || isFioReto
                             ? demandaPendente || item.metragem_total_vies_m === null
                               ? 'Metragem pendente'
                               : `${formatarNumero(item.metragem_total_vies_m, 2)} m total | ${formatarNumero(item.metragem_por_peca_vies_m ?? 0, 4)} m/peça`

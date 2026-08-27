@@ -369,6 +369,137 @@ class TestDebrumVies:
         assert resultado["metragem_por_peca_vies_m"] == pytest.approx(0.0190, abs=1e-4)
 
 
+def _fio_reto(total_pecas, largura_tecido_m=1.60, largura_tira_m=0.032, comprimento_tira_m=0.50, **extra):
+    """Entrada canônica do Fio Reto (exemplo da folha: 1,60 / 3,2 cm / 0,50 m)."""
+    return DebrumRunCreate(
+        tipo_debrum="fio_reto",
+        altura_placa_m=largura_tecido_m,
+        largura_vies_m=largura_tira_m,
+        comprimento_vies_peca_m=comprimento_tira_m,
+        total_pecas=total_pecas,
+        **extra,
+    )
+
+
+class TestFioReto:
+    """Fio Reto: divisor é a largura do tecido e o comprimento vem da demanda."""
+
+    def test_reproduz_o_exemplo_da_folha(self):
+        """1,60 / 0,032 = 50 tiras por fileira; 150 peças fecham 3 fileiras."""
+        resultado = calcular_debrum(_fio_reto(150))
+
+        assert resultado["tipo_debrum"] == "fio_reto"
+        assert resultado["tiras_por_placa"] == 50            # tiras por fileira
+        assert resultado["pecas_por_tira"] == 3              # fileiras
+        assert resultado["pecas_por_placa"] == 150           # total de tiras
+        # 3 x 0,50 = 1,50 de comprimento util + 0,10 de margem
+        assert resultado["largura_placa_m"] == pytest.approx(1.60)
+        assert resultado["metragem_total_vies_m"] == pytest.approx(1.60)
+        assert resultado["metragem_por_peca_vies_m"] == pytest.approx(0.01)
+
+    def test_lote_que_nao_fecha_fileira_arredonda_para_cima(self):
+        """140 peças ainda ocupam 3 fileiras e produzem 150 tiras."""
+        resultado = calcular_debrum(_fio_reto(140))
+
+        assert resultado["pecas_por_tira"] == 3
+        assert resultado["pecas_por_placa"] == 150
+        assert resultado["pecas_produzidas_sugeridas"] == 150
+        assert resultado["largura_placa_m"] == pytest.approx(1.60)
+
+    def test_lote_menor_que_uma_fileira_usa_uma_fileira(self):
+        resultado = calcular_debrum(_fio_reto(20))
+
+        assert resultado["pecas_por_tira"] == 1
+        assert resultado["pecas_por_placa"] == 50
+        # 1 x 0,50 + 0,10
+        assert resultado["largura_placa_m"] == pytest.approx(0.60)
+        assert resultado["metragem_total_vies_m"] == pytest.approx(0.60)
+
+    def test_nao_calcula_peso_mesmo_com_gramatura_informada(self):
+        resultado = calcular_debrum(_fio_reto(150, gramatura_linear_g_m=300))
+
+        assert resultado["gramatura_linear_g_m"] is None
+        assert resultado["peso_placa_real_g"] is None
+        assert resultado["peso_unitario_tecnico_g"] is None
+        assert resultado["peso_total_placas_g"] is None
+        assert resultado["gramatura_por_peca_g"] is None
+        # Coluna NOT NULL: recebe a propria largura do tecido informada.
+        assert resultado["altura_placa_real_m"] == pytest.approx(1.60)
+
+    def test_regra_da_meia_placa_nao_interfere(self):
+        """O corte é uma peça contínua: sempre 1 placa, sem meia placa."""
+        for total in (20, 140, 150, 999):
+            resultado = calcular_debrum(_fio_reto(total))
+            assert resultado["placas_necessarias"] == 1.0
+            assert resultado["placas_para_consumo"] == 1.0
+            assert resultado["pecas_produzidas_exatas"] == resultado["pecas_por_placa"]
+
+    def test_metragem_por_peca_e_tecnica_e_independe_do_lote(self):
+        """Mesmo corte, lotes diferentes: o valor unitário não muda."""
+        pequeno = calcular_debrum(_fio_reto(20))
+        grande = calcular_debrum(_fio_reto(1000))
+
+        assert pequeno["metragem_por_peca_vies_m"] == grande["metragem_por_peca_vies_m"]
+
+    def test_metragem_por_peca_fecha_com_o_comprimento_util(self):
+        """total_tiras x metragem_por_peca = comprimento util (sem a margem)."""
+        resultado = calcular_debrum(_fio_reto(150))
+
+        comprimento_util = resultado["largura_placa_m"] - 0.10
+        assert resultado["pecas_por_placa"] * resultado["metragem_por_peca_vies_m"] == pytest.approx(
+            comprimento_util
+        )
+
+    def test_largura_placa_e_ignorada_quando_enviada(self):
+        """O comprimento é sempre derivado, nunca aceito do cliente."""
+        dados = _fio_reto(150)
+        dados.largura_placa_m = 99.0
+
+        resultado = calcular_debrum(dados)
+
+        assert resultado["largura_placa_m"] == pytest.approx(1.60)
+
+    def test_exige_total_de_pecas(self):
+        dados = _fio_reto(None)
+
+        with pytest.raises(ValueError, match="Total de peças"):
+            calcular_debrum(dados)
+
+    def test_tira_mais_larga_que_o_tecido_gera_erro(self):
+        dados = _fio_reto(150, largura_tecido_m=0.02, largura_tira_m=0.032)
+
+        with pytest.raises(ValueError, match="nenhuma peça cabe"):
+            calcular_debrum(dados)
+
+
+class TestLarguraPlacaObrigatoria:
+    """Só o Fio Reto deriva o comprimento; os outros tipos continuam exigindo."""
+
+    @pytest.mark.parametrize("tipo", ["aberto", "ribana", "vies"])
+    def test_tipos_com_placa_exigem_largura(self, tipo):
+        dados = DebrumRunCreate(
+            tipo_debrum=tipo,
+            altura_placa_m=1.15,
+            largura_vies_m=0.032,
+            comprimento_vies_peca_m=0.50,
+            total_pecas=600,
+        )
+
+        with pytest.raises(ValueError, match="placa deve ser informado"):
+            calcular_debrum(dados)
+
+    def test_tipos_com_placa_devolvem_a_largura_informada(self):
+        dados = DebrumRunCreate(
+            altura_placa_m=1.15,
+            largura_placa_m=1.65,
+            largura_vies_m=0.032,
+            comprimento_vies_peca_m=0.50,
+            total_pecas=600,
+        )
+
+        assert calcular_debrum(dados)["largura_placa_m"] == pytest.approx(1.65)
+
+
 class TestDespachoTipoDebrum:
     """O despacho por tipo rejeita valores desconhecidos (sem fallback mudo)."""
 

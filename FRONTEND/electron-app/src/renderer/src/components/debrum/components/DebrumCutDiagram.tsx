@@ -24,6 +24,9 @@ export function DebrumCutDiagram({ item }: DebrumCutDiagramProps): React.JSX.Ele
   // Ribana (tubular) não tem peças por tira; o diagrama mostra apenas as tiras,
   // sem a subdivisão vertical por peça. `pecas_por_tira` vem null nesse caso.
   const isRibana = item.tipo_debrum === 'ribana'
+  // Fio reto: a geometria é a mesma (faixas × divisões), muda só o vocabulário —
+  // as faixas são as tiras na largura do tecido e as divisões são as fileiras.
+  const isFioReto = item.tipo_debrum === 'fio_reto'
   const pecasPorTira = item.pecas_por_tira ?? 0
   const tirasRenderizadas = Math.min(item.tiras_por_placa, 40)
   const pecasRenderizadas = isRibana ? 0 : Math.min(pecasPorTira, 12)
@@ -57,7 +60,9 @@ export function DebrumCutDiagram({ item }: DebrumCutDiagramProps): React.JSX.Ele
           <title>
             {isRibana
               ? `Diagrama técnico do corte: ${item.tiras_por_placa} tiras por placa (ribana tubular)`
-              : `Diagrama técnico do corte${item.tipo_debrum === 'vies' ? ' enviesado' : ''}: ${item.tiras_por_placa} tiras por placa e ${pecasPorTira} peças por tira`}
+              : isFioReto
+                ? `Diagrama técnico do corte no fio reto: ${item.tiras_por_placa} tiras na largura do tecido e ${pecasPorTira} fileiras no comprimento`
+                : `Diagrama técnico do corte${item.tipo_debrum === 'vies' ? ' enviesado' : ''}: ${item.tiras_por_placa} tiras por placa e ${pecasPorTira} peças por tira`}
           </title>
           <defs>
             <marker
@@ -89,7 +94,8 @@ export function DebrumCutDiagram({ item }: DebrumCutDiagramProps): React.JSX.Ele
             y={linhaCotaHorizontalY + 8}
             textAnchor="middle"
           >
-            Largura da placa {formatarMetro(item.largura_placa_m, 2)}
+            {isFioReto ? 'Comprimento a cortar' : 'Largura da placa'}{' '}
+            {formatarMetro(item.largura_placa_m, 2)}
           </text>
 
           <line className="debrum-cut-extension" x1={placaX} y1={placaY} x2={linhaCotaVerticalX + 3} y2={placaY} />
@@ -110,7 +116,8 @@ export function DebrumCutDiagram({ item }: DebrumCutDiagramProps): React.JSX.Ele
             textAnchor="middle"
             transform={`rotate(-90 ${linhaCotaVerticalX - 6} ${placaY + alturaPlaca / 2})`}
           >
-            Altura da placa {formatarMetro(item.altura_placa_m, 2)}
+            {isFioReto ? 'Largura do tecido' : 'Altura da placa'}{' '}
+            {formatarMetro(item.altura_placa_m, 2)}
           </text>
 
           {!isRibana && (
@@ -132,7 +139,7 @@ export function DebrumCutDiagram({ item }: DebrumCutDiagramProps): React.JSX.Ele
                 y={linhaCotaPecaY - 3}
                 textAnchor="middle"
               >
-                Peça {formatarMetro(item.comprimento_vies_peca_m, 2)}
+                {isFioReto ? 'Tira' : 'Peça'} {formatarMetro(item.comprimento_vies_peca_m, 2)}
               </text>
             </>
           )}
@@ -155,7 +162,7 @@ export function DebrumCutDiagram({ item }: DebrumCutDiagramProps): React.JSX.Ele
             textAnchor="middle"
             transform={`rotate(-90 ${linhaCotaViesX + 6} ${placaY + alturaTira / 2})`}
           >
-            Viés {formatarMetro(item.largura_vies_m, 3)}
+            {isFioReto ? 'Tira' : 'Viés'} {formatarMetro(item.largura_vies_m, 3)}
           </text>
 
           <rect className="debrum-cut-plate" x={placaX} y={placaY} width={larguraPlaca} height={alturaPlaca} rx="2.4" />
@@ -214,13 +221,25 @@ export function DebrumCutDiagram({ item }: DebrumCutDiagramProps): React.JSX.Ele
       </div>
 
       <figcaption className="debrum-cut-caption">
-        <span>{item.tiras_por_placa} tiras no total</span>
-        {!isRibana && <span>{pecasPorTira} peças por tira</span>}
-        <span>{item.pecas_por_placa} peças por placa</span>
+        <span>
+          {item.tiras_por_placa} tiras {isFioReto ? 'por fileira' : 'no total'}
+        </span>
+        {!isRibana && (
+          <span>
+            {pecasPorTira} {isFioReto ? 'fileiras' : 'peças por tira'}
+          </span>
+        )}
+        <span>
+          {isFioReto
+            ? `${item.pecas_por_placa} tiras no total`
+            : `${item.pecas_por_placa} peças por placa`}
+        </span>
         <span>
           {isRibana
             ? 'Ribana tubular: tiras sem subdivisão por peça'
-            : 'Primeira tira e primeira peça destacam as cotas técnicas'}
+            : isFioReto
+              ? 'Primeira tira e primeira fileira destacam as cotas técnicas'
+              : 'Primeira tira e primeira peça destacam as cotas técnicas'}
         </span>
       </figcaption>
 
@@ -231,7 +250,9 @@ export function DebrumCutDiagram({ item }: DebrumCutDiagramProps): React.JSX.Ele
       )}
 
       <p className="debrum-cut-legend">
-        As cotas externas mostram as medidas reais da placa, do viés e do comprimento por peça; o retângulo interno mostra a ocupação proporcional do corte.
+        {isFioReto
+          ? 'As cotas externas mostram a largura do tecido, a largura da tira e o comprimento de cada tira; a margem de segurança de 0,10 m está incluída no comprimento a cortar.'
+          : 'As cotas externas mostram as medidas reais da placa, do viés e do comprimento por peça; o retângulo interno mostra a ocupação proporcional do corte.'}
       </p>
     </figure>
   )

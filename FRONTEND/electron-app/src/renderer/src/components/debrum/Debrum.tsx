@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { useDebrumCalculo } from './hooks/useDebrumCalculo'
+import { ALTURA_PLACA_PADRAO_M, useDebrumCalculo } from './hooks/useDebrumCalculo'
 import { FormCalculo } from './components/FormCalculo'
 import { HistoricoDebrum } from './components/HistoricoDebrum'
 import '../../styles/components/Debrum.css'
@@ -49,12 +49,19 @@ export function Debrum(): React.JSX.Element {
   const trocarModo = (novoModo: DebrumModo): void => {
     if (novoModo === modo) return
     setModo(novoModo)
-    setInput({ tipoDebrum: novoModo === 'vies' ? 'vies' : 'aberto' })
+    // Cada modo entra pelo seu tipo padrao. A altura volta para 1,15 m porque
+    // so o fio reto usa esse campo como largura do tecido — sair dele com
+    // 1,60 m deixaria o campo (travado nos demais tipos) mostrando lixo.
+    setInput({
+      tipoDebrum: novoModo === 'vies' ? 'vies' : 'aberto',
+      alturaPlacaM: ALTURA_PLACA_PADRAO_M
+    })
   }
 
   useEffect(() => {
     if (activeTab === 'historico') {
-      carregarHistorico(modo === 'vies' ? { tipo_debrum: 'vies' } : undefined)
+      // O domínio Viés cobre os dois tipos de corte; o backend aceita a lista.
+      carregarHistorico(modo === 'vies' ? { tipo_debrum: 'vies,fio_reto' } : undefined)
     }
   }, [activeTab, modo, carregarHistorico])
 
@@ -64,7 +71,7 @@ export function Debrum(): React.JSX.Element {
         <div className="header-content">
           <h1>Debrum / Viés</h1>
           <p className="subtitle">
-            Calcule placas, consumo e peso técnico do viés.
+            Calcule placas, consumo e peso técnico do debrum, do viés e do fio reto.
           </p>
         </div>
       </div>

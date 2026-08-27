@@ -21,6 +21,64 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.6.0',
+    date: '2026-08-26',
+    novidades: [
+      {
+        titulo: 'Fio reto no módulo Viés',
+        resumo:
+          'Novo tipo de corte na aba Viés: em vez da placa de 1,15 m, o cálculo parte da largura do tecido e diz quanto cortar para atender o pedido.',
+        detalhes: `
+Na aba **Viés** há agora um seletor **Enviesado / Fio reto**. O enviesado continua exatamente como sempre foi; o fio reto é a conta que a produção já fazia no papel e que o sistema não cobria.
+
+A diferença está no ponto de partida. No enviesado o divisor é a altura fixa da placa (1,15 m). No fio reto o divisor é a **largura do tecido**, que você informa — ela varia de rolo para rolo:
+
+\`\`\`
+tiras por fileira = largura do tecido ÷ largura da tira
+                  = 1,60 ÷ 0,032 = 50 tiras
+\`\`\`
+
+Essas 50 tiras ficam lado a lado ocupando toda a largura do tecido. Cada uma tem o comprimento que você definir — 0,50 m, por exemplo. Para produzir mais do que 50 peças, o corte ganha fileiras:
+
+\`\`\`
+fileiras          = total de peças ÷ tiras por fileira
+                  = 150 ÷ 50 = 3 fileiras
+comprimento útil  = 3 × 0,50 = 1,50 m
+comprimento a cortar = 1,50 + 0,10 = 1,60 m
+\`\`\`
+
+Os 10 cm somados no final são **margem de segurança**: eles não viram tiras, servem para que um pequeno erro de alinhamento ou de entrada na máquina não custe uma fileira inteira. Por isso a margem entra só no total, nunca no consumo por peça.
+
+| | Enviesado | Fio reto |
+| --- | --- | --- |
+| Divisor das tiras | altura da placa, fixa em 1,15 m | largura do tecido, informada |
+| Comprimento | você informa | calculado a partir do pedido |
+| Resultado principal | placas para consumo | comprimento a cortar |
+
+O que o sistema entrega no fim é o **comprimento a cortar** e o consumo de tecido por peça (no exemplo, 0,50 ÷ 50 = 0,01 m por peça). Esse valor por peça é técnico: depende só da configuração do corte, não do tamanho do lote.
+
+Quando o comprimento passa de 10 m, a tela avisa que a peça de tecido fica difícil de manusear na mesa — é só um aviso, o cálculo continua válido.
+
+Os cálculos de fio reto ficam salvos no mesmo histórico do viés, com etiqueta própria e filtro por tipo. O diagrama técnico mostra as tiras na largura do tecido e as fileiras no comprimento.
+`,
+      },
+    ],
+    correcoes: [
+      {
+        titulo: 'Metragem do viés não era gravada ao salvar',
+        resumo:
+          'Um viés salvo pela tela de cálculo ficava sem a metragem no histórico, mostrando apenas traços até que outro cálculo fosse feito.',
+        detalhes: `
+Ao salvar um viés pela aba **Calcular**, a metragem total e a metragem por peça apareciam corretamente no painel de resultado, mas chegavam vazias ao histórico.
+
+O motivo: no momento de gravar, esses dois valores não estavam sendo copiados junto com o restante do cálculo. Eles só eram preenchidos mais tarde, quando uma correção automática do sistema passava pelos registros antigos — o que podia levar até o próximo cálculo salvo.
+
+Agora a metragem é gravada junto com o cálculo, e o histórico já mostra os valores certos assim que o registro aparece na lista. Registros antigos continuam sendo corrigidos automaticamente, como já acontecia.
+`,
+      },
+    ],
+  },
+  {
     version: '1.5.1',
     date: '2026-08-20',
     novidades: [],

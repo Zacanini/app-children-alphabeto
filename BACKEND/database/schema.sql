@@ -110,18 +110,18 @@ CREATE TABLE IF NOT EXISTS risk_cut_debrum (
 -- Historico de calculos de Debrum/Vies (modo independente e integrado)
 CREATE TABLE IF NOT EXISTS debrum_run (
     id                      INTEGER PRIMARY KEY AUTOINCREMENT,
-    tipo_debrum             TEXT NOT NULL DEFAULT 'aberto', -- 'aberto' (tecido aberto), 'ribana' (tubular) ou 'vies' (corte enviesado; largura_placa_m = comprimento da placa enviesada, sem peso)
-    altura_placa_m          REAL NOT NULL,
+    tipo_debrum             TEXT NOT NULL DEFAULT 'aberto', -- 'aberto' (tecido aberto), 'ribana' (tubular), 'vies' (corte enviesado; largura_placa_m = comprimento da placa enviesada, sem peso) ou 'fio_reto' (tiras no sentido do fio, sem peso)
+    altura_placa_m          REAL NOT NULL,     -- Fio Reto: LARGURA TOTAL DO TECIDO (ex: 1.60), divisor das tiras
     altura_placa_real_m     REAL NOT NULL DEFAULT 1.35,
-    largura_placa_m         REAL NOT NULL,
-    largura_vies_m          REAL NOT NULL,
-    comprimento_vies_peca_m REAL NOT NULL,
+    largura_placa_m         REAL NOT NULL,     -- Fio Reto: comprimento a cortar, DERIVADO (fileiras * comprimento da tira + 0.10)
+    largura_vies_m          REAL NOT NULL,     -- Fio Reto: largura da tira
+    comprimento_vies_peca_m REAL NOT NULL,     -- Fio Reto: comprimento da tira
     total_pecas             INTEGER,
     gramatura_linear_g_m    REAL,
     gramatura_vies_g_m2     REAL,
-    tiras_por_placa         INTEGER NOT NULL,
-    pecas_por_tira          INTEGER,                  -- NULL em Ribana (sem peças por tira)
-    pecas_por_placa         INTEGER NOT NULL,
+    tiras_por_placa         INTEGER NOT NULL,         -- Fio Reto: tiras por fileira
+    pecas_por_tira          INTEGER,                  -- NULL em Ribana (sem peças por tira); Fio Reto: numero de fileiras
+    pecas_por_placa         INTEGER NOT NULL,         -- Fio Reto: total de tiras
     placas_necessarias      REAL,
     placas_para_consumo     INTEGER,
     pecas_produzidas_exatas REAL,
@@ -130,8 +130,8 @@ CREATE TABLE IF NOT EXISTS debrum_run (
     peso_unitario_tecnico_g REAL,
     peso_total_placas_g     REAL,
     gramatura_por_peca_g    REAL,
-    metragem_total_vies_m   REAL,      -- Viés: placas_para_consumo * 2 + 3 (metros)
-    metragem_por_peca_vies_m REAL,     -- Viés: metragem_total_vies_m / total_pecas
+    metragem_total_vies_m   REAL,      -- Viés: placas_para_consumo * 2 + 3 (metros). Fio Reto: o proprio largura_placa_m
+    metragem_por_peca_vies_m REAL,     -- valor TECNICO, independe do lote. Viés: 2 / pecas_por_placa. Fio Reto: comprimento da tira / tiras_por_placa
     risk_cut_id             INTEGER,
     distribution_run_id     INTEGER,
     source_context          TEXT,

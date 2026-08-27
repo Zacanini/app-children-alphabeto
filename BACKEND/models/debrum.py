@@ -11,9 +11,18 @@ class DebrumRunCreate(BaseModel):
 
     tipo_debrum: str = Field(
         default="aberto",
-        description="Tipo de debrum: 'aberto' (tecido aberto) ou 'ribana' (tubular sem costura)"
+        description=(
+            "Tipo de corte: 'aberto' (tecido aberto), 'ribana' (tubular sem costura), "
+            "'vies' (enviesado a 45 graus) ou 'fio_reto' (tiras no sentido do fio)"
+        )
     )
-    altura_placa_m: float = Field(..., gt=0, description="Altura da placa em metros")
+    altura_placa_m: float = Field(
+        ..., gt=0,
+        description=(
+            "Altura da placa em metros. No Fio Reto este campo carrega a "
+            "LARGURA TOTAL DO TECIDO (ex: 1.60), que e o divisor das tiras."
+        )
+    )
     altura_placa_real_m: Optional[float] = Field(
         default=None,
         gt=0,
@@ -23,7 +32,14 @@ class DebrumRunCreate(BaseModel):
             "(1.35 aberto / 1.30 ribana)."
         )
     )
-    largura_placa_m: float = Field(..., gt=0, description="Largura da placa em metros")
+    largura_placa_m: Optional[float] = Field(
+        default=None, gt=0,
+        description=(
+            "Largura da placa em metros (no Vies, o comprimento da placa enviesada). "
+            "Obrigatorio para 'aberto'/'ribana'/'vies'; no Fio Reto e DERIVADO pelo "
+            "servico (fileiras x comprimento da tira + margem) e pode ser omitido."
+        )
+    )
     largura_vies_m: float = Field(..., gt=0, description="Largura do viés em metros")
     comprimento_vies_peca_m: float = Field(..., gt=0, description="Comprimento de viés por peça em metros")
     total_pecas: Optional[int] = Field(default=None, gt=0, description="Total de peças a produzir")
@@ -71,10 +87,18 @@ class DebrumRunCreate(BaseModel):
     peso_total_placas_g: Optional[float] = Field(default=None)
     gramatura_por_peca_g: Optional[float] = Field(default=None)
     metragem_total_vies_m: Optional[float] = Field(
-        default=None, description="Metragem total consumida (apenas Viés): placas_para_consumo * 2 + 3"
+        default=None,
+        description=(
+            "Metragem total consumida. Viés: placas_para_consumo * 2 + 3. "
+            "Fio Reto: o próprio comprimento a cortar (já com a margem de 0,10)."
+        )
     )
     metragem_por_peca_vies_m: Optional[float] = Field(
-        default=None, description="Metragem rateada por peça (apenas Viés)"
+        default=None,
+        description=(
+            "Metragem técnica por peça (Viés e Fio Reto). Viés: 2 / pecas_por_placa. "
+            "Fio Reto: comprimento da tira / tiras por fileira."
+        )
     )
 
 
@@ -85,6 +109,7 @@ class DebrumRunResponse(BaseModel):
     tipo_debrum: str = "aberto"
     altura_placa_m: float
     altura_placa_real_m: float
+    # No Fio Reto: comprimento a cortar, derivado da demanda pelo serviço.
     largura_placa_m: float
     largura_vies_m: float
     comprimento_vies_peca_m: float

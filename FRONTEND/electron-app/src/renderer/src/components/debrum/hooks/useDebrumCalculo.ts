@@ -17,13 +17,18 @@ import type {
 } from '../../../types/distribuicao.types'
 import { quebrarNomeRisco } from '../../distribuicao/utils'
 
-const ALTURA_PLACA_PADRAO_M = '1.15'
+export const ALTURA_PLACA_PADRAO_M = '1.15'
 const ALTURA_PLACA_REAL_CONSUMO_M = 1.35 // Aberto
 const ALTURA_PLACA_REAL_CONSUMO_RIBANA_M = 1.30 // Ribana
 const DIVISAO_OPERACIONAL_TOLERANCIA = 1e-9
 // Validado com Felipe/Alphabeto: metragem_total_m = placas_para_consumo × 2 + 3.
 const METRAGEM_VIES_POR_PLACA_M = 2
 const METRAGEM_VIES_MARGEM_FIXA_M = 3
+// Fio reto: margem somada ao comprimento a cortar (absorve erro de corte sem
+// perder uma fileira). Não produz tiras, então fica fora do valor por peça.
+export const FIO_RETO_MARGEM_SEGURANCA_M = 0.1
+/** Largura de tecido mais comum; ponto de partida editável no fio reto. */
+export const LARGURA_TECIDO_PADRAO_M = '1.60'
 
 const resolverAlturaRealConsumoPadrao = (tipoDebrum: string): number =>
   tipoDebrum === 'ribana' ? ALTURA_PLACA_REAL_CONSUMO_RIBANA_M : ALTURA_PLACA_REAL_CONSUMO_M
@@ -189,6 +194,63 @@ function calcularLocal(input: DebrumInput): DebrumResultado | null {
 
   const isRibana = input.tipoDebrum === 'ribana'
   const isVies = input.tipoDebrum === 'vies'
+  const isFioReto = input.tipoDebrum === 'fio_reto'
+
+  // Fio reto inverte a premissa dos outros tipos: o divisor é a largura do
+  // tecido (`altura`) e o comprimento a cortar não é entrada — sai da demanda.
+  //   tiras/fileira = floor(largura_tecido / largura_tira)   1,60/0,032 = 50
+  //   fileiras      = ceil(total / tiras_por_fileira)        ceil(150/50) = 3
+  //   comprimento   = fileiras × comprimento_tira + 0,10     1,50 + 0,10
+  if (isFioReto) {
+    const tirasPorFileira =
+      larguraVies !== null && larguraVies > 0
+        ? floorDivisaoOperacional(altura, larguraVies)
+        : null
+    const fileiras =
+      tirasPorFileira !== null && tirasPorFileira > 0 && totalPecas !== null
+        ? Math.ceil(totalPecas / tirasPorFileira)
+        : null
+    const totalTiras =
+      tirasPorFileira !== null && tirasPorFileira > 0 && fileiras !== null
+        ? tirasPorFileira * fileiras
+        : null
+    const comprimentoUtilM =
+      fileiras !== null && comprVies !== null && comprVies > 0
+        ? arredondarOperacional(fileiras * comprVies)
+        : null
+    const comprimentoPlacaM =
+      comprimentoUtilM !== null
+        ? arredondarOperacional(comprimentoUtilM + FIO_RETO_MARGEM_SEGURANCA_M)
+        : null
+    // Valor técnico: quanto de tecido cada peça consome no comprimento.
+    // Não depende do lote e não inclui a margem de segurança.
+    const metragemPorPecaFioRetoM =
+      comprVies !== null && comprVies > 0 && tirasPorFileira !== null && tirasPorFileira > 0
+        ? Number((comprVies / tirasPorFileira).toFixed(4))
+        : null
+
+    return {
+      tipoDebrum: input.tipoDebrum,
+      alturaPlacaRealM: altura,
+      tirasPorPlaca: tirasPorFileira,
+      pecasPorTira: fileiras,
+      pecasPorPlaca: totalTiras,
+      // Corte contínuo: uma peça de tecido só, sem regra da meia placa.
+      placasNecessarias: totalTiras !== null ? 1 : null,
+      placasParaConsumo: totalTiras !== null ? 1 : null,
+      pecasProduzidasExatas: totalTiras,
+      pecasProduzidasSugeridas: totalTiras,
+      gramaturaLinearGM: null,
+      pesoPlacaRealG: null,
+      pesoUnitarioTecnicoG: null,
+      pesoTotalPlacasG: null,
+      gramaturaPorPecaG: null,
+      metragemTotalM: comprimentoPlacaM,
+      metragemPorPecaM: metragemPorPecaFioRetoM,
+      comprimentoUtilM,
+      comprimentoPlacaM,
+    }
+  }
 
   // Ribana (tubular sem costura): tiras com floor, sem peças por tira, produto truncado.
   // Aberto e Viés: floor em cada fator (corte discreto de tiras e peças).
@@ -267,6 +329,8 @@ function calcularLocal(input: DebrumInput): DebrumResultado | null {
     gramaturaPorPecaG,
     metragemTotalM,
     metragemPorPecaM,
+    comprimentoUtilM: null,
+    comprimentoPlacaM: null,
   }
 }
 
@@ -550,9 +614,12 @@ export function useDebrumCalculo(): UseDebrumCalculoReturn {
       const riskCutId = parseInt(input.riskCutId, 10)
       const distributionRunId = parseInt(input.distributionRunId, 10)
 
+      const isFioReto = input.tipoDebrum === 'fio_reto'
+
       if (
         alturaPlaca === null || alturaPlaca <= 0 ||
-        larguraPlaca === null || larguraPlaca <= 0 ||
+        // No fio reto o comprimento é derivado pelo backend, não é campo do form.
+        (!isFioReto && (larguraPlaca === null || larguraPlaca <= 0)) ||
         larguraVies === null || larguraVies <= 0 ||
         comprimentoViesPeca === null || comprimentoViesPeca <= 0 ||
         totalPecas === null
@@ -563,17 +630,21 @@ export function useDebrumCalculo(): UseDebrumCalculoReturn {
       }
 
       const isVies = input.tipoDebrum === 'vies'
+      const semPeso = isVies || isFioReto
       const saved = await debrumService.salvar({
         tipo_debrum: input.tipoDebrum,
+        // Fio reto: este campo carrega a largura do tecido.
         altura_placa_m: alturaPlaca,
-        // Viés não tem altura real de consumo: grava a própria altura operacional.
-        altura_placa_real_m: isVies ? alturaPlaca : resolverAlturaRealConsumoPadrao(input.tipoDebrum),
-        largura_placa_m: larguraPlaca,
+        // Viés e fio reto não têm altura real de consumo: grava a própria
+        // altura/largura operacional informada.
+        altura_placa_real_m: semPeso ? alturaPlaca : resolverAlturaRealConsumoPadrao(input.tipoDebrum),
+        // Derivado no fio reto — o backend recalcula e sobrescreve de qualquer forma.
+        largura_placa_m: isFioReto ? resultado.comprimentoPlacaM : larguraPlaca,
         largura_vies_m: larguraVies,
         comprimento_vies_peca_m: comprimentoViesPeca,
         total_pecas: totalPecas,
-        gramatura_linear_g_m: isVies ? null : gramaturaLinear,
-        gramatura_vies_g_m2: isVies ? null : gramaturaLinear,
+        gramatura_linear_g_m: semPeso ? null : gramaturaLinear,
+        gramatura_vies_g_m2: semPeso ? null : gramaturaLinear,
         risk_cut_id: !isNaN(riskCutId) && riskCutId > 0 ? riskCutId : null,
         distribution_run_id:
           !isNaN(distributionRunId) && distributionRunId > 0 ? distributionRunId : null,
@@ -581,8 +652,13 @@ export function useDebrumCalculo(): UseDebrumCalculoReturn {
       })
       setHistorico(prev => [saved, ...prev])
       void carregarOpcoesVinculo()
-      // Preserva o modo ativo: salvar em Viés não deve reverter o form p/ aberto.
-      setInputState({ ...EMPTY_INPUT, tipoDebrum: isVies ? 'vies' : 'aberto' })
+      // Preserva o tipo ativo: salvar em Viés ou fio reto não deve reverter o
+      // form para aberto — e o fio reto mantém a largura de tecido informada.
+      setInputState({
+        ...EMPTY_INPUT,
+        tipoDebrum: semPeso ? input.tipoDebrum : 'aberto',
+        alturaPlacaM: isFioReto ? input.alturaPlacaM : ALTURA_PLACA_PADRAO_M,
+      })
       setResultado(null)
       setRiscoSelecionado(null)
       setDistribuicaoSelecionada(null)

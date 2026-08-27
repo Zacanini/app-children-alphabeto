@@ -88,6 +88,38 @@
   box-shadow: 0 8px 18px rgba(255, 138, 101, 0.22);
 }
 
+/* Toggle secundario (Enviesado | Fio reto) dentro do card de parametros.
+   Reusa o pill laranja `.debrum-mode-tab` acima, so em tamanho compacto: e um
+   controle dentro do card, nao uma aba de navegacao. */
+.debrum-submode-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-bottom: 0.9rem;
+}
+
+.debrum-submode-label {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.debrum-submode-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.debrum-mode-tab-sm {
+  padding: 0.32rem 0.85rem;
+  font-size: 0.8rem;
+  border-radius: 999px;
+}
+
+.debrum-mode-tab-sm.active {
+  box-shadow: 0 4px 10px rgba(255, 138, 101, 0.24);
+}
+
 .debrum-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -336,6 +368,14 @@
   margin-bottom: 0;
   font-size: 0.82rem;
   font-weight: 600;
+}
+
+/* Aviso operacional que nao impede o calculo (ex: placa longa demais). */
+.debrum-inline-status-warning {
+  background: rgba(245, 158, 11, 0.14);
+  color: #b45309;
+  border-color: rgba(245, 158, 11, 0.24);
+  margin-top: 0.6rem;
 }
 
 .debrum-container .form-group {
@@ -985,6 +1025,12 @@
   background: rgba(244, 114, 182, 0.14);
   color: #be185d;
   border-color: rgba(244, 114, 182, 0.26);
+}
+
+.debrum-badge-fio-reto {
+  background: rgba(251, 146, 60, 0.14);
+  color: #c2410c;
+  border-color: rgba(251, 146, 60, 0.26);
 }
 
 .debrum-badge-obs {
@@ -1672,6 +1718,18 @@
   background: rgba(244, 114, 182, 0.16);
   border-color: rgba(249, 168, 212, 0.24);
   color: #fbcfe8;
+}
+
+[data-theme='dark'] .debrum-badge-fio-reto {
+  background: rgba(251, 146, 60, 0.16);
+  border-color: rgba(253, 186, 116, 0.24);
+  color: #fed7aa;
+}
+
+[data-theme='dark'] .debrum-inline-status-warning {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(252, 211, 77, 0.26);
+  color: #fde68a;
 }
 
 [data-theme='dark'] .debrum-history-quickline span {

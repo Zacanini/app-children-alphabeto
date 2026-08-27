@@ -227,7 +227,7 @@ class DebrumRepository:
                    pecas_produzidas_exatas, pecas_produzidas_sugeridas
             FROM debrum_run
             WHERE pecas_por_placa > 0
-              AND COALESCE(tipo_debrum, 'aberto') != 'vies'
+              AND COALESCE(tipo_debrum, 'aberto') NOT IN ('vies', 'fio_reto')
               AND (pecas_produzidas_exatas = 0 OR pecas_produzidas_sugeridas = 0)
             """
         ).fetchall()
@@ -266,7 +266,7 @@ class DebrumRepository:
             FROM debrum_run
             WHERE total_pecas > 0
                             AND placas_necessarias IS NOT NULL
-              AND COALESCE(tipo_debrum, 'aberto') != 'vies'
+              AND COALESCE(tipo_debrum, 'aberto') NOT IN ('vies', 'fio_reto')
               AND (
                   placas_para_consumo = 0
                   OR (gramatura_linear_g_m IS NULL AND gramatura_vies_g_m2 IS NOT NULL)
@@ -634,8 +634,15 @@ class DebrumRepository:
                 where_clauses.append("d.source_context = ?")
                 params.append(source_context)
             if tipo_debrum:
-                where_clauses.append("COALESCE(d.tipo_debrum, 'aberto') = ?")
-                params.append(tipo_debrum)
+                # Aceita lista separada por vírgula ('vies,fio_reto'): o modo Viés
+                # da UI lista os dois tipos do domínio numa consulta só.
+                tipos = [t.strip() for t in tipo_debrum.split(",") if t.strip()]
+                if tipos:
+                    marcadores = ", ".join("?" for _ in tipos)
+                    where_clauses.append(
+                        f"COALESCE(d.tipo_debrum, 'aberto') IN ({marcadores})"
+                    )
+                    params.extend(tipos)
 
             where_sql = ""
             if where_clauses:

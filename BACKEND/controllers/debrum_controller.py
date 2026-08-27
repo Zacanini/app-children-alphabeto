@@ -11,7 +11,7 @@ from middlewares.auth_middleware import get_current_user
 from models.debrum import DebrumRunCreate, DebrumRunResponse
 from models.user import TokenData
 from repository.debrum_repository import DebrumRepository, get_debrum_repository
-from services.debrum_service import calcular_debrum
+from services.debrum_service import TIPOS_SEM_PESO, calcular_debrum
 
 router = APIRouter(
     prefix="/api/debrum",
@@ -37,6 +37,9 @@ async def salvar_debrum(
         resultado = calcular_debrum(dados)
         dados.tipo_debrum = resultado["tipo_debrum"]
         dados.altura_placa_real_m = resultado["altura_placa_real_m"]
+        # No Fio Reto o comprimento a cortar é derivado pelo serviço; nos demais
+        # tipos o serviço devolve o próprio valor informado.
+        dados.largura_placa_m = resultado["largura_placa_m"]
         dados.tiras_por_placa = resultado["tiras_por_placa"]
         dados.pecas_por_tira = resultado["pecas_por_tira"]
         dados.pecas_por_placa = resultado["pecas_por_placa"]
@@ -45,8 +48,8 @@ async def salvar_debrum(
         dados.pecas_produzidas_exatas = resultado["pecas_produzidas_exatas"]
         dados.pecas_produzidas_sugeridas = resultado["pecas_produzidas_sugeridas"]
         dados.gramatura_linear_g_m = resultado["gramatura_linear_g_m"]
-        if dados.tipo_debrum == "vies":
-            # Viés não calcula peso: nenhuma gramatura é persistida.
+        if dados.tipo_debrum in TIPOS_SEM_PESO:
+            # Viés e Fio Reto não calculam peso: nenhuma gramatura é persistida.
             dados.gramatura_vies_g_m2 = None
         elif dados.gramatura_vies_g_m2 is None:
             dados.gramatura_vies_g_m2 = resultado["gramatura_linear_g_m"]
@@ -54,6 +57,10 @@ async def salvar_debrum(
         dados.peso_unitario_tecnico_g = resultado["peso_unitario_tecnico_g"]
         dados.peso_total_placas_g = resultado["peso_total_placas_g"]
         dados.gramatura_por_peca_g = resultado["gramatura_por_peca_g"]
+        # Sem estas duas linhas o registro entra no banco com a metragem NULL e
+        # o histórico mostra "--" até um backfill posterior recalcular.
+        dados.metragem_total_vies_m = resultado["metragem_total_vies_m"]
+        dados.metragem_por_peca_vies_m = resultado["metragem_por_peca_vies_m"]
         return repo.criar(dados)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
@@ -70,7 +77,13 @@ async def listar_debrum(
     distribution_run_id: Optional[int] = Query(default=None),
     source_context: Optional[str] = Query(default=None),
     q: Optional[str] = Query(default=None, description="Busca por label, observações ou nome do risco"),
-    tipo_debrum: Optional[str] = Query(default=None, description="'aberto', 'ribana' ou 'vies'"),
+    tipo_debrum: Optional[str] = Query(
+        default=None,
+        description=(
+            "'aberto', 'ribana', 'vies' ou 'fio_reto'. Aceita varios separados por "
+            "virgula (ex: 'vies,fio_reto') para trazer um dominio inteiro."
+        ),
+    ),
     data_inicio: Optional[str] = Query(default=None, description="YYYY-MM-DD inclusivo"),
     data_fim: Optional[str] = Query(default=None, description="YYYY-MM-DD inclusivo"),
     limite: int = Query(default=100, ge=1, le=500),

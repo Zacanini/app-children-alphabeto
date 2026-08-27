@@ -1,22 +1,34 @@
 /**
- * Tipo de debrum: 'aberto' (tecido aberto, costura circular), 'ribana' (tubular
- * sem costura) ou 'vies' (corte enviesado — sem cálculo de peso; nos campos do
- * viés, `larguraPlacaM`/`largura_placa_m` armazena o COMPRIMENTO DA PLACA
- * ENVIESADA e `comprimentoViesPecaM` o comprimento de viés por peça).
+ * Tipo de corte: 'aberto' (tecido aberto, costura circular), 'ribana' (tubular
+ * sem costura), 'vies' (corte enviesado) ou 'fio_reto' (tiras no sentido do
+ * fio). Viés e fio reto não calculam peso — consomem tecido por metro.
+ *
+ * No viés, `larguraPlacaM`/`largura_placa_m` armazena o COMPRIMENTO DA PLACA
+ * ENVIESADA e `comprimentoViesPecaM` o comprimento de viés por peça.
+ *
+ * No fio reto a semântica dos campos muda: `alturaPlacaM` carrega a LARGURA
+ * TOTAL DO TECIDO (o divisor das tiras, ex.: 1,60) e `larguraPlacaM` é o
+ * COMPRIMENTO A CORTAR — que não é entrada, é DERIVADO da demanda.
  */
-export type TipoDebrum = 'aberto' | 'ribana' | 'vies'
+export type TipoDebrum = 'aberto' | 'ribana' | 'vies' | 'fio_reto'
+
+/** Tipos de corte do domínio "Viés" da tela (o modo Debrum cobre os demais). */
+export const TIPOS_VIES: readonly TipoDebrum[] = ['vies', 'fio_reto']
 
 /** Campos de entrada para o formulário de cálculo de debrum (valores em metros na UI). */
 export interface DebrumInput {
   /** Tipo de debrum selecionado no toggle. */
   tipoDebrum: TipoDebrum
-  /** Altura da placa em metros. No standalone, fica fixa em 1,15 m. */
+  /**
+   * Altura da placa em metros. Fica fixa em 1,15 m, exceto no fio reto, onde o
+   * campo vira a largura do tecido (editável, varia por rolo).
+   */
   alturaPlacaM: string
-  /** Largura da placa em metros */
+  /** Largura da placa em metros. Não usado no fio reto (lá é derivado). */
   larguraPlacaM: string
-  /** Largura do viés em metros */
+  /** Largura do viés em metros (no fio reto, a largura da tira) */
   larguraViesM: string
-  /** Comprimento de viés por peça em metros */
+  /** Comprimento de viés por peça em metros (no fio reto, o comprimento da tira) */
   comprimentoViesPecaM: string
   /** Total de peças a produzir */
   totalPecas: string
@@ -56,10 +68,14 @@ export interface DebrumResultado {
   pesoTotalPlacasG: number | null
   /** Consumo rateado por peça em gramas (null se gramatura não fornecida) */
   gramaturaPorPecaG: number | null
-  /** Metragem total consumida (apenas Viés): placasParaConsumo × 2 + 3. */
+  /** Metragem total consumida. Viés: placasParaConsumo × 2 + 3. Fio reto: o comprimento a cortar. */
   metragemTotalM: number | null
-  /** Metragem rateada por peça (apenas Viés). */
+  /** Metragem técnica por peça (Viés e fio reto). */
   metragemPorPecaM: number | null
+  /** Fio reto: fileiras × comprimento da tira, sem a margem de segurança. */
+  comprimentoUtilM: number | null
+  /** Fio reto: comprimento a cortar (útil + margem de segurança). */
+  comprimentoPlacaM: number | null
 }
 
 /** Resposta da API ao salvar/listar um cálculo de debrum. */
