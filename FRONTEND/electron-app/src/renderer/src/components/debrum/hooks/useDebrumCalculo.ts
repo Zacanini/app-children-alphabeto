@@ -24,8 +24,8 @@ const DIVISAO_OPERACIONAL_TOLERANCIA = 1e-9
 // Validado com Felipe/Alphabeto: metragem_total_m = placas_para_consumo × 2 + 3.
 const METRAGEM_VIES_POR_PLACA_M = 2
 const METRAGEM_VIES_MARGEM_FIXA_M = 3
-// Fio reto: margem somada ao comprimento a cortar (absorve erro de corte sem
-// perder uma fileira). Não produz tiras, então fica fora do valor por peça.
+// Fio reto: margem de segurança do corte, cobrada POR PLACA — entra no próprio
+// comprimento da placa, já que cada placa é um corte separado.
 export const FIO_RETO_MARGEM_SEGURANCA_M = 0.1
 /** Largura de tecido mais comum; ponto de partida editável no fio reto. */
 export const LARGURA_TECIDO_PADRAO_M = '1.60'
@@ -39,6 +39,7 @@ const EMPTY_INPUT: DebrumInput = {
   larguraPlacaM: '',
   larguraViesM: '',
   comprimentoViesPecaM: '',
+  pecasPorTira: '',
   totalPecas: '',
   gramaturaLinearGM: '',
   riskCutId: '',
@@ -184,6 +185,7 @@ function calcularLocal(input: DebrumInput): DebrumResultado | null {
     input.larguraPlacaM,
     input.larguraViesM,
     input.comprimentoViesPecaM,
+    input.pecasPorTira,
     input.totalPecas,
     input.gramaturaLinearGM,
   ].some(valor => valor.trim() !== '')
@@ -196,61 +198,16 @@ function calcularLocal(input: DebrumInput): DebrumResultado | null {
   const isVies = input.tipoDebrum === 'vies'
   const isFioReto = input.tipoDebrum === 'fio_reto'
 
-  // Fio reto inverte a premissa dos outros tipos: o divisor é a largura do
-  // tecido (`altura`) e o comprimento a cortar não é entrada — sai da demanda.
-  //   tiras/fileira = floor(largura_tecido / largura_tira)   1,60/0,032 = 50
-  //   fileiras      = ceil(total / tiras_por_fileira)        ceil(150/50) = 3
-  //   comprimento   = fileiras × comprimento_tira + 0,10     1,50 + 0,10
-  if (isFioReto) {
-    const tirasPorFileira =
-      larguraVies !== null && larguraVies > 0
-        ? floorDivisaoOperacional(altura, larguraVies)
-        : null
-    const fileiras =
-      tirasPorFileira !== null && tirasPorFileira > 0 && totalPecas !== null
-        ? Math.ceil(totalPecas / tirasPorFileira)
-        : null
-    const totalTiras =
-      tirasPorFileira !== null && tirasPorFileira > 0 && fileiras !== null
-        ? tirasPorFileira * fileiras
-        : null
-    const comprimentoUtilM =
-      fileiras !== null && comprVies !== null && comprVies > 0
-        ? arredondarOperacional(fileiras * comprVies)
-        : null
-    const comprimentoPlacaM =
-      comprimentoUtilM !== null
-        ? arredondarOperacional(comprimentoUtilM + FIO_RETO_MARGEM_SEGURANCA_M)
-        : null
-    // Valor técnico: quanto de tecido cada peça consome no comprimento.
-    // Não depende do lote e não inclui a margem de segurança.
-    const metragemPorPecaFioRetoM =
-      comprVies !== null && comprVies > 0 && tirasPorFileira !== null && tirasPorFileira > 0
-        ? Number((comprVies / tirasPorFileira).toFixed(4))
-        : null
-
-    return {
-      tipoDebrum: input.tipoDebrum,
-      alturaPlacaRealM: altura,
-      tirasPorPlaca: tirasPorFileira,
-      pecasPorTira: fileiras,
-      pecasPorPlaca: totalTiras,
-      // Corte contínuo: uma peça de tecido só, sem regra da meia placa.
-      placasNecessarias: totalTiras !== null ? 1 : null,
-      placasParaConsumo: totalTiras !== null ? 1 : null,
-      pecasProduzidasExatas: totalTiras,
-      pecasProduzidasSugeridas: totalTiras,
-      gramaturaLinearGM: null,
-      pesoPlacaRealG: null,
-      pesoUnitarioTecnicoG: null,
-      pesoTotalPlacasG: null,
-      gramaturaPorPecaG: null,
-      metragemTotalM: comprimentoPlacaM,
-      metragemPorPecaM: metragemPorPecaFioRetoM,
-      comprimentoUtilM,
-      comprimentoPlacaM,
-    }
-  }
+  // Fio reto inverte quem é entrada: o operador escolhe as PEÇAS POR TIRA
+  // (etapa 2) e o comprimento da placa sai dela — nos demais tipos é o
+  // contrário. Fora isso, as etapas 3 a 5 são o fluxo comum a todos.
+  const pecasPorTiraFioReto = isFioReto ? parseInteiroPositivo(input.pecasPorTira) : null
+  const comprimentoPlacaM =
+    isFioReto && pecasPorTiraFioReto !== null && comprVies !== null && comprVies > 0
+      ? arredondarOperacional(pecasPorTiraFioReto * comprVies + FIO_RETO_MARGEM_SEGURANCA_M)
+      : null
+  // Comprimento da placa: derivado no fio reto, digitado nos demais.
+  const larguraEfetiva = isFioReto ? comprimentoPlacaM : largura
 
   // Ribana (tubular sem costura): tiras com floor, sem peças por tira, produto truncado.
   // Aberto e Viés: floor em cada fator (corte discreto de tiras e peças).
@@ -260,9 +217,11 @@ function calcularLocal(input: DebrumInput): DebrumResultado | null {
     : null
   const pecasPorTira = isRibana
     ? null
-    : largura !== null && largura > 0 && comprVies !== null && comprVies > 0
-      ? floorDivisaoOperacional(largura, comprVies)
-      : null
+    : isFioReto
+      ? pecasPorTiraFioReto
+      : larguraEfetiva !== null && larguraEfetiva > 0 && comprVies !== null && comprVies > 0
+        ? floorDivisaoOperacional(larguraEfetiva, comprVies)
+        : null
   const pecasPorPlaca = isRibana
     ? tirasPorPlaca !== null && largura !== null && largura > 0 && comprVies !== null && comprVies > 0
       ? Math.floor((tirasPorPlaca * largura) / comprVies)
@@ -305,12 +264,18 @@ function calcularLocal(input: DebrumInput): DebrumResultado | null {
   const metragemTotalM =
     isVies && placasParaConsumo !== null
       ? arredondarOperacional(placasParaConsumo * METRAGEM_VIES_POR_PLACA_M + METRAGEM_VIES_MARGEM_FIXA_M)
-      : null
-  // Valor técnico: comprimento da placa ÷ rendimento do corte. Não depende do lote.
+      : // Etapa 5 do fio reto: placas × comprimento da placa (margem já inclusa).
+        isFioReto && placasParaConsumo !== null && comprimentoPlacaM !== null
+        ? arredondarOperacional(placasParaConsumo * comprimentoPlacaM)
+        : null
+  // Viés: valor técnico (não depende do lote), porque alimenta o Cálculo Médio.
+  // Fio reto: só rateia o total da etapa 5 — não alimenta nada além da tela.
   const metragemPorPecaM =
     isVies && pecasPorPlaca !== null && pecasPorPlaca > 0
       ? Number((METRAGEM_VIES_POR_PLACA_M / pecasPorPlaca).toFixed(4))
-      : null
+      : isFioReto && metragemTotalM !== null && totalPecas !== null && totalPecas > 0
+        ? Number((metragemTotalM / totalPecas).toFixed(4))
+        : null
 
   return {
     tipoDebrum: input.tipoDebrum,
@@ -329,8 +294,7 @@ function calcularLocal(input: DebrumInput): DebrumResultado | null {
     gramaturaPorPecaG,
     metragemTotalM,
     metragemPorPecaM,
-    comprimentoUtilM: null,
-    comprimentoPlacaM: null,
+    comprimentoPlacaM,
   }
 }
 
@@ -609,6 +573,7 @@ export function useDebrumCalculo(): UseDebrumCalculoReturn {
       const larguraPlaca = parseMetro(input.larguraPlacaM, 2)
       const larguraVies = parseMetro(input.larguraViesM, 3)
       const comprimentoViesPeca = parseMetro(input.comprimentoViesPecaM, 2)
+      const pecasPorTira = parseInteiroPositivo(input.pecasPorTira)
       const totalPecas = parseInteiroPositivo(input.totalPecas)
       const gramaturaLinear = normalizarGramaturaLinearGm(parseDecimal(input.gramaturaLinearGM))
       const riskCutId = parseInt(input.riskCutId, 10)
@@ -618,8 +583,9 @@ export function useDebrumCalculo(): UseDebrumCalculoReturn {
 
       if (
         alturaPlaca === null || alturaPlaca <= 0 ||
-        // No fio reto o comprimento é derivado pelo backend, não é campo do form.
-        (!isFioReto && (larguraPlaca === null || larguraPlaca <= 0)) ||
+        // No fio reto o comprimento é derivado das peças por tira, que o
+        // operador digita no lugar dele.
+        (isFioReto ? pecasPorTira === null : larguraPlaca === null || larguraPlaca <= 0) ||
         larguraVies === null || larguraVies <= 0 ||
         comprimentoViesPeca === null || comprimentoViesPeca <= 0 ||
         totalPecas === null
@@ -640,6 +606,8 @@ export function useDebrumCalculo(): UseDebrumCalculoReturn {
         altura_placa_real_m: semPeso ? alturaPlaca : resolverAlturaRealConsumoPadrao(input.tipoDebrum),
         // Derivado no fio reto — o backend recalcula e sobrescreve de qualquer forma.
         largura_placa_m: isFioReto ? resultado.comprimentoPlacaM : larguraPlaca,
+        // Entrada do operador no fio reto; nos demais o backend calcula.
+        pecas_por_tira: isFioReto ? pecasPorTira : null,
         largura_vies_m: larguraVies,
         comprimento_vies_peca_m: comprimentoViesPeca,
         total_pecas: totalPecas,

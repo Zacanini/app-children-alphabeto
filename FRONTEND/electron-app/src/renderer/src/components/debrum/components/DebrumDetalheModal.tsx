@@ -83,10 +83,7 @@ export function DebrumDetalheModal({
   const isFioReto = item.tipo_debrum === 'fio_reto'
   // Enviesado e fio reto compartilham o painel de metragem (nenhum tem peso).
   const isVies = item.tipo_debrum === 'vies' || isFioReto
-  // Fio reto: o comprimento a cortar já inclui a margem; o útil é derivável.
-  const comprimentoUtilM = isFioReto
-    ? (item.pecas_por_tira ?? 0) * item.comprimento_vies_peca_m
-    : null
+
   const gramaturaLinear = item.gramatura_linear_g_m ?? item.gramatura_vies_g_m2
   const distributionRunId = obterDistributionRunId(item)
   const aguardandoDistribuicao =
@@ -217,11 +214,7 @@ export function DebrumDetalheModal({
                     ? `${item.tiras_por_placa} tiras`
                     : `${item.tiras_por_placa} × ${item.pecas_por_tira}`}
                 </strong>
-                <small>
-                  {isFioReto
-                    ? `${item.pecas_por_placa} tiras no total`
-                    : `${item.pecas_por_placa} peças por placa`}
-                </small>
+                <small>{item.pecas_por_placa} peças por placa</small>
               </div>
               {!isVies && (
                 <>
@@ -271,7 +264,7 @@ export function DebrumDetalheModal({
                       </strong>
                       <small>
                         {isFioReto
-                          ? `${formatarMetro(comprimentoUtilM ?? 0, 2)} útil + 0,10 de margem`
+                          ? `${placasParaConsumo} × ${formatarMetro(item.largura_placa_m, 2)}`
                           : `${placasParaConsumo} × 2 + 3`}
                       </small>
                     </>
@@ -284,7 +277,7 @@ export function DebrumDetalheModal({
           <section className="debrum-modal-section">
             <div className="debrum-modal-section-header">
               <span className="debrum-card-kicker">Diagrama técnico</span>
-              <h3>{isFioReto ? 'Tecido, tiras e fileiras' : 'Placa, tiras e peças'}</h3>
+              <h3>{isFioReto ? 'Tecido, tiras e peças' : 'Placa, tiras e peças'}</h3>
             </div>
             <DebrumCutDiagram item={item} />
           </section>
@@ -298,7 +291,7 @@ export function DebrumDetalheModal({
               <div>
                 <span>
                   {isFioReto
-                    ? 'Tecido (largura × compr. a cortar)'
+                    ? 'Tecido (largura × compr. da placa)'
                     : isVies
                     ? 'Placa (altura × compr. enviesado)'
                     : isRibana
@@ -346,12 +339,10 @@ export function DebrumDetalheModal({
                 <strong>{formatarMetro(item.comprimento_vies_peca_m, 2)}</strong>
               </div>
               <div>
-                <span>{isFioReto ? 'Fileiras' : 'Placas necessárias'}</span>
+                <span>Placas necessárias</span>
                 <strong>
                   {demandaPendente
                     ? 'Aguardando distribuição'
-                    : isFioReto
-                    ? `${item.pecas_por_tira ?? 0} × ${formatarMetro(item.comprimento_vies_peca_m, 2)}`
                     : formatarPlacas(placasNecessarias ?? 0, placasParaConsumo ?? 0)}
                 </strong>
               </div>

@@ -14,6 +14,8 @@ interface SalvarDebrumPayload {
   largura_placa_m: number | null
   largura_vies_m: number
   comprimento_vies_peca_m: number
+  /** Entrada obrigatoria no fio reto; ignorado nos demais tipos. */
+  pecas_por_tira?: number | null
   total_pecas: number
   gramatura_linear_g_m?: number | null
   gramatura_vies_g_m2?: number | null

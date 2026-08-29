@@ -578,7 +578,7 @@ export function HistoricoDebrum({
                         </span>
                         <small>
                           {isFioReto
-                            ? `Tecido ${formatarMetro(item.altura_placa_m, 2)} m de largura`
+                            ? `Tecido ${formatarMetro(item.altura_placa_m, 2)} m | placa ${formatarMetro(item.largura_placa_m, 2)} m`
                             : item.tipo_debrum === 'vies'
                             ? `Placa ${formatarMetro(item.altura_placa_m, 2)} m`
                             : `Placa ${formatarMetro(item.altura_placa_m, 2)} m op. / ${formatarMetro(item.altura_placa_real_m, 2)} m consumo`}
@@ -596,17 +596,8 @@ export function HistoricoDebrum({
                         ) : (
                           <>
                             <strong>{formatarNumero(totalPecas ?? 0)} peças</strong>
-                            {isFioReto ? (
-                              <>
-                                <span>{item.pecas_por_tira ?? 0} fileiras</span>
-                                <small>corte contínuo, sem placas</small>
-                              </>
-                            ) : (
-                              <>
-                                <span>{(placasNecessarias ?? 0).toFixed(2)} placas exatas</span>
-                                <small>{placasParaConsumo} placas para consumo</small>
-                              </>
-                            )}
+                            <span>{(placasNecessarias ?? 0).toFixed(2)} placas exatas</span>
+                            <small>{placasParaConsumo} placas para consumo</small>
                           </>
                         )}
                       </div>
@@ -638,11 +629,7 @@ export function HistoricoDebrum({
                             ? `${item.tiras_por_placa} tiras`
                             : `${item.tiras_por_placa} × ${item.pecas_por_tira}`}
                         </strong>
-                        <span>
-                          {isFioReto
-                            ? `${item.pecas_por_placa} tiras no total`
-                            : `${item.pecas_por_placa} peças por placa`}
-                        </span>
+                        <span>{item.pecas_por_placa} peças por placa</span>
                         <small>
                           {item.tipo_debrum === 'vies' || isFioReto
                             ? demandaPendente || item.metragem_total_vies_m === null

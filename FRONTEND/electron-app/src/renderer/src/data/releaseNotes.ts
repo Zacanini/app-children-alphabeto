@@ -21,6 +21,47 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.6.1',
+    date: '2026-08-27',
+    novidades: [],
+    correcoes: [
+      {
+        titulo: 'Conta do fio reto estava errada',
+        resumo:
+          'O fio reto mandava cortar uma única placa enorme e não calculava a quantidade de placas. Agora você informa quantas peças saem de cada tira, e o sistema devolve as placas e os metros gastos.',
+        detalhes: `
+A primeira versão do fio reto **deduzia sozinha** o comprimento da placa a partir do tamanho do pedido. Na prática isso produzia uma instrução de corte impossível: para 600 peças, o sistema mandava cortar uma peça de tecido de 6,10 m de comprimento, em vez das 4 placas de 1,50 m que a produção realmente corta. E como o cálculo nunca chegava a dividir em placas, a quantidade de placas não aparecia.
+
+A ordem correta, revisada com a produção, é esta:
+
+\`\`\`
+1. largura do tecido ÷ largura da tira      = quantidade de tiras
+2. peças por tira × comprimento da tira     = comprimento da placa (+ 0,10 de margem)
+3. quantidade de tiras × peças por tira     = peças por placa
+4. total de peças ÷ peças por placa         = quantidade de placas
+5. quantidade de placas × comprimento       = metros gastos
+\`\`\`
+
+**O que muda na tela:** apareceu o campo **Peças por tira**. É ele que define o comprimento da placa — antes o sistema chutava esse número a partir da demanda. O painel voltou a mostrar placas exatas e placas para consumo, como no viés e no debrum, e ganhou uma linha de **Metros gastos** mostrando a conta (\`4 × 1,60\`).
+
+Com tecido de 1,60 m, tira de 3,2 cm, comprimento de 0,50 m e 3 peças por tira:
+
+| Total de peças | Placas | Metros gastos |
+| --- | --- | --- |
+| 150 | 1 | 1,60 m |
+| 300 | 2 | 3,20 m |
+| 500 | 3,5 | 5,60 m |
+| 600 | 4 | 6,40 m |
+| 1000 | 7 | 11,20 m |
+
+A quantidade de placas agora respeita a **regra da meia placa**, igual ao resto do módulo: sobra até meia placa arredonda para a meia, acima disso sobe para a placa inteira.
+
+A margem de segurança de 0,10 m entra **no comprimento de cada placa**, já que cada placa é um corte separado: uma placa de 3 peças por tira mede 1,50 m de aproveitamento e 1,60 m de corte. É por isso que 600 peças dão 4 placas de 1,60 m, e não 6,10 m corridos.
+`,
+      },
+    ],
+  },
+  {
     version: '1.6.0',
     date: '2026-08-26',
     novidades: [

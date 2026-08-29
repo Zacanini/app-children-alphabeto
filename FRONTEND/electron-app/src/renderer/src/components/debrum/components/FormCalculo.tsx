@@ -50,12 +50,6 @@ interface FormCalculoProps {
   onSalvar: () => void
 }
 
-/**
- * Comprimento a cortar acima do qual a placa fica difícil de manusear na mesa
- * de corte. Só dispara um aviso — o cálculo continua válido.
- */
-const FIO_RETO_LIMITE_MANUSEIO_M = 10
-
 /** Labels dos campos dimensionais por tipo de debrum. */
 const LABELS_CAMPOS: Record<
   TipoDebrum,
@@ -84,7 +78,7 @@ const LABELS_CAMPOS: Record<
   fio_reto: {
     altura: 'Largura do tecido',
     larguraVies: 'Largura da tira',
-    largura: 'Comprimento a cortar',
+    largura: 'Comprimento da placa',
     comprVies: 'Comprimento da tira',
   },
 }
@@ -105,9 +99,7 @@ export function FormCalculo({
   const isVies = modo === 'vies'
   const isFioReto = input.tipoDebrum === 'fio_reto'
   const labels = LABELS_CAMPOS[input.tipoDebrum]
-  const comprimentoACortar = resultado?.comprimentoPlacaM ?? null
-  const excedeManuseio =
-    comprimentoACortar !== null && comprimentoACortar > FIO_RETO_LIMITE_MANUSEIO_M
+  const comprimentoPlaca = resultado?.comprimentoPlacaM ?? null
 
   /**
    * Troca o tipo de corte dentro do domínio Viés. A altura muda de significado
@@ -293,6 +285,22 @@ export function FormCalculo({
               </div>
             </div>
 
+            {/* Fio reto: é daqui que sai o comprimento da placa (etapa 2). */}
+            {isFioReto && (
+              <div className="form-group">
+                <label htmlFor="debrum-pecas-por-tira">Peças por tira</label>
+                <input
+                  id="debrum-pecas-por-tira"
+                  type="number"
+                  step="1"
+                  min="1"
+                  value={num(input.pecasPorTira)}
+                  onChange={event => onChangeInput({ pecasPorTira: event.target.value })}
+                  placeholder="Ex: 3"
+                />
+              </div>
+            )}
+
             <div className="form-group">
               <label htmlFor="debrum-total-pecas">Total de peças</label>
               <input
@@ -420,9 +428,9 @@ export function FormCalculo({
               <strong>
                 {isFioReto ? (
                   <>
-                    {renderMetric(resultado.tirasPorPlaca)} tiras/fileira ×{' '}
-                    {renderMetric(resultado.pecasPorTira)} fileiras ={' '}
-                    {renderMetric(resultado.pecasPorPlaca)} tiras
+                    {renderMetric(resultado.tirasPorPlaca)} tiras ×{' '}
+                    {renderMetric(resultado.pecasPorTira)} peças/tira ={' '}
+                    {renderMetric(resultado.pecasPorPlaca)} peças/placa
                   </>
                 ) : isRibana ? (
                   <>
@@ -439,39 +447,37 @@ export function FormCalculo({
             </div>
 
             <div className="debrum-resultado-grid debrum-resultado-grid-compact">
-              {/* Fio reto: corte contínuo. Em vez de placas, o que interessa é
-                  o comprimento a cortar e de onde ele saiu. */}
-              {isFioReto ? (
+              {/* Fio reto: o comprimento de CADA placa (etapa 2), que depende
+                  só das peças por tira — não da demanda. */}
+              {isFioReto && (
                 <div className="debrum-resultado-item debrum-resultado-destaque">
-                  <span className="debrum-resultado-label">Comprimento a cortar</span>
+                  <span className="debrum-resultado-label">Comprimento da placa</span>
                   <strong className="debrum-resultado-valor">
-                    {renderMetric(comprimentoACortar, current => `${current.toFixed(2)} m`)}
+                    {renderMetric(comprimentoPlaca, current => `${current.toFixed(2)} m`)}
                   </strong>
                   <small className="debrum-resultado-sub">
-                    {resultado.comprimentoUtilM !== null
-                      ? `${resultado.comprimentoUtilM.toFixed(2)} + ${FIO_RETO_MARGEM_SEGURANCA_M.toFixed(2)} de margem`
-                      : 'aguardando fileiras'}
+                    {resultado.pecasPorTira !== null && input.comprimentoViesPecaM.trim() !== ''
+                      ? `${resultado.pecasPorTira} × ${input.comprimentoViesPecaM} + ${FIO_RETO_MARGEM_SEGURANCA_M.toFixed(2)}`
+                      : 'aguardando peças por tira'}
                   </small>
                 </div>
-              ) : (
-                <>
-                  <div className="debrum-resultado-item debrum-resultado-destaque">
-                    <span className="debrum-resultado-label">Placas exatas</span>
-                    <strong className="debrum-resultado-valor">
-                      {renderMetric(resultado.placasNecessarias, current => current.toFixed(2))}
-                    </strong>
-                  </div>
-
-                  <div className="debrum-resultado-item">
-                    <span className="debrum-resultado-label">Consumo</span>
-                    <strong className="debrum-resultado-valor">{renderMetric(placasSugeridas)}</strong>
-                    <small className="debrum-resultado-sub">placas</small>
-                  </div>
-                </>
               )}
 
+              <div className="debrum-resultado-item debrum-resultado-destaque">
+                <span className="debrum-resultado-label">Placas exatas</span>
+                <strong className="debrum-resultado-valor">
+                  {renderMetric(resultado.placasNecessarias, current => current.toFixed(2))}
+                </strong>
+              </div>
+
               <div className="debrum-resultado-item">
-                <span className="debrum-resultado-label">{isFioReto ? 'Tiras' : 'Produção'}</span>
+                <span className="debrum-resultado-label">Consumo</span>
+                <strong className="debrum-resultado-valor">{renderMetric(placasSugeridas)}</strong>
+                <small className="debrum-resultado-sub">placas</small>
+              </div>
+
+              <div className="debrum-resultado-item">
+                <span className="debrum-resultado-label">Produção</span>
                 <strong className="debrum-resultado-valor">
                   {renderMetric(resultado.pecasProduzidasSugeridas)}
                 </strong>
@@ -520,15 +526,15 @@ export function FormCalculo({
               )}
 
               {isFioReto && (
-                <div className="debrum-resultado-item">
-                  <span className="debrum-resultado-label">Fileiras</span>
+                <div className="debrum-resultado-item debrum-resultado-destaque">
+                  <span className="debrum-resultado-label">Metros gastos</span>
                   <strong className="debrum-resultado-valor">
-                    {renderMetric(resultado.pecasPorTira)}
+                    {renderMetric(resultado.metragemTotalM, current => `${current.toFixed(2)} m`)}
                   </strong>
                   <small className="debrum-resultado-sub">
-                    {input.comprimentoViesPecaM.trim() !== ''
-                      ? `de ${input.comprimentoViesPecaM} m`
-                      : 'conjuntos de tiras'}
+                    {placasSugeridas !== null && comprimentoPlaca !== null
+                      ? `${placasSugeridas} × ${comprimentoPlaca.toFixed(2)} m`
+                      : 'aguardando placas'}
                   </small>
                 </div>
               )}
@@ -546,19 +552,13 @@ export function FormCalculo({
               </div>
             )}
 
-            {excedeManuseio && (
-              <div className="debrum-inline-status debrum-inline-status-warning">
-                Peça de tecido com mais de {FIO_RETO_LIMITE_MANUSEIO_M} m fica difícil de
-                manusear na mesa. Considere dividir a demanda em mais de um corte.
-              </div>
-            )}
           </>
         ) : (
           <div className="debrum-empty-result debrum-empty-result-compact">
             <p className="debrum-empty-result-title">Aguardando parâmetros</p>
             <div className="debrum-empty-formulas">
               <span className="debrum-formula-pill">Sequência</span>
-              <span className="debrum-formula-pill">{isFioReto ? 'Comprimento' : 'Placas'}</span>
+              <span className="debrum-formula-pill">Placas</span>
               {!isVies && <span className="debrum-formula-pill">Peso técnico</span>}
               {isVies && <span className="debrum-formula-pill">Metragem</span>}
             </div>

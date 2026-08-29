@@ -24,9 +24,12 @@ DIVISAO_OPERACIONAL_TOLERANCIA = 1e-9
 METRAGEM_VIES_POR_PLACA_M = 2.0
 METRAGEM_VIES_MARGEM_FIXA_M = 3.0
 
-# Margem de seguranca somada ao comprimento a cortar no Fio Reto: absorve erro
-# de corte/alinhamento sem perder uma fileira inteira. Nao produz tiras, entao
-# entra so no total e nunca no valor por peca.
+# Margem de seguranca do Fio Reto: absorve erro de corte/alinhamento sem perder
+# uma fileira inteira. Nao produz tiras.
+#
+# E cobrada POR PLACA: entra no proprio comprimento da placa, porque cada placa
+# e um corte separado. Confirmado pelo cliente em 27/08/2026 com o exemplo
+# "600 pecas = 4 placas de 1,60 -> 4 x 1,60 = 6,40 m".
 FIO_RETO_MARGEM_SEGURANCA_M = 0.10
 
 # Tipos que nao calculam peso: consomem tecido por metro, nao por grama.
@@ -130,30 +133,29 @@ def _rendimento_vies(dados: DebrumRunCreate) -> tuple[int, Optional[int], int]:
 def _rendimento_fio_reto(dados: DebrumRunCreate) -> tuple[int, Optional[int], int]:
     """Rendimento do Fio Reto (tiras cortadas no sentido do fio, sem enviesar).
 
-    Inverte a premissa dos outros tipos: nao ha placa de altura fixa: o divisor
-    e a LARGURA TOTAL DO TECIDO (`altura_placa_m`) e o comprimento a cortar nao
-    e informado, e derivado da demanda.
+    Difere dos outros tipos em dois pontos: o divisor das tiras e a LARGURA
+    TOTAL DO TECIDO (`altura_placa_m`), nao a altura fixa de placa; e
+    `pecas_por_tira` e ENTRADA do operador (quantas pecas ele quer tirar de
+    cada tira), nao um valor derivado.
 
-        tiras_por_fileira = floor(largura_tecido / largura_tira)   # 1,60/0,032 -> 50
-        fileiras          = ceil(total_pecas / tiras_por_fileira)  # ceil(150/50) -> 3
-        total_de_tiras    = tiras_por_fileira x fileiras           # 150
+        etapa 1: tiras_por_placa  = floor(largura_tecido / largura_tira)  # 1,60/0,032 -> 50
+        etapa 3: pecas_por_placa  = tiras_por_placa x pecas_por_tira      # 50 x 3 -> 150
 
-    Diferente dos outros rendimentos, este depende de `total_pecas`; como
-    `calcular_debrum` so valida esse campo depois do despacho, a validacao e
-    repetida aqui com a mesma mensagem.
+    O comprimento da placa (etapa 2) sai dessas mesmas pecas por tira e e
+    calculado em `calcular_debrum`; as etapas 4 e 5 (placas e metros gastos)
+    seguem o fluxo comum a todos os tipos.
 
-    Returns (tiras_por_fileira, fileiras, total_de_tiras) - mapeados nas colunas
-    (tiras_por_placa, pecas_por_tira, pecas_por_placa).
+    Returns (tiras_por_placa, pecas_por_tira, pecas_por_placa).
     """
-    if dados.total_pecas is None or dados.total_pecas <= 0:
-        raise ValueError("Total de peças deve ser informado para calcular consumo de Debrum.")
+    pecas_por_tira = dados.pecas_por_tira
+    if pecas_por_tira is None or pecas_por_tira <= 0:
+        raise ValueError("Peças por tira deve ser informado para calcular o Fio Reto.")
 
-    tiras_por_fileira = floor_divisao_operacional(dados.altura_placa_m, dados.largura_vies_m)
-    if tiras_por_fileira <= 0:
-        return tiras_por_fileira, None, 0
+    tiras_por_placa = floor_divisao_operacional(dados.altura_placa_m, dados.largura_vies_m)
+    if tiras_por_placa <= 0:
+        return tiras_por_placa, pecas_por_tira, 0
 
-    fileiras = math.ceil(dados.total_pecas / tiras_por_fileira)
-    return tiras_por_fileira, fileiras, tiras_por_fileira * fileiras
+    return tiras_por_placa, pecas_por_tira, tiras_por_placa * pecas_por_tira
 
 
 def calcular_debrum(dados: DebrumRunCreate) -> dict:
@@ -184,18 +186,16 @@ def calcular_debrum(dados: DebrumRunCreate) -> dict:
         (sem peso/gramatura; altura_placa_real_m = altura_placa_m)
 
     Rendimento Fio Reto (tiras no sentido do fio; `altura_placa_m` = LARGURA DO
-    TECIDO e `largura_placa_m` é DERIVADO, não informado — ver
-    _rendimento_fio_reto):
-        tiras_por_placa   = floor(largura_tecido / largura_tira)     # tiras por fileira
-        pecas_por_tira    = ceil(total_pecas / tiras_por_placa)      # nº de fileiras
-        pecas_por_placa   = tiras_por_placa × pecas_por_tira         # total de tiras
-        largura_placa_m   = pecas_por_tira × comprimento_tira + 0,10 # comprimento a cortar
-        placas_necessarias = placas_para_consumo = 1  (peça de tecido contínua;
-            o arredondamento já ocorreu no ceil das fileiras, então a regra da
-            meia placa não se aplica)
+    TECIDO, `pecas_por_tira` é ENTRADA e `largura_placa_m` é DERIVADO — ver
+    _rendimento_fio_reto). As 5 etapas validadas com o cliente em 27/08/2026:
+        1) tiras_por_placa  = floor(largura_tecido / largura_tira)
+        2) largura_placa_m  = pecas_por_tira × comprimento_tira + 0,10
+        3) pecas_por_placa  = tiras_por_placa × pecas_por_tira
+        4) placas           = total_pecas / pecas_por_placa       # + regra da meia placa
+        5) metragem_total   = placas_para_consumo × largura_placa_m
         (sem peso/gramatura; altura_placa_real_m = altura_placa_m)
 
-    Comum a aberto/ribana/viés:
+    Comum a todos os tipos:
         placas_necessarias = total_pecas / pecas_por_placa
         pecas_produzidas_exatas = round(placas_necessarias, 2) × pecas_por_placa
         pecas_produzidas_sugeridas = floor(placas_para_consumo × pecas_por_placa)
@@ -215,11 +215,13 @@ def calcular_debrum(dados: DebrumRunCreate) -> dict:
             # comprimento da placa ÷ rendimento; é um valor técnico, constante
             # para a configuração de corte e independente do tamanho do lote
 
-    Metragem do Fio Reto (mesmo padrão técnico do Viés):
-        metragem_total_vies_m = largura_placa_m  # já inclui a margem de 0,10
-        metragem_por_peca_vies_m = comprimento_tira / tiras_por_placa
-            # ex.: 0,50 / 50 = 0,0100 m por peça. A margem de segurança fica de
-            # fora: ela facilita o manuseio, não produz tiras.
+    Metragem do Fio Reto (etapa 5):
+        metragem_total_vies_m = placas_para_consumo × largura_placa_m
+            # a margem já está dentro do comprimento da placa (uma por placa,
+            # porque cada placa é um corte separado)
+        metragem_por_peca_vies_m = metragem_total_vies_m / total_pecas
+            # valor informativo; o Fio Reto não entra no Cálculo Médio, então
+            # aqui basta ser coerente com o total da etapa 5
 
     Returns:
         Dicionário com os campos calculados.
@@ -251,30 +253,28 @@ def calcular_debrum(dados: DebrumRunCreate) -> dict:
         raise ValueError("Total de peças deve ser informado para calcular consumo de Debrum.")
 
     if tipo_debrum == "fio_reto":
-        # Comprimento contínuo: o corte é uma peça só de tecido, e o
-        # arredondamento já aconteceu no ceil das fileiras — a regra da meia
-        # placa não tem o que arredondar aqui.
+        # Etapa 2: o comprimento da placa vem das peças por tira que o operador
+        # escolheu — não da demanda — e já inclui a margem de segurança, porque
+        # é o comprimento que ele efetivamente corta (0,50 × 3 + 0,10 = 1,60).
         largura_placa_m = arredondar_decimal(
             pecas_por_tira * dados.comprimento_vies_peca_m + FIO_RETO_MARGEM_SEGURANCA_M,
             2,
         )
-        placas_necessarias = 1.0
-        placas_para_consumo = 1.0
-        pecas_produzidas_exatas = float(pecas_por_placa)
-        pecas_produzidas_sugeridas = pecas_por_placa
     else:
         largura_placa_m = dados.largura_placa_m
-        placas_necessarias = dados.total_pecas / pecas_por_placa  # float (ex: 5.71)
-        placas_exatas_exibidas = arredondar_decimal(placas_necessarias, 2)
-        pecas_produzidas_exatas = arredondar_decimal(
-            placas_exatas_exibidas * pecas_por_placa,
-            2,
-        )
-        placas_para_consumo = arredondar_placas_meia(placas_necessarias)
-        # Meia placa produz metade das peças; trunca para não sugerir peça fracionária.
-        pecas_produzidas_sugeridas = math.floor(
-            placas_para_consumo * pecas_por_placa + DIVISAO_OPERACIONAL_TOLERANCIA
-        )
+
+    # Etapa 4 — idêntica para todos os tipos, inclusive a regra da meia placa.
+    placas_necessarias = dados.total_pecas / pecas_por_placa  # float (ex: 5.71)
+    placas_exatas_exibidas = arredondar_decimal(placas_necessarias, 2)
+    pecas_produzidas_exatas = arredondar_decimal(
+        placas_exatas_exibidas * pecas_por_placa,
+        2,
+    )
+    placas_para_consumo = arredondar_placas_meia(placas_necessarias)
+    # Meia placa produz metade das peças; trunca para não sugerir peça fracionária.
+    pecas_produzidas_sugeridas = math.floor(
+        placas_para_consumo * pecas_por_placa + DIVISAO_OPERACIONAL_TOLERANCIA
+    )
 
     if tipo_debrum in TIPOS_SEM_PESO:
         # Viés e Fio Reto não têm "altura real de consumo": a coluna (NOT NULL)
@@ -326,12 +326,15 @@ def calcular_debrum(dados: DebrumRunCreate) -> dict:
             4,
         )
     elif tipo_debrum == "fio_reto":
-        # O comprimento a cortar JÁ é a metragem consumida (a margem está nele).
-        metragem_total_vies_m = largura_placa_m
-        # Valor TECNICO: quanto de tecido cada peça consome no sentido do
-        # comprimento. Não depende do lote e não inclui a margem de segurança.
+        # Etapa 5: placas x comprimento da placa (a margem ja esta nele).
+        metragem_total_vies_m = arredondar_decimal(
+            placas_para_consumo * largura_placa_m,
+            2,
+        )
+        # Informativo: rateio do total da etapa 5 (o Fio Reto não entra no
+        # Cálculo Médio, então não precisa ser um valor técnico estável).
         metragem_por_peca_vies_m = arredondar_decimal(
-            dados.comprimento_vies_peca_m / tiras_por_placa,
+            metragem_total_vies_m / dados.total_pecas,
             4,
         )
 

@@ -74,7 +74,14 @@ class DebrumRunCreate(BaseModel):
 
     # Campos calculados (preenchidos pelo serviço — ignorados se enviados pelo cliente)
     tiras_por_placa: Optional[int] = Field(default=None)
-    pecas_por_tira: Optional[int] = Field(default=None, description="None em Ribana (sem peças por tira)")
+    pecas_por_tira: Optional[int] = Field(
+        default=None,
+        description=(
+            "None em Ribana (sem peças por tira). ENTRADA obrigatória no Fio Reto: "
+            "quantas peças o operador quer tirar de cada tira — é dela que sai o "
+            "comprimento da placa. Nos demais tipos é calculado pelo serviço."
+        )
+    )
     pecas_por_placa: Optional[int] = Field(default=None)
     placas_necessarias: Optional[float] = Field(default=None)
     placas_para_consumo: Optional[float] = Field(
