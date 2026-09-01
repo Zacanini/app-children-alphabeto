@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import React, { useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { RiscoCorteProvider } from '../contexts/RiscoCorteContext'
 import { DistribuicaoProvider } from '../contexts/DistribuicaoContext'
@@ -6,6 +6,8 @@ import CalculoMedioPeca from './CalculoMedioPeca'
 import HistoricoRiscos from './HistoricoRiscos'
 import HistoricoDistribuicao from './HistoricoDistribuicao'
 import Distribuicao from './Distribuicao'
+import DistribuicaoCoordenada from './distribuicao-coordenada'
+import MediaCoordenada from './media-coordenada'
 import Debrum from './debrum/Debrum'
 import DashboardHome from './dashboard/DashboardHome'
 import RelatoriosHome from './relatorios/RelatoriosHome'
@@ -117,7 +119,10 @@ const NAV_ITEMS = [
   { key: 'distribuicao', label: 'Distribuição de Tecido', icon: icons.distribuicao },
   { key: 'historico-distribuicao', label: 'Histórico Distribuição', icon: icons.historicoDistrib },
   { key: 'debrum', label: 'Debrum / Viés', icon: icons.vies },
-  { key: 'relatorios', label: 'Relatórios', icon: icons.relatorios },
+  // `grupo` abre uma seção nova na sidebar a partir deste item.
+  { key: 'media-coordenada', label: 'Média Coordenada', icon: icons.calculadora, grupo: 'Coordenado' },
+  { key: 'distribuicao-coordenada', label: 'Distribuição Coordenada', icon: icons.distribuicao },
+  { key: 'relatorios', label: 'Relatórios', icon: icons.relatorios, grupo: 'Sistema' },
   { key: 'novidades', label: 'Novidades', icon: icons.novidades },
   { key: 'settings', label: 'Configurações', icon: icons.config },
 ] as const
@@ -164,15 +169,21 @@ function Dashboard(): React.JSX.Element {
 
           <nav className="sidebar-nav">
             {NAV_ITEMS.map(item => (
-              <div
-                key={item.key}
-                className={`sidebar-nav-item ${activeView === item.key ? 'active' : ''}`}
-                onClick={() => setActiveView(item.key)}
-                title={sidebarCollapsed ? item.label : undefined}
-              >
-                <span className="sidebar-nav-icon">{item.icon}</span>
-                {!sidebarCollapsed && <span className="sidebar-nav-text">{item.label}</span>}
-              </div>
+              <React.Fragment key={item.key}>
+                {'grupo' in item && (
+                  <div className="sidebar-nav-grupo">
+                    {!sidebarCollapsed && <span>{item.grupo}</span>}
+                  </div>
+                )}
+                <div
+                  className={`sidebar-nav-item ${activeView === item.key ? 'active' : ''}`}
+                  onClick={() => setActiveView(item.key)}
+                  title={sidebarCollapsed ? item.label : undefined}
+                >
+                  <span className="sidebar-nav-icon">{item.icon}</span>
+                  {!sidebarCollapsed && <span className="sidebar-nav-text">{item.label}</span>}
+                </div>
+              </React.Fragment>
             ))}
           </nav>
 
@@ -224,6 +235,12 @@ function Dashboard(): React.JSX.Element {
 
             {/* View: Distribuição de Tecido */}
             {activeView === 'distribuicao' && <Distribuicao />}
+
+            {/* View: Distribuição Coordenada (N referências, 1 material) */}
+            {activeView === 'distribuicao-coordenada' && <DistribuicaoCoordenada />}
+
+            {/* View: Média Coordenada (N PDFs -> conjunto) */}
+            {activeView === 'media-coordenada' && <MediaCoordenada />}
 
             {/* View: Histórico de Distribuições */}
             {activeView === 'historico-distribuicao' && <HistoricoDistribuicao />}

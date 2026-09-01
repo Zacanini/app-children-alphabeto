@@ -541,3 +541,25 @@
   background-color: color-mix(in srgb, var(--color-info) 15%, transparent);
   color: var(--color-info);
 }
+
+/* ============================================
+   DIVISOR DE SEÇÃO NA SIDEBAR
+   ============================================ */
+/* Um item com `grupo` abre uma seção nova na sidebar. Fica neste arquivo (e
+   não no CSS do módulo coordenado) porque a sidebar existe em todas as telas —
+   se morasse lá, o divisor só ganharia estilo depois de abrir aquela tela. */
+
+.sidebar-nav-grupo {
+  margin: 1rem 0 0.35rem;
+  padding: 0 0.85rem;
+  border-top: 1px solid var(--border-color);
+  padding-top: 0.85rem;
+}
+
+.sidebar-nav-grupo span {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-tertiary);
+}

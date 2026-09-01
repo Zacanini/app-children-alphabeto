@@ -139,6 +139,9 @@ export interface RiscoCorteListItem {
   quantidade_total_pecas: number
   peso_medio_gramas_peca: number
   has_pdf?: boolean
+  /** Preenchidos quando o risco pertence a um conjunto coordenado. */
+  risk_cut_set_id?: number | null
+  risk_cut_set_name?: string | null
 }
 
 // Tipos para múltiplos modelos

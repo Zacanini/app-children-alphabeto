@@ -59,6 +59,16 @@ class ConsumptionPolicy:
             return 0
         return int(adjusted_resource / average_piece_consumption)
 
+    def resource_for_pieces(self, pieces: int, average_piece_consumption: float) -> float:
+        """Inverso de possible_pieces: quanto recurso N pecas consomem pela media.
+
+        Converte da unidade da media (g/peca ou m/peca) para a unidade do
+        recurso (kg ou m). Usado para estimar consumo ANTES de montar o plano.
+        """
+        if pieces <= 0 or average_piece_consumption <= 0:
+            return 0.0
+        return pieces * average_piece_consumption
+
     def real_average_from_plan(self, used_resource: float, produced_qty: int) -> float | None:
         if used_resource <= 0 or produced_qty <= 0:
             return None
@@ -114,6 +124,12 @@ class WeightConsumptionPolicy(ConsumptionPolicy):
         if adjusted_resource <= 0 or average_piece_consumption <= 0:
             return 0
         return int((adjusted_resource * 1000) / average_piece_consumption)
+
+    def resource_for_pieces(self, pieces: int, average_piece_consumption: float) -> float:
+        # Media em g/peca, recurso em kg.
+        if pieces <= 0 or average_piece_consumption <= 0:
+            return 0.0
+        return (pieces * average_piece_consumption) / 1000
 
     def real_average_from_plan(self, used_resource: float, produced_qty: int) -> float | None:
         if used_resource <= 0 or produced_qty <= 0:

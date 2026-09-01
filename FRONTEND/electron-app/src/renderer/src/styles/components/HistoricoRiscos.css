@@ -871,3 +871,89 @@
 [data-theme='dark'] .historico-table tr:hover td {
   background-color: #2d2d2d;
 }
+
+/* ============================================
+   AGRUPAMENTO POR CONJUNTO COORDENADO
+   ============================================ */
+/* Mesma linguagem visual do agrupamento por lote que o Histórico de
+   Distribuição já usa, para as duas telas se lerem igual. */
+
+.group-header-row {
+  cursor: pointer;
+  background: linear-gradient(90deg, rgba(108, 63, 197, 0.15) 0%, rgba(108, 63, 197, 0.06) 100%);
+  border-bottom: 2px solid rgba(108, 63, 197, 0.4);
+  border-top: 1px solid rgba(108, 63, 197, 0.25);
+  transition: background-color 0.15s;
+  box-shadow: inset 3px 0 0 #6c3fc5;
+}
+
+.group-header-row:hover {
+  background: linear-gradient(90deg, rgba(108, 63, 197, 0.22) 0%, rgba(108, 63, 197, 0.10) 100%);
+}
+
+.group-header-row td {
+  padding: 0.6rem 0.75rem;
+}
+
+.group-header-content {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.85rem;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.group-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.group-toggle-icon {
+  font-size: 0.6rem;
+  color: #a07ee0;
+  min-width: 10px;
+  flex-shrink: 0;
+}
+
+.group-risco-nome {
+  font-weight: 700;
+  color: var(--text-color);
+  font-size: 0.85rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.group-data-text {
+  color: var(--text-secondary, #888);
+  font-size: 0.78rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.group-fabric-badge {
+  font-size: 0.68rem !important;
+  padding: 0.15rem 0.4rem !important;
+}
+
+.group-count-label {
+  color: #a07ee0;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+/* Referência dentro de um conjunto: recuada para deixar claro que pertence
+   ao cabeçalho acima. */
+.historico-table tbody tr.row-do-conjunto td:nth-child(2) {
+  padding-left: 2rem;
+}
+
+.historico-table tbody tr.row-do-conjunto {
+  background: color-mix(in srgb, var(--color-primary) 4%, transparent);
+}

@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useMemo } from 'react'
 import { isAxiosError } from 'axios'
 import api from '../../../services/api.service'
 import {
@@ -7,6 +7,10 @@ import {
   RiscoCorteMultiplosResponse
 } from '../../../contexts/RiscoCorteContext'
 import { montarNomeFinal } from '../../../utils/nome-arquivo'
+import {
+  montarPayloadCalculo,
+  montarPayloadCalculoMultiplos
+} from '../../../utils/risco-calculo-payload'
 import {
   BlocoGramatura,
   ResultadoBloco,
@@ -78,62 +82,33 @@ export function useCalculo(
   const temMultiplosModelos =
     !!modelosInfo?.tem_multiplos_modelos && modelosAgrupados.length > 1
 
-  const montarDebrunsIntegradosPayload = useCallback((bloco: BlocoGramatura) => {
-    const isLengthMode = bloco.calculationMode === 'length'
-    const configs = normalizarDebrunsDoBloco(bloco).filter(d => d.enabled)
-    if (configs.length === 0) return null
-
-    const payload: Array<{
-      tipo_debrum: 'aberto' | 'ribana' | 'vies'
-      largura_placa_m: number
-      largura_vies_m: number
-      comprimento_vies_peca_m: number
-      nome?: string
-    }> = []
-
-    for (const config of configs) {
-      const larguraPlaca = parseFloat(config.larguraPlacaM)
-      const larguraVies = parseFloat(config.larguraViesM)
-      const comprimentoViesPeca = parseFloat(config.comprimentoViesPecaM)
-
-      if (
-        isNaN(larguraPlaca) || larguraPlaca <= 0 ||
-        isNaN(larguraVies) || larguraVies <= 0 ||
-        isNaN(comprimentoViesPeca) || comprimentoViesPeca <= 0
-      ) {
-        continue // ignora debruns incompletos/inválidos
-      }
-
-      payload.push({
-        // Modo Tecido só aceita 'vies'; modo Malha só aceita 'aberto'/'ribana'.
-        tipo_debrum: isLengthMode ? 'vies' : config.tipoDebrum === 'ribana' ? 'ribana' : 'aberto',
-        largura_placa_m: larguraPlaca,
-        largura_vies_m: larguraVies,
-        comprimento_vies_peca_m: comprimentoViesPeca,
-        ...(config.nome?.trim() ? { nome: config.nome.trim() } : {})
-      })
-    }
-
-    return payload.length > 0 ? payload : null
-  }, [])
-
-  const montarAuditoriaPdfPayload = useCallback(() => ({
-    paginas_excluidas_lista: pdfAuditMetadata.paginasExcluidas,
-    paginas_originais_mantidas: pdfAuditMetadata.paginasOriginaisMantidas,
-    total_paginas_original: pdfAuditMetadata.totalPaginasOriginal || null
-  }), [pdfAuditMetadata])
+  const auditoria = useMemo(
+    () => ({
+      paginasExcluidas: pdfAuditMetadata.paginasExcluidas,
+      paginasOriginaisMantidas: pdfAuditMetadata.paginasOriginaisMantidas,
+      totalPaginasOriginal: pdfAuditMetadata.totalPaginasOriginal
+    }),
+    [pdfAuditMetadata]
+  )
 
   const calcularBloco = useCallback(
     async (bloco: BlocoGramatura): Promise<ResultadoBloco> => {
       const nomeFinal = montarNomeFinal(bloco.nome, nomeArquivo)
       const calculationMode = bloco.calculationMode
-      const debrunsIntegrados = montarDebrunsIntegradosPayload(bloco)
+      const debruns = normalizarDebrunsDoBloco(bloco)
+
+      const base = {
+        nomeArquivo: nomeFinal,
+        calculationMode,
+        pdfBase64,
+        debruns,
+        auditoria
+      }
 
       // Caso 1: risco com múltiplos modelos
       if (temMultiplosModelos) {
-        // Gramatura "principal" do payload — para o backend ainda exigir um
-        // valor numérico no campo `gramatura_metro`, usamos a primeira
-        // gramatura disponível do bloco (modo same -> input direto;
+        // O backend ainda exige um `gramatura_metro` numérico, então usamos a
+        // primeira gramatura disponível do bloco (modo same -> input direto;
         // modo different -> primeiro valor preenchido).
         let gramaturaPrincipal: number | null = null
         const gramaturasPorModeloNum: Record<string, number> = {}
@@ -157,40 +132,15 @@ export function useCalculo(
           throw new Error(`Bloco "${nomeFinal}" sem gramatura válida.`)
         }
 
-        const gruposComLargura = modelosAgrupados.map(grupo => ({
-          modelo_base: grupo.modelo_base,
-          paginas: grupo.paginas,
-          quantidade_paginas: grupo.quantidade_paginas,
-          medidas: grupo.medidas.map(medida => ({
-            ...medida,
-            comprimento_arredondado: Math.ceil(medida.COMPRIMENTO) + 3
-          }))
-        }))
-
-        const payload: Record<string, unknown> = {
-          nome_arquivo: nomeFinal,
-          gramatura_metro: gramaturaPrincipal ?? 0,
-          calculation_mode: calculationMode,
-          modelos: gruposComLargura,
-          pdf_base64: pdfBase64,
-          ...montarAuditoriaPdfPayload()
-        }
-
-        if (debrunsIntegrados) {
-          payload.debruns_integrados = debrunsIntegrados
-        }
-
-        if (
-          bloco.gramaturaMode === 'different' &&
-          calculationMode === 'weight' &&
-          Object.keys(gramaturasPorModeloNum).length > 0
-        ) {
-          payload.gramaturas_por_modelo = gramaturasPorModeloNum
-        }
-
         const response = await api.post<RiscoCorteMultiplosResponse>(
           '/api/riscos-corte/calcular-multiplos',
-          payload
+          montarPayloadCalculoMultiplos({
+            ...base,
+            gramatura: gramaturaPrincipal ?? 0,
+            modelosAgrupados,
+            gramaturasPorModelo:
+              bloco.gramaturaMode === 'different' ? gramaturasPorModeloNum : undefined
+          })
         )
         return { kind: 'multiplos', data: response.data }
       }
@@ -201,27 +151,13 @@ export function useCalculo(
         throw new Error(`Bloco "${nomeFinal}" sem gramatura válida.`)
       }
 
-      const medidasComComprimentoArredondado = medidasPorPagina.map(medida => ({
-        ...medida,
-        comprimento_arredondado: Math.ceil(medida.COMPRIMENTO) + 3
-      }))
-
-      const payload: Record<string, unknown> = {
-        nome_arquivo: nomeFinal,
-        gramatura_metro: calculationMode === 'length' ? 0 : num,
-        calculation_mode: calculationMode,
-        medidas_por_pagina: medidasComComprimentoArredondado,
-        pdf_base64: pdfBase64,
-        ...montarAuditoriaPdfPayload()
-      }
-
-      if (debrunsIntegrados) {
-        payload.debruns_integrados = debrunsIntegrados
-      }
-
       const response = await api.post<RiscoCorteResponse>(
         '/api/riscos-corte/calcular',
-        payload
+        montarPayloadCalculo({
+          ...base,
+          gramatura: calculationMode === 'length' ? 0 : num,
+          medidas: medidasPorPagina
+        })
       )
       return { kind: 'single', data: response.data }
     },
@@ -231,8 +167,7 @@ export function useCalculo(
       modelosAgrupados,
       medidasPorPagina,
       pdfBase64,
-      montarDebrunsIntegradosPayload,
-      montarAuditoriaPdfPayload
+      auditoria
     ]
   )
 

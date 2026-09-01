@@ -399,3 +399,114 @@ class SimulacaoCenarioResponse(BaseModel):
         None,
         description="Índice do cenário mais otimizado (se aplicável)"
     )
+
+
+# ============================================================
+# DISTRIBUICAO COORDENADA
+# ============================================================
+# N referencias dividindo o MESMO tecido/malha. Cada referencia mantem a media
+# dela; o conjunto so amarra quem divide o pool de material.
+
+
+class DistribuicaoCoordenadaRequest(BaseModel):
+    """Request para calcular a distribuicao de um conjunto coordenado."""
+    risk_cut_set_id: int = Field(..., description="ID do conjunto coordenado")
+    kg_disponivel: float = Field(
+        ..., gt=0,
+        description=(
+            "Material disponivel para o conjunto INTEIRO, ja liquido de tara. "
+            "A tara e descontada uma vez so (o conjunto tem um bloco de material)."
+        )
+    )
+    demandas: Dict[int, Dict[str, int]] = Field(
+        ...,
+        description="Grade desejada por referencia: {risco_corte_id: {tamanho: qtd}}"
+    )
+
+    @model_validator(mode="after")
+    def validar_demandas(self):
+        if not self.demandas:
+            raise ValueError("Informe a grade de pelo menos uma referencia")
+        for risco_id, grade in self.demandas.items():
+            if not grade or sum(grade.values()) <= 0:
+                raise ValueError(
+                    f"A grade da referencia {risco_id} nao pode estar vazia"
+                )
+        return self
+
+
+class ReferenciaCoordenada(BaseModel):
+    """Resultado de uma referencia dentro do conjunto."""
+    risco_corte_id: int = Field(..., description="ID do risco desta referencia")
+    nome_risco: str = Field(..., description="Nome do arquivo do risco")
+    display_order: int = Field(..., ge=1, description="Ordem de exibicao no conjunto")
+    fatia_recebida: float = Field(
+        ..., ge=0,
+        description="Material que coube a esta referencia na ultima rodada"
+    )
+    fechou_grade: bool = Field(
+        ...,
+        description="True quando a grade foi atendida sem acionar redistribuicao proporcional"
+    )
+    resultado: DistribuicaoResponse = Field(
+        ..., description="Resultado completo da distribuicao desta referencia"
+    )
+
+
+class DistribuicaoCoordenadaResponse(BaseModel):
+    """Resultado do calculo coordenado."""
+    risk_cut_set_id: int = Field(..., description="ID do conjunto coordenado")
+    nome_conjunto: str = Field(..., description="Nome do conjunto")
+    calculation_mode: CalculationMode = "weight"
+    resource_unit: Literal["kg", "m"] = "kg"
+    average_unit: Literal["g/peca", "m/peca"] = "g/peca"
+
+    disponivel_ajustado: float = Field(
+        ..., ge=0, description="Material disponivel para o conjunto (liquido de tara)"
+    )
+    consumo_estimado_pela_media: float = Field(
+        ..., ge=0,
+        description=(
+            "INFORMATIVO: soma de (pecas x media propria) de cada referencia. "
+            "E a conta que o operador confere na mao — NAO decide nada."
+        )
+    )
+    consumo_real_medido: float = Field(
+        ..., ge=0,
+        description=(
+            "Consumo real das grades cheias, medido pelo plano de corte. "
+            "E ESTE valor que decide se o conjunto cabe."
+        )
+    )
+    estimativa_divergiu: bool = Field(
+        default=False,
+        description="True quando estimativa e consumo real discordam sobre caber ou nao"
+    )
+    consumo_total: float = Field(
+        ..., ge=0, description="Material efetivamente gasto pelo resultado final"
+    )
+    sobrando: float = Field(
+        ..., ge=0, description="Material restante ao final (disponivel - consumo_total)"
+    )
+
+    coube_direto: bool = Field(
+        ...,
+        description="True quando as N grades cheias couberam e nao houve rateio"
+    )
+    total_rodadas: int = Field(
+        ..., ge=0, description="Rodadas de rateio executadas (0 quando coube direto)"
+    )
+    total_chapas: int = Field(..., ge=0, description="Total de chapas do conjunto")
+    percentual_utilizacao: float = Field(
+        ..., ge=0, description="(consumo_total / disponivel) x 100"
+    )
+
+    referencias: List[ReferenciaCoordenada] = Field(
+        default_factory=list, description="Resultado por referencia, na ordem do conjunto"
+    )
+    mensagens: List[str] = Field(
+        default_factory=list, description="Mensagens do calculo coordenado"
+    )
+    data_calculo: datetime = Field(
+        default_factory=datetime.now, description="Data e hora do calculo"
+    )

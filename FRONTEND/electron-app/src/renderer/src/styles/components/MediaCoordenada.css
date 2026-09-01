@@ -1,0 +1,342 @@
+/* Média Coordenada — N PDFs viram N referências de um conjunto.
+   Reusa a base de Distribuicao.css; aqui só o que é específico. */
+
+/* ============================================
+   LISTA DE ARQUIVOS (etapa 1)
+   ============================================ */
+
+.coord-arquivo-lista {
+  list-style: none;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.coord-arquivo {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-elevated);
+  transition: border-color 0.2s ease;
+}
+
+.coord-arquivo.inspecionando,
+.coord-arquivo.processando {
+  border-style: dashed;
+  opacity: 0.75;
+}
+
+.coord-arquivo.erro {
+  border-color: var(--color-danger);
+  background: rgba(239, 83, 80, 0.06);
+}
+
+.coord-arquivo-ordem {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.coord-arquivo-icone {
+  color: var(--text-tertiary);
+  flex-shrink: 0;
+}
+
+.coord-arquivo-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.coord-arquivo-info strong {
+  font-size: 0.92rem;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+.coord-arquivo-info span {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.coord-arquivo.erro .coord-arquivo-info span {
+  color: var(--color-danger);
+}
+
+.coord-arquivo-remover {
+  border: none;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  padding: 0.35rem;
+  display: flex;
+  border-radius: 8px;
+}
+
+.coord-arquivo-remover:hover {
+  color: var(--color-danger);
+  background: rgba(239, 83, 80, 0.1);
+}
+
+/* ============================================
+   REVISÃO POR REFERÊNCIA (etapa 2)
+   ============================================ */
+
+.coord-revisao {
+  padding: 1.5rem;
+  border-radius: 14px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  margin-bottom: 1.5rem;
+}
+
+.coord-revisao-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.25rem;
+}
+
+.coord-revisao-header h4 {
+  margin: 0 0 0.25rem;
+  color: var(--text-primary);
+}
+
+.coord-revisao-header p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.coord-paginas-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 1.75rem;
+}
+
+.coord-pagina {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 2px solid var(--border-color);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.coord-pagina:hover {
+  border-color: var(--color-primary-light);
+}
+
+/* Página descartada: fica visivelmente fora do cálculo. */
+.coord-pagina.excluida {
+  border-color: var(--color-danger);
+  background: transparent;
+  color: var(--text-tertiary);
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+/* ============================================
+   DEBRUM POR REFERÊNCIA
+   ============================================ */
+
+.coord-debrum {
+  border-top: 1px solid var(--border-color);
+  padding-top: 1.25rem;
+}
+
+.coord-debrum-header {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.coord-debrum-header h4 {
+  margin: 0;
+  font-size: 0.98rem;
+  color: var(--text-primary);
+}
+
+.coord-debrum-dica {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.coord-debrum-item {
+  padding: 1rem;
+  border-radius: 12px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  margin-bottom: 0.85rem;
+}
+
+.coord-debrum-item-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.85rem;
+}
+
+.coord-debrum-remover {
+  border: none;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  display: flex;
+  padding: 0.25rem;
+}
+
+.coord-debrum-remover:hover {
+  color: var(--color-danger);
+}
+
+.coord-debrum-campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0.85rem;
+}
+
+.coord-debrum-campos .form-group {
+  margin: 0;
+}
+
+.coord-debrum-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.9rem;
+  padding-top: 0.85rem;
+  border-top: 1px dashed var(--border-color);
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  align-items: center;
+}
+
+.coord-debrum-preview strong {
+  margin-left: auto;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  background: rgba(255, 138, 101, 0.16);
+  color: var(--color-primary);
+  font-size: 0.88rem;
+}
+
+.coord-debrum-nota {
+  margin: 0.85rem 0 0;
+  font-size: 0.78rem;
+  color: var(--text-tertiary);
+  font-style: italic;
+}
+
+/* ============================================
+   RESUMO DO CONJUNTO (etapa 3)
+   ============================================ */
+
+.coord-resumo-lista {
+  list-style: none;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.coord-resumo-lista li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.85rem;
+  border-radius: 10px;
+  background: var(--bg-secondary);
+  font-size: 0.88rem;
+  color: var(--text-primary);
+}
+
+.coord-resumo-meta {
+  margin-left: auto;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+/* ============================================
+   RESULTADO (etapa 4)
+   ============================================ */
+
+.coord-resultado-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.coord-resultado-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 1.25rem;
+  border-radius: 14px;
+  background: var(--bg-elevated);
+  border: 2px solid var(--color-primary);
+}
+
+.coord-resultado-card strong {
+  font-size: 0.92rem;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+.coord-resultado-media {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+.coord-resultado-meta {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 768px) {
+  .coord-resultado-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .coord-debrum-campos {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ============================================
+   TÍTULO DE SEÇÃO DENTRO DA ETAPA
+   ============================================ */
+
+.coord-secao-titulo {
+  margin: 2rem 0 1rem;
+  font-size: 1rem;
+  color: var(--text-primary);
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border-color);
+}

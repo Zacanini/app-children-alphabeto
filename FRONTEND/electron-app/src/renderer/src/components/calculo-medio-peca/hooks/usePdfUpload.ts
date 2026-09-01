@@ -1,49 +1,11 @@
 import { useState, useCallback } from 'react'
-import { isAxiosError } from 'axios'
-import api from '../../../services/api.service'
-import { useRiscoCorte, MedidaPagina, GradeItem, ModelosInfo } from '../../../contexts/RiscoCorteContext'
+import { useRiscoCorte } from '../../../contexts/RiscoCorteContext'
+import {
+  RiscoPdfError,
+  inspecionarPdf,
+  processarPdf
+} from '../../../services/risco-pdf.service'
 import { calcularDistribuicao, agruparMedidasPorModelo } from '../utils'
-
-interface BackendGradeItem {
-  tamanho: string
-  quantidade: number
-}
-
-interface BackendParsedData {
-  M?: string
-  modelo_base?: string
-  COMPRIMENTO?: string
-  LARGURA?: string
-  NTP?: string
-  N?: string
-  T?: string
-  P?: string
-  raw?: string
-  grades?: BackendGradeItem[]
-  tem_multiplas_grades?: boolean
-  total_pecas?: number
-}
-
-interface BackendUploadResponse {
-  error?: string
-  filename: string
-  page_count: number
-  total_paginas_original?: number
-  paginas_excluidas?: number[]
-  paginas_originais_mantidas?: number[]
-  pdf_base64_efetivo?: string
-  arrays?: {
-    codigo: Array<{
-      page_number: number
-      page_number_original?: number
-      text: string
-      has_content: boolean
-      used_fallback: boolean
-      parsed?: BackendParsedData | null
-    }>
-  }
-  modelos_info?: ModelosInfo
-}
 
 interface UsePdfUploadReturn {
   selectedFile: File | null
@@ -124,34 +86,16 @@ export function usePdfUpload(
   const loadPdfPageMetadata = useCallback(async (file: File): Promise<void> => {
     setIsInspectingPdf(true)
 
-    const formData = new FormData()
-    formData.append('file', file)
-    formData.append('apenas_contar_paginas', 'true')
-
     try {
-      const response = await api.post<BackendUploadResponse>('/upload-pdf/', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      })
-
-      const data = response.data
-
-      if (data.error) {
-        setErrorMessage(data.error)
-        return
-      }
-
-      setPageCount(data.page_count)
-      setTotalPaginasOriginal(data.total_paginas_original ?? data.page_count)
-      setPaginasOriginaisMantidas(data.paginas_originais_mantidas ?? [])
+      const info = await inspecionarPdf(file)
+      setPageCount(info.pageCount)
+      setTotalPaginasOriginal(info.totalPaginasOriginal)
+      setPaginasOriginaisMantidas(info.paginasOriginaisMantidas)
       setHasLoadedPageMetadata(true)
     } catch (error) {
-      console.error('❌ [PDF] Erro ao ler páginas:', error)
-      if (isAxiosError(error)) {
-        const errorMsg = error.response?.data?.error || error.message || 'Erro ao ler as páginas do PDF'
-        setErrorMessage(errorMsg)
-      } else {
-        setErrorMessage('Erro desconhecido ao ler as páginas do PDF')
-      }
+      setErrorMessage(
+        error instanceof RiscoPdfError ? error.message : 'Erro desconhecido ao ler as páginas do PDF'
+      )
     } finally {
       setIsInspectingPdf(false)
     }
@@ -253,130 +197,29 @@ export function usePdfUpload(
     setIsUploading(true)
     setErrorMessage('')
 
-    const formData = new FormData()
-    formData.append('file', selectedFile)
-    formData.append('paginas_excluidas_json', JSON.stringify(paginasExcluidas))
-
     try {
-      const response = await api.post<BackendUploadResponse>('/upload-pdf/', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      })
-
-      const data = response.data
-
-      console.log('📄 [PDF] Resposta do backend:', data)
-
-      if (data.error) {
-        setErrorMessage(data.error)
-        setIsUploading(false)
-        return
-      }
-
-      if (!data.arrays?.codigo || data.arrays.codigo.length === 0) {
-        setErrorMessage('Nenhum dado válido encontrado no PDF')
-        setIsUploading(false)
-        return
-      }
-
-      const medidas: MedidaPagina[] = []
-
-      for (const item of data.arrays.codigo) {
-        console.log('📋 [PDF] Processando página:', item.page_number, item)
-
-        if (item.parsed && item.has_content) {
-          const parsed = item.parsed
-
-          console.log('✅ [PDF] Dados parseados encontrados:', parsed)
-
-          if (
-            parsed.M &&
-            parsed.COMPRIMENTO &&
-            parsed.LARGURA &&
-            parsed.N &&
-            (parsed.grades?.length || (parsed.T && parsed.P))
-          ) {
-            let grades: GradeItem[] = []
-
-            if (parsed.grades && parsed.grades.length > 0) {
-              grades = parsed.grades.map(g => ({
-                tamanho: g.tamanho,
-                quantidade: g.quantidade
-              }))
-            } else if (parsed.T && parsed.P) {
-              const quantidade = parseInt(parsed.P)
-              grades = [{ tamanho: parsed.T, quantidade }]
-            }
-
-            const medida: MedidaPagina = {
-              pagina: item.page_number,
-              pagina_original: item.page_number_original,
-              M: parsed.M,
-              modelo_base: parsed.modelo_base || parsed.M?.split('.')[0] || parsed.M,
-              COMPRIMENTO: parseFloat(parsed.COMPRIMENTO),
-              LARGURA: parseFloat(parsed.LARGURA),
-              N: parseInt(parsed.N),
-              grades: grades,
-              T: grades[0]?.tamanho || parsed.T || '',
-              P: grades[0]?.quantidade || parseInt(parsed.P || '0'),
-              tem_distribuicao_dupla: grades.length > 1,
-              ntp_original: parsed.NTP
-            }
-            medidas.push(medida)
-            console.log('✅ [PDF] Medida adicionada:', medida, 'Grades:', grades)
-          } else {
-            console.warn('⚠️ [PDF] Campos obrigatórios faltando:', {
-              M: parsed.M,
-              COMPRIMENTO: parsed.COMPRIMENTO,
-              LARGURA: parsed.LARGURA,
-              N: parsed.N,
-              T: parsed.T,
-              P: parsed.P
-            })
-          }
-        } else {
-          console.warn('⚠️ [PDF] Página sem dados parseados ou sem conteúdo:', {
-            has_content: item.has_content,
-            has_parsed: !!item.parsed,
-            text: item.text?.substring(0, 100)
-          })
-        }
-      }
-
-      console.log(`📊 [PDF] Total de medidas extraídas: ${medidas.length}`)
-
-      if (medidas.length === 0) {
-        setErrorMessage('Nenhuma medida válida encontrada no PDF. Verifique se o PDF contém os dados nas áreas esperadas.')
-        setIsUploading(false)
-        return
-      }
-
-      const distribuicao = calcularDistribuicao(medidas)
-
-      console.log('📊 [PDF] Distribuição calculada:', distribuicao)
+      const processado = await processarPdf(selectedFile, paginasExcluidas)
 
       setNomeArquivo(selectedFile.name)
-      setMedidasPorPagina(medidas)
-      setDistribuicaoTamanhos(distribuicao)
-      setPageCount(data.page_count)
-      setTotalPaginasOriginal(data.total_paginas_original ?? data.page_count)
-      setPaginasExcluidas(data.paginas_excluidas ?? [])
-      setPaginasOriginaisMantidas(data.paginas_originais_mantidas ?? [])
-      setPdfBase64(data.pdf_base64_efetivo ?? pdfBase64)
+      setMedidasPorPagina(processado.medidas)
+      setDistribuicaoTamanhos(calcularDistribuicao(processado.medidas))
+      setPageCount(processado.pageCount)
+      setTotalPaginasOriginal(processado.totalPaginasOriginal)
+      setPaginasExcluidas(processado.paginasExcluidas)
+      setPaginasOriginaisMantidas(processado.paginasOriginaisMantidas)
+      setPdfBase64(processado.pdfBase64Efetivo ?? pdfBase64)
       setHasLoadedPageMetadata(true)
       setHasProcessedPdf(true)
       setIsPageSelectionDirty(false)
 
-      if (data.modelos_info) {
-        setModelosInfo(data.modelos_info)
-        console.log('📊 [PDF] Modelos info:', data.modelos_info)
+      if (processado.modelosInfo) {
+        setModelosInfo(processado.modelosInfo)
 
-        if (data.modelos_info.tem_multiplos_modelos) {
-          const grupos = agruparMedidasPorModelo(medidas, data.modelos_info)
-          setModelosAgrupados(grupos)
-          if (data.modelos_info.modelos_unicos.length > 0) {
-            setModeloAtivo(data.modelos_info.modelos_unicos[0])
+        if (processado.modelosInfo.tem_multiplos_modelos) {
+          setModelosAgrupados(agruparMedidasPorModelo(processado.medidas, processado.modelosInfo))
+          if (processado.modelosInfo.modelos_unicos.length > 0) {
+            setModeloAtivo(processado.modelosInfo.modelos_unicos[0])
           }
-          console.log('📊 [PDF] Múltiplos modelos detectados:', grupos)
         }
       } else {
         setModelosInfo(null)
@@ -384,21 +227,13 @@ export function usePdfUpload(
         setModeloAtivo(null)
       }
 
-      console.log('✅ [PDF] Dados salvos no contexto')
-
       if (advanceAfterProcess) {
         setCurrentStep('gramatura')
       }
-
     } catch (error) {
-      console.error('❌ [PDF] Erro ao processar:', error)
-      if (isAxiosError(error)) {
-        const errorMsg = error.response?.data?.error || error.message || 'Erro ao fazer upload do PDF'
-        setErrorMessage(errorMsg)
-        console.error('❌ [PDF] Detalhes do erro:', error.response?.data)
-      } else {
-        setErrorMessage('Erro desconhecido ao processar PDF')
-      }
+      setErrorMessage(
+        error instanceof RiscoPdfError ? error.message : 'Erro desconhecido ao processar PDF'
+      )
     } finally {
       setIsUploading(false)
     }

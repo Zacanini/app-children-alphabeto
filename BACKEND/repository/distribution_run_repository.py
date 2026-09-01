@@ -160,6 +160,17 @@ class DistributionRunRepository:
                 conn.execute(
                     "ALTER TABLE distribution_run ADD COLUMN unlimited_resource INTEGER NOT NULL DEFAULT 0"
                 )
+            if "risk_cut_set_id" not in existing_columns:
+                # Conjunto coordenado: as N execucoes de um mesmo conjunto
+                # compartilham este id (alem do group_id) para que o historico
+                # consiga agrupa-las como uma entrega so.
+                conn.execute(
+                    "ALTER TABLE distribution_run ADD COLUMN risk_cut_set_id INTEGER"
+                )
+                conn.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_distribution_run_risk_cut_set "
+                    "ON distribution_run(risk_cut_set_id)"
+                )
 
             conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_distribution_run_fabric_name_normalized ON distribution_run(fabric_name_normalized)"
@@ -279,8 +290,8 @@ class DistributionRunRepository:
                     total_sheets, is_feasible, utilization_percent,
                     adjustment_type, calculation_mode, selected_strategy,
                     has_surplus_variant, color_name, fabric_name, fabric_name_normalized, group_id,
-                    unlimited_resource, created_at
-                ) VALUES (?, ?, NULL, 1.0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    unlimited_resource, risk_cut_set_id, created_at
+                ) VALUES (?, ?, NULL, 1.0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     dados.risco_corte_id,
                     dados.kg_disponivel_inicial,
@@ -300,6 +311,7 @@ class DistributionRunRepository:
                     fabric_name_normalized,
                     dados.group_id,
                     1 if dados.recurso_ilimitado else 0,
+                    dados.risk_cut_set_id,
                     agora,
                 ),
             )
@@ -842,6 +854,9 @@ class DistributionRunRepository:
             color_name=row['color_name'] if 'color_name' in row.keys() else None,
             fabric_name=row['fabric_name'] if 'fabric_name' in row.keys() else None,
             group_id=row['group_id'] if 'group_id' in row.keys() else None,
+            risk_cut_set_id=(
+                row['risk_cut_set_id'] if 'risk_cut_set_id' in row.keys() else None
+            ),
             data_criacao=datetime.fromisoformat(row['created_at']),
         )
 
@@ -937,6 +952,9 @@ class DistributionRunRepository:
             color_name=row['color_name'] if 'color_name' in row.keys() else None,
             fabric_name=row['fabric_name'] if 'fabric_name' in row.keys() else None,
             group_id=row['group_id'] if 'group_id' in row.keys() else None,
+            risk_cut_set_id=(
+                row['risk_cut_set_id'] if 'risk_cut_set_id' in row.keys() else None
+            ),
             data_criacao=datetime.fromisoformat(row['created_at']),
         )
 
@@ -1257,6 +1275,9 @@ class DistributionRunRepository:
             color_name=row['color_name'] if 'color_name' in row.keys() else None,
             fabric_name=row['fabric_name'] if 'fabric_name' in row.keys() else None,
             group_id=row['group_id'] if 'group_id' in row.keys() else None,
+            risk_cut_set_id=(
+                row['risk_cut_set_id'] if 'risk_cut_set_id' in row.keys() else None
+            ),
             data_criacao=datetime.fromisoformat(row['created_at']),
         )
 

@@ -11,6 +11,12 @@ interface PainelResultadoBlocoProps {
   taraCalculada: number
   onRedistribuirSobra: () => void
   isRedistributing: boolean
+  /**
+   * Distribuicao coordenada passa `false`: la a sobra de cada referencia nao
+   * tem significado isolado (quem administra sobra e o conjunto), entao o CTA
+   * de redistribuir nao pode aparecer por referencia.
+   */
+  permitirRedistribuirSobra?: boolean
 }
 
 export function PainelResultadoBloco({
@@ -20,6 +26,7 @@ export function PainelResultadoBloco({
   taraCalculada,
   onRedistribuirSobra,
   isRedistributing,
+  permitirRedistribuirSobra = true,
 }: PainelResultadoBlocoProps): React.JSX.Element {
   const [activeVariantIndex, setActiveVariantIndex] = useState(0)
   const [collapsedPlanoCorte, setCollapsedPlanoCorte] = useState(true)
@@ -97,6 +104,7 @@ export function PainelResultadoBloco({
   // esses campos são ocultados em vez de mostrar zero sem significado.
   const ilimitado = isRecursoIlimitado(resultado)
   const podeRedistribuirSobra =
+    permitirRedistribuirSobra &&
     !ilimitado && resultado.kg_sobrando > 0 && !resultado.has_surplus_variant
   const mediaReferenciaSobra = resultado.media_real_gramatura ?? resultado.gramatura_peca_real
   const estimativaPecasSobra = mediaReferenciaSobra

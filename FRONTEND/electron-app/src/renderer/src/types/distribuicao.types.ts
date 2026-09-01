@@ -277,6 +277,8 @@ export interface DistribuicaoHistoricoCreate {
   color_name?: string
   fabric_name?: string
   group_id?: string
+  /** Preenchido quando a execucao faz parte de um conjunto coordenado. */
+  risk_cut_set_id?: number | null
 }
 
 export interface DistribuicaoHistoricoResponse {
@@ -311,6 +313,8 @@ export interface DistribuicaoHistoricoResponse {
   color_name?: string
   fabric_name?: string
   group_id?: string
+  /** Preenchido quando a execucao faz parte de um conjunto coordenado. */
+  risk_cut_set_id?: number | null
   data_criacao: string
 }
 
@@ -333,6 +337,8 @@ export interface DistribuicaoHistoricoListItem {
   color_name?: string
   fabric_name?: string
   group_id?: string
+  /** Preenchido quando a execucao faz parte de um conjunto coordenado. */
+  risk_cut_set_id?: number | null
   data_criacao: string
 }
 
@@ -361,4 +367,75 @@ export function criarBlocoDistribuicaoVazio(tamanhos: string[] = []): BlocoDistr
     recursoIlimitado: false,
     demandaTamanhos: criarDemandaTamanhosVazia(tamanhos)
   }
+}
+
+// ============================================
+// CONJUNTO COORDENADO
+// ============================================
+// N referências dividindo o MESMO tecido/malha. Cada referência mantém a média
+// dela; o conjunto só amarra quem divide o pool de material.
+
+export interface ConjuntoCoordenadoItem {
+  risk_cut_id: number
+  display_order: number
+  nome_arquivo: string
+  quantidade_total_pecas: number
+  peso_medio_gramas_peca: number
+  average_unit?: AverageUnit
+}
+
+export interface ConjuntoCoordenado {
+  id: number
+  nome: string
+  data_criacao: string
+  calculation_mode: CalculationMode
+  resource_unit: ResourceUnit
+  gramatura_metro: number
+  quantidade_referencias: number
+  referencias: ConjuntoCoordenadoItem[]
+}
+
+export interface ConjuntoCoordenadoCreate {
+  nome: string
+  risk_cut_ids: number[]
+}
+
+export interface DistribuicaoCoordenadaRequest {
+  risk_cut_set_id: number
+  /** Material do conjunto INTEIRO, já líquido de tara (descontada uma vez só). */
+  kg_disponivel: number
+  /** Grade desejada por referência: { risco_corte_id: { tamanho: qtd } } */
+  demandas: Record<number, Record<string, number>>
+}
+
+export interface ReferenciaCoordenada {
+  risco_corte_id: number
+  nome_risco: string
+  display_order: number
+  fatia_recebida: number
+  fechou_grade: boolean
+  resultado: DistribuicaoResponse
+}
+
+export interface DistribuicaoCoordenadaResponse {
+  risk_cut_set_id: number
+  nome_conjunto: string
+  calculation_mode: CalculationMode
+  resource_unit: ResourceUnit
+  average_unit: AverageUnit
+  disponivel_ajustado: number
+  /** Informativo: a conta pela média, que o operador confere na mão. */
+  consumo_estimado_pela_media: number
+  /** É este que decide se o conjunto cabe. */
+  consumo_real_medido: number
+  estimativa_divergiu: boolean
+  consumo_total: number
+  sobrando: number
+  coube_direto: boolean
+  total_rodadas: number
+  total_chapas: number
+  percentual_utilizacao: number
+  referencias: ReferenciaCoordenada[]
+  mensagens: string[]
+  data_calculo: string
 }

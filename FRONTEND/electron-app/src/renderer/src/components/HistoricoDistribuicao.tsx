@@ -487,6 +487,16 @@ function HistoricoDistribuicao(): React.JSX.Element {
                   const someSelected = groupItems.some(i => selectedIds.has(i.id))
                   const groupColorNames = extrairRotulosUnicos(groupItems.map((item) => item.color_name))
                   const groupFabricNames = extrairRotulosUnicos(groupItems.map((item) => item.fabric_name))
+                  // Coordenado: as N execucoes sao REFERENCIAS diferentes (riscos
+                  // diferentes), nao cores do mesmo risco. Mostrar so o nome do
+                  // primeiro risco esconderia as outras tres.
+                  const ehCoordenado = groupItems.some((item) => !!item.risk_cut_set_id)
+                  const tituloGrupo = ehCoordenado
+                    ? (groupItems.find((item) => item.fabric_name)?.fabric_name ?? 'Conjunto coordenado')
+                    : groupItems[0].nome_arquivo_risco
+                  const rotuloContagem = ehCoordenado
+                    ? `${groupItems.length} referências`
+                    : `${groupItems.length} cores`
 
                   return (
                     <React.Fragment key={`group-${gid}`}>
@@ -497,21 +507,24 @@ function HistoricoDistribuicao(): React.JSX.Element {
                             {/* Lado esquerdo: info do grupo */}
                             <div className="group-header-left">
                               <span className="group-toggle-icon">{isOpen ? '▼' : '▶'}</span>
-                              <strong className="group-risco-nome">{groupItems[0].nome_arquivo_risco}</strong>
+                              <strong className="group-risco-nome">{tituloGrupo}</strong>
+                              {ehCoordenado && (
+                                <span className="badge badge-info group-fabric-badge">🧩 Coordenado</span>
+                              )}
                               <span className="group-data-text">{formatarData(groupItems[0].data_criacao)}</span>
                               <span className="group-cor-badges">
-                                {groupColorNames.map((colorName) => (
+                                {!ehCoordenado && groupColorNames.map((colorName) => (
                                   <span key={colorName} className="badge badge-secondary group-cor-badge">{colorName}</span>
                                 ))}
                               </span>
-                              {groupFabricNames.length > 0 && (
+                              {!ehCoordenado && groupFabricNames.length > 0 && (
                                 <span className="group-fabric-badges">
                                   {groupFabricNames.map((fabricName) => (
                                     <span key={fabricName} className="badge badge-info group-fabric-badge">{fabricName}</span>
                                   ))}
                                 </span>
                               )}
-                              <span className="group-count-label">{groupItems.length} cores</span>
+                              <span className="group-count-label">{rotuloContagem}</span>
                             </div>
                             {/* Lado direito: ações (stopPropagation para não colapsar) */}
                             <div className="group-actions" onClick={e => e.stopPropagation()}>

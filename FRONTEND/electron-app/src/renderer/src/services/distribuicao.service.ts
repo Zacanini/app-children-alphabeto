@@ -13,7 +13,11 @@ import type {
   RiscoCorteOption,
   DistribuicaoHistoricoCreate,
   DistribuicaoHistoricoResponse,
-  DistribuicaoHistoricoListItem
+  DistribuicaoHistoricoListItem,
+  ConjuntoCoordenado,
+  ConjuntoCoordenadoCreate,
+  DistribuicaoCoordenadaRequest,
+  DistribuicaoCoordenadaResponse
 } from '../types/distribuicao.types'
 
 // ============================================
@@ -296,6 +300,85 @@ class DistribuicaoService {
       link.click()
       document.body.removeChild(link)
       URL.revokeObjectURL(url)
+    }
+  }
+
+  // ============================================
+  // CONJUNTO COORDENADO
+  // ============================================
+
+  /**
+   * Agrupa N riscos já calculados num conjunto coordenado.
+   * As referências precisam ter o mesmo modo de cálculo e a mesma gramatura —
+   * o backend valida e recusa conjuntos heterogêneos.
+   */
+  async criarConjunto(request: ConjuntoCoordenadoCreate): Promise<ConjuntoCoordenado> {
+    try {
+      const response = await api.post<ConjuntoCoordenado>('/api/riscos-corte/conjunto', request)
+      return response.data
+    } catch (error) {
+      if (this.isAxiosError(error)) {
+        throw new Error(error.response?.data?.detail || 'Erro ao criar conjunto coordenado')
+      }
+      throw new Error('Erro desconhecido ao criar conjunto coordenado')
+    }
+  }
+
+  async listarConjuntos(): Promise<ConjuntoCoordenado[]> {
+    try {
+      const response = await api.get<ConjuntoCoordenado[]>('/api/riscos-corte/conjunto')
+      return response.data
+    } catch (error) {
+      if (this.isAxiosError(error)) {
+        throw new Error(error.response?.data?.detail || 'Erro ao listar conjuntos coordenados')
+      }
+      throw new Error('Erro desconhecido ao listar conjuntos coordenados')
+    }
+  }
+
+  async buscarConjunto(conjuntoId: number): Promise<ConjuntoCoordenado> {
+    try {
+      const response = await api.get<ConjuntoCoordenado>(`/api/riscos-corte/conjunto/${conjuntoId}`)
+      return response.data
+    } catch (error) {
+      if (this.isAxiosError(error)) {
+        throw new Error(error.response?.data?.detail || 'Erro ao buscar conjunto coordenado')
+      }
+      throw new Error('Erro desconhecido ao buscar conjunto coordenado')
+    }
+  }
+
+  async deletarConjunto(conjuntoId: number): Promise<void> {
+    try {
+      await api.delete(`/api/riscos-corte/conjunto/${conjuntoId}`)
+    } catch (error) {
+      if (this.isAxiosError(error)) {
+        throw new Error(error.response?.data?.detail || 'Erro ao remover conjunto coordenado')
+      }
+      throw new Error('Erro desconhecido ao remover conjunto coordenado')
+    }
+  }
+
+  /**
+   * Calcula a distribuição coordenada: N referências dividindo o mesmo material.
+   * `kg_disponivel` deve vir já líquido de tara — o conjunto tem um bloco só.
+   */
+  async calcularCoordenada(
+    request: DistribuicaoCoordenadaRequest
+  ): Promise<DistribuicaoCoordenadaResponse> {
+    try {
+      const response = await api.post<DistribuicaoCoordenadaResponse>(
+        '/distribuicao/calcular-coordenada',
+        request
+      )
+      return response.data
+    } catch (error) {
+      if (this.isAxiosError(error)) {
+        throw new Error(
+          error.response?.data?.detail || 'Erro ao calcular distribuição coordenada'
+        )
+      }
+      throw new Error('Erro desconhecido ao calcular distribuição coordenada')
     }
   }
 

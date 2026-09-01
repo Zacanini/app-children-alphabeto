@@ -81,6 +81,24 @@ CREATE TABLE IF NOT EXISTS risk_cut_calc_snapshot (
     FOREIGN KEY (risk_cut_id) REFERENCES risk_cut(id) ON DELETE CASCADE
 );
 
+-- Conjunto coordenado: N referencias que serao cortadas do MESMO tecido/malha.
+-- Cada referencia mantem a media dela; o conjunto so amarra quem divide o rolo.
+CREATE TABLE IF NOT EXISTS risk_cut_set (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT NOT NULL,
+    created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS risk_cut_set_item (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    risk_cut_set_id INTEGER NOT NULL,
+    risk_cut_id     INTEGER NOT NULL,
+    display_order   INTEGER NOT NULL DEFAULT 1,
+    FOREIGN KEY (risk_cut_set_id) REFERENCES risk_cut_set(id) ON DELETE CASCADE,
+    FOREIGN KEY (risk_cut_id) REFERENCES risk_cut(id),
+    UNIQUE (risk_cut_set_id, risk_cut_id)
+);
+
 -- ============================================================
 -- MODULOS FUTUROS — estrutura reservada, sem logica implementada
 -- ============================================================
@@ -186,8 +204,10 @@ CREATE TABLE IF NOT EXISTS distribution_run (
     fabric_name          TEXT,                              -- nome exibivel do tecido informado pelo operador
     fabric_name_normalized TEXT,                            -- chave normalizada para agrupamento case-insensitive
     group_id             TEXT,                              -- UUID da sessao de salvar, igual para todas as cores do mesmo lote
+    risk_cut_set_id      INTEGER,                           -- conjunto coordenado: igual para as N referencias que dividiram o mesmo material
     created_at           TEXT NOT NULL DEFAULT (datetime('now')),
-    FOREIGN KEY (risk_cut_id) REFERENCES risk_cut(id)
+    FOREIGN KEY (risk_cut_id) REFERENCES risk_cut(id),
+    FOREIGN KEY (risk_cut_set_id) REFERENCES risk_cut_set(id)
 );
 
 -- Variantes completas da execucao (base e sobra)
@@ -296,6 +316,12 @@ CREATE TABLE IF NOT EXISTS distribution_run_page_allocation_size (
 
 CREATE INDEX IF NOT EXISTS idx_risk_cut_created_at
     ON risk_cut(created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_risk_cut_set_item_set
+    ON risk_cut_set_item(risk_cut_set_id);
+
+CREATE INDEX IF NOT EXISTS idx_risk_cut_set_created_at
+    ON risk_cut_set(created_at DESC);
 
 CREATE INDEX IF NOT EXISTS idx_risk_cut_file_name
     ON risk_cut(file_name);

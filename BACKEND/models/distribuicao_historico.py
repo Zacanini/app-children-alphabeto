@@ -64,6 +64,10 @@ class DistribuicaoHistoricoCreate(BaseModel):
     color_name: Optional[str] = None
     fabric_name: Optional[str] = None
     group_id: Optional[str] = None
+    risk_cut_set_id: Optional[int] = Field(
+        default=None,
+        description="ID do conjunto coordenado quando a execucao faz parte de um"
+    )
 
 
 class DistribuicaoHistoricoResponse(BaseModel):
@@ -102,6 +106,10 @@ class DistribuicaoHistoricoResponse(BaseModel):
     color_name: Optional[str] = None
     fabric_name: Optional[str] = None
     group_id: Optional[str] = None
+    risk_cut_set_id: Optional[int] = Field(
+        default=None,
+        description="ID do conjunto coordenado quando a execucao faz parte de um"
+    )
 
     data_criacao: datetime
 
@@ -126,4 +134,8 @@ class DistribuicaoHistoricoListItem(BaseModel):
     color_name: Optional[str] = None
     fabric_name: Optional[str] = None
     group_id: Optional[str] = None
+    risk_cut_set_id: Optional[int] = Field(
+        default=None,
+        description="ID do conjunto coordenado quando a execucao faz parte de um"
+    )
     data_criacao: datetime

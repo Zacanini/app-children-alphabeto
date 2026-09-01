@@ -21,6 +21,58 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.7.0',
+    date: '2026-08-31',
+    novidades: [
+      {
+        titulo: 'Distribuição coordenada',
+        resumo:
+          'Novo módulo para quando várias referências são cortadas do mesmo tecido ou malha. Você sobe os PDFs de todas de uma vez, o sistema calcula a média de cada uma e as agrupa num conjunto; depois é só informar o material uma vez só e distribuir.',
+        detalhes: `
+Até agora a distribuição resolvia **uma referência para várias cores**. O coordenado resolve o contrário: **várias referências dividindo o mesmo rolo**.
+
+Cada referência continua com a **média dela** — não existe média misturada do conjunto. A única coisa que "coordena" é o material compartilhado.
+
+**Como usar**
+
+1. Em **Média Coordenada**, arraste os PDFs de todas as referências de uma vez. Depois dê um nome ao conjunto, escolha se é Malha ou Tecido e informe a gramatura — **uma só, para o conjunto inteiro**. Por último, nas abas de cada referência, descarte as páginas que não entram e configure o debrum (Malha) ou o viés (Tecido) daquela peça.
+2. Em **Distribuição Coordenada**, escolha o conjunto, informe o material **uma vez só** e preencha a grade de cada referência.
+
+As duas telas ficam agrupadas na seção *Coordenado* do menu lateral. Um PDF com mais de um modelo vira uma referência por modelo, automaticamente.
+
+Todas as referências de um conjunto precisam ter o mesmo tipo de cálculo e a mesma gramatura — elas vão dividir o mesmo rolo. O sistema recusa conjuntos misturados.
+
+**A tara é descontada uma vez.** O conjunto tem um bloco de material só, então não existe tara por referência.
+
+**Como o sistema decide se o material dá**
+
+Esta é a parte que muda em relação à conta feita na mão. A média por peça carrega uma margem de segurança, e o consumo real só aparece depois que o plano de corte é montado — a chapa não se fraciona. Por isso o consumo real pode ficar **abaixo ou acima** da estimativa, e com quatro referências os erros se somam.
+
+Antes de decidir qualquer coisa, o sistema monta o plano de corte completo de cada referência e soma os consumos **reais**. É esse número que decide.
+
+A conta pela média continua aparecendo na tela, lado a lado com a medida real — é o número que você confere na mão. Quando as duas discordam, o sistema **avisa** e segue o plano real. Isso elimina a situação de "deu pela média, mas na hora de cortar não fechou".
+
+**Quando o material não dá**
+
+O sistema ignora a grade e divide o material em partes iguais:
+
+\`\`\`
+100 kg ÷ 4 referências = 25 kg para cada
+\`\`\`
+
+A divisão é igual independentemente do número de peças — é determinística e você refaz na mão em cinco segundos. Depois de cada rodada, a sobra de **todas** as referências é recolhida e redistribuída entre as que **ficaram sem material**, até não valer mais a pena continuar.
+
+Uma referência que parou por arredondamento de chapa não entra nessa fila: dar mais material a ela não produziria nem uma peça a mais. O material vai só para quem realmente ficou sem.
+
+Uma referência "não deu" quando faltou material de verdade e a grade precisou ser reduzida. Resíduo de até 1 peça por tamanho é tolerado, igual à distribuição normal — é o arredondamento de chapa inteira, não falta de material.
+
+O conjunto inteiro pode ser salvo no histórico, onde aparece agrupado como uma entrega só. No **Histórico de Riscos**, as referências de um mesmo conjunto também aparecem agrupadas, em vez de soltas.
+`,
+      },
+    ],
+    correcoes: [],
+  },
+  {
     version: '1.6.1',
     date: '2026-08-27',
     novidades: [],

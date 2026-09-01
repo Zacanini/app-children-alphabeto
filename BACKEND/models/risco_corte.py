@@ -372,6 +372,14 @@ class RiscoCorteListItem(BaseModel):
         default=False,
         description="Indica se o PDF em base64 está armazenado"
     )
+    # Preenchidos quando o risco faz parte de um conjunto coordenado, para o
+    # historico conseguir agrupar as referencias em vez de mostra-las soltas.
+    risk_cut_set_id: Optional[int] = Field(
+        default=None, description="ID do conjunto coordenado, se houver"
+    )
+    risk_cut_set_name: Optional[str] = Field(
+        default=None, description="Nome do conjunto coordenado, se houver"
+    )
     
     class Config:
         from_attributes = True
@@ -429,3 +437,54 @@ class RiscoCorteMultiplosResponse(BaseModel):
     modelos_processados: List[str] = Field(..., description="Lista de nomes base dos modelos")
     resultados: List[RiscoCorteMultiplosItem] = Field(..., description="Resultados individuais por modelo")
     resumo: Dict[str, Any] = Field(default_factory=dict, description="Resumo geral do processamento")
+
+
+# ============================================
+# MODELS PARA CONJUNTO COORDENADO
+# ============================================
+
+class RiscoCorteConjuntoCreate(BaseModel):
+    """Payload para agrupar N riscos ja calculados num conjunto coordenado."""
+    nome: str = Field(..., min_length=1, description="Nome do conjunto coordenado")
+    risk_cut_ids: List[int] = Field(
+        ...,
+        min_length=2,
+        description="IDs dos riscos que dividem o mesmo tecido/malha (minimo 2)"
+    )
+
+    @validator('risk_cut_ids')
+    def validar_ids_unicos(cls, v):
+        if len(v) != len(set(v)):
+            raise ValueError('Nao e possivel repetir o mesmo risco no conjunto')
+        return v
+
+
+class RiscoCorteConjuntoItem(BaseModel):
+    """Uma referencia dentro do conjunto coordenado."""
+    risk_cut_id: int = Field(..., description="ID do risco de corte")
+    display_order: int = Field(..., ge=1, description="Ordem de exibicao no conjunto")
+    nome_arquivo: str = Field(..., description="Nome do arquivo do risco")
+    quantidade_total_pecas: int = Field(..., description="Total de pecas do risco")
+    peso_medio_gramas_peca: float = Field(..., description="Media propria desta referencia")
+    average_unit: Literal["g/peca", "m/peca"] = "g/peca"
+
+
+class RiscoCorteConjuntoResponse(BaseModel):
+    """Conjunto coordenado com suas referencias."""
+    id: int = Field(..., description="ID do conjunto")
+    nome: str = Field(..., description="Nome do conjunto")
+    data_criacao: datetime = Field(..., description="Data de criacao")
+    calculation_mode: CalculationMode = Field(
+        default="weight",
+        description="Modo compartilhado por todas as referencias do conjunto"
+    )
+    resource_unit: Literal["kg", "m"] = "kg"
+    gramatura_metro: float = Field(
+        default=0.0,
+        description="Gramatura compartilhada (0 no modo length)"
+    )
+    quantidade_referencias: int = Field(..., description="Quantas referencias o conjunto tem")
+    referencias: List[RiscoCorteConjuntoItem] = Field(
+        default_factory=list,
+        description="Referencias do conjunto, na ordem de exibicao"
+    )

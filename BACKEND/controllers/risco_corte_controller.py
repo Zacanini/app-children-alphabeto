@@ -13,6 +13,12 @@ from models.risco_corte import (
     ModeloGrupo,
     RiscoCorteMultiplosResponse,
     DebrumIntegradoConfig,
+    RiscoCorteConjuntoCreate,
+    RiscoCorteConjuntoResponse,
+)
+from repository.risk_cut_set_repository import (
+    RiskCutSetRepository,
+    get_risk_cut_set_repository,
 )
 from services.risco_corte_service import RiscoCorteService, get_risco_corte_service
 from middlewares.auth_middleware import get_current_user
@@ -278,6 +284,98 @@ async def listar_riscos(
         current_user=current_user,
         risco_corte_service=risco_corte_service,
     )
+
+
+# ============================================================
+# CONJUNTO COORDENADO
+# ============================================================
+# ATENCAO: estas rotas precisam ficar ANTES de "/{risco_id}".
+# O FastAPI casa na ordem de registro e "/{risco_id}" engoliria "/conjunto".
+
+
+@router.post(
+    "/conjunto",
+    response_model=RiscoCorteConjuntoResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def criar_conjunto_coordenado(
+    request: RiscoCorteConjuntoCreate,
+    current_user: TokenData = Depends(get_current_user),
+    repository: RiskCutSetRepository = Depends(get_risk_cut_set_repository),
+):
+    """
+    Agrupa N riscos já calculados num conjunto coordenado.
+
+    As referências de um conjunto dividem o MESMO tecido/malha, então precisam
+    ter o mesmo modo de cálculo e a mesma gramatura — validado aqui.
+    """
+    try:
+        return repository.criar(request.nome, request.risk_cut_ids)
+
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e),
+        )
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Erro ao criar conjunto coordenado: {str(e)}",
+        )
+
+
+@router.get("/conjunto", response_model=List[RiscoCorteConjuntoResponse])
+async def listar_conjuntos_coordenados(
+    limite: int = 100,
+    offset: int = 0,
+    current_user: TokenData = Depends(get_current_user),
+    repository: RiskCutSetRepository = Depends(get_risk_cut_set_repository),
+):
+    """Lista os conjuntos coordenados salvos, mais recentes primeiro."""
+    try:
+        return repository.listar_todos(limite=limite, offset=offset)
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Erro ao listar conjuntos coordenados: {str(e)}",
+        )
+
+
+@router.get("/conjunto/{conjunto_id}", response_model=RiscoCorteConjuntoResponse)
+async def buscar_conjunto_coordenado(
+    conjunto_id: int,
+    current_user: TokenData = Depends(get_current_user),
+    repository: RiskCutSetRepository = Depends(get_risk_cut_set_repository),
+):
+    """Detalha um conjunto coordenado e suas referências."""
+    conjunto = repository.buscar_por_id(conjunto_id)
+
+    if not conjunto:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Conjunto coordenado com ID {conjunto_id} nao encontrado",
+        )
+
+    return conjunto
+
+
+@router.delete("/conjunto/{conjunto_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def deletar_conjunto_coordenado(
+    conjunto_id: int,
+    current_user: TokenData = Depends(get_current_user),
+    repository: RiskCutSetRepository = Depends(get_risk_cut_set_repository),
+):
+    """
+    Remove o agrupamento. Os riscos em si continuam cadastrados —
+    o conjunto é só o vínculo entre eles.
+    """
+    if not repository.deletar(conjunto_id):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Conjunto coordenado com ID {conjunto_id} nao encontrado",
+        )
 
 
 @router.get("/{risco_id}", response_model=RiscoCorteResponse)

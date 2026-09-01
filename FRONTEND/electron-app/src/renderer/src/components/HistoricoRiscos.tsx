@@ -14,6 +14,8 @@ import '../styles/components/HistoricoRiscos.css'
 const renderArquivoCell = (nomeArquivo: string): React.JSX.Element => {
   const { arquivo, referencia } = quebrarNomeRisco(nomeArquivo)
 
+
+
   return (
     <div className="arquivo-cell-stack" title={nomeArquivo}>
       <strong>{arquivo}</strong>
@@ -32,6 +34,7 @@ function HistoricoRiscos(): React.JSX.Element {
   const [pdfBase64, setPdfBase64] = useState<string | null>(null)
   const [showPdfViewer, setShowPdfViewer] = useState(false)
   const [selectedIds, setSelectedIds] = useState<number[]>([])
+  const [conjuntosAbertos, setConjuntosAbertos] = useState<number[]>([])
   const [isDeleting, setIsDeleting] = useState(false)
 
   const buscarPagina = useCallback(
@@ -71,6 +74,95 @@ function HistoricoRiscos(): React.JSX.Element {
     carregarMais,
     recarregar
   } = useHistoricoFiltros<RiscoCorteListItem>(buscarPagina)
+
+  /** Uma linha de risco. `dentroDeConjunto` recua a linha sob o cabeçalho do grupo. */
+  const renderLinhaRisco = (
+    risco: RiscoCorteListItem,
+    dentroDeConjunto: boolean
+  ): React.JSX.Element => (
+                <tr
+        key={risco.id}
+        className={`${selectedIds.includes(risco.id) ? 'row-selected' : ''} ${dentroDeConjunto ? 'row-do-conjunto' : ''}`}
+      >
+                  <td className="checkbox-col">
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.includes(risco.id)}
+                      onChange={() => toggleSelectId(risco.id)}
+                    />
+                  </td>
+                  <td>{risco.id}</td>
+                  <td className="arquivo-cell">{renderArquivoCell(risco.nome_arquivo)}</td>
+                  <td>{risco.calculation_mode === 'length' ? 'Tecido' : 'Malha'}</td>
+                  <td>{formatarData(risco.data_criacao)}</td>
+                  <td>{risco.calculation_mode === 'length' ? '—' : risco.gramatura_metro}</td>
+                  <td>{risco.quantidade_total_pecas}</td>
+                  <td className="peso-cell">
+                    {risco.peso_medio_gramas_peca}
+                    {risco.calculation_mode === 'length' ? ' m' : 'g'}
+                  </td>
+                  <td className="pdf-cell">
+                    {risco.has_pdf ? (
+                      <button
+                        onClick={() => carregarPdf(risco.id)}
+                        className="btn-pdf"
+                        disabled={loadingPdf}
+                      >
+                        {loadingPdf ? 'Abrindo...' : 'PDF'}
+                      </button>
+                    ) : (
+                      <span className="pdf-missing">—</span>
+                    )}
+                  </td>
+                  <td className="acoes-cell">
+                    <button
+                      onClick={() => abrirDetalhes(risco.id)}
+                      className="btn-ver"
+                      disabled={loadingDetalhes}
+                    >
+                      Ver
+                    </button>
+                    <button onClick={() => deletarRisco(risco.id)} className="btn-deletar">
+                      Deletar
+                    </button>
+                  </td>
+                </tr>
+  )
+
+  /**
+   * Agrupa referências do mesmo conjunto coordenado numa linha colapsável, como
+   * o histórico de distribuição já faz para as cores do mesmo lote. Riscos sem
+   * conjunto continuam como linha simples.
+   */
+  const linhasAgrupadas = React.useMemo(() => {
+    type Linha =
+      | { tipo: 'risco'; risco: RiscoCorteListItem }
+      | { tipo: 'conjunto'; conjuntoId: number; nome: string; itens: RiscoCorteListItem[] }
+
+    const linhas: Linha[] = []
+    const jaAdicionados = new Set<number>()
+
+    for (const risco of historico) {
+      if (jaAdicionados.has(risco.id)) continue
+
+      const conjuntoId = risco.risk_cut_set_id
+      if (!conjuntoId) {
+        linhas.push({ tipo: 'risco', risco })
+        continue
+      }
+
+      const itens = historico.filter((outro) => outro.risk_cut_set_id === conjuntoId)
+      itens.forEach((item) => jaAdicionados.add(item.id))
+      linhas.push({
+        tipo: 'conjunto',
+        conjuntoId,
+        nome: risco.risk_cut_set_name || `Conjunto #${conjuntoId}`,
+        itens
+      })
+    }
+
+    return linhas
+  }, [historico])
 
   useEffect(() => {
     if (successMessage) {
@@ -323,52 +415,46 @@ function HistoricoRiscos(): React.JSX.Element {
               </tr>
             </thead>
             <tbody>
-              {historico.map((risco) => (
-                <tr key={risco.id} className={selectedIds.includes(risco.id) ? 'row-selected' : ''}>
-                  <td className="checkbox-col">
-                    <input
-                      type="checkbox"
-                      checked={selectedIds.includes(risco.id)}
-                      onChange={() => toggleSelectId(risco.id)}
-                    />
-                  </td>
-                  <td>{risco.id}</td>
-                  <td className="arquivo-cell">{renderArquivoCell(risco.nome_arquivo)}</td>
-                  <td>{risco.calculation_mode === 'length' ? 'Tecido' : 'Malha'}</td>
-                  <td>{formatarData(risco.data_criacao)}</td>
-                  <td>{risco.calculation_mode === 'length' ? '—' : risco.gramatura_metro}</td>
-                  <td>{risco.quantidade_total_pecas}</td>
-                  <td className="peso-cell">
-                    {risco.peso_medio_gramas_peca}
-                    {risco.calculation_mode === 'length' ? ' m' : 'g'}
-                  </td>
-                  <td className="pdf-cell">
-                    {risco.has_pdf ? (
-                      <button
-                        onClick={() => carregarPdf(risco.id)}
-                        className="btn-pdf"
-                        disabled={loadingPdf}
+              {linhasAgrupadas.map((linha) => {
+                if (linha.tipo === 'conjunto') {
+                  const aberto = conjuntosAbertos.includes(linha.conjuntoId)
+                  return (
+                    <React.Fragment key={`conjunto-${linha.conjuntoId}`}>
+                      <tr
+                        className="group-header-row"
+                        onClick={() =>
+                          setConjuntosAbertos((prev) =>
+                            prev.includes(linha.conjuntoId)
+                              ? prev.filter((id) => id !== linha.conjuntoId)
+                              : [...prev, linha.conjuntoId]
+                          )
+                        }
                       >
-                        {loadingPdf ? 'Abrindo...' : 'PDF'}
-                      </button>
-                    ) : (
-                      <span className="pdf-missing">—</span>
-                    )}
-                  </td>
-                  <td className="acoes-cell">
-                    <button
-                      onClick={() => abrirDetalhes(risco.id)}
-                      className="btn-ver"
-                      disabled={loadingDetalhes}
-                    >
-                      Ver
-                    </button>
-                    <button onClick={() => deletarRisco(risco.id)} className="btn-deletar">
-                      Deletar
-                    </button>
-                  </td>
-                </tr>
-              ))}
+                        <td colSpan={10}>
+                          <div className="group-header-content">
+                            <div className="group-header-left">
+                              <span className="group-toggle-icon">{aberto ? '▼' : '▶'}</span>
+                              <strong className="group-risco-nome">{linha.nome}</strong>
+                              <span className="badge badge-info group-fabric-badge">
+                                🧩 Conjunto coordenado
+                              </span>
+                              <span className="group-data-text">
+                                {formatarData(linha.itens[0].data_criacao)}
+                              </span>
+                              <span className="group-count-label">
+                                {linha.itens.length}{' '}
+                                {linha.itens.length === 1 ? 'referência' : 'referências'}
+                              </span>
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                      {aberto && linha.itens.map((risco) => renderLinhaRisco(risco, true))}
+                    </React.Fragment>
+                  )
+                }
+                return renderLinhaRisco(linha.risco, false)
+              })}
             </tbody>
           </table>
           {temMais && (

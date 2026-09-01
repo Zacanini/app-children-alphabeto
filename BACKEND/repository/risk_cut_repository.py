@@ -227,10 +227,14 @@ class RiskCutRepository:
                     rc.id, rc.file_name, rc.created_at, rc.fabric_weight_gm2, rc.calculation_mode,
                     rc.total_pieces, rc.average_piece_weight_g,
                     COUNT(DISTINCT rcp.id) AS total_paginas,
-                    CASE WHEN rf.id IS NOT NULL THEN 1 ELSE 0 END AS has_pdf
+                    CASE WHEN rf.id IS NOT NULL THEN 1 ELSE 0 END AS has_pdf,
+                    rcs.id AS risk_cut_set_id,
+                    rcs.name AS risk_cut_set_name
                 FROM risk_cut rc
                 LEFT JOIN risk_cut_page rcp ON rcp.risk_cut_id = rc.id
                 LEFT JOIN risk_cut_file rf ON rf.id = rc.source_pdf_id
+                LEFT JOIN risk_cut_set_item rcsi ON rcsi.risk_cut_id = rc.id
+                LEFT JOIN risk_cut_set rcs ON rcs.id = rcsi.risk_cut_set_id
                 {where_sql}
                 GROUP BY rc.id
                 ORDER BY rc.created_at DESC
@@ -263,6 +267,8 @@ class RiskCutRepository:
                         total_paginas=row["total_paginas"],
                         paginas_duplas=paginas_duplas,
                         has_pdf=bool(row["has_pdf"]),
+                        risk_cut_set_id=row["risk_cut_set_id"],
+                        risk_cut_set_name=row["risk_cut_set_name"],
                     )
                 )
             return result

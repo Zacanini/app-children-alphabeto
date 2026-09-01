@@ -11,6 +11,8 @@ from typing import Dict, List, Optional
 from pydantic import BaseModel
 
 from models.distribuicao import (
+    DistribuicaoCoordenadaRequest,
+    DistribuicaoCoordenadaResponse,
     DistribuicaoMultiplaRequest,
     DistribuicaoMultiplaResponse,
     DistribuicaoRequest,
@@ -23,6 +25,10 @@ from models.distribuicao_historico import (
     RiscoDetalhadoHistorico
 )
 from services.distribuicao_service import DistribuicaoService, get_distribuicao_service
+from services.distribuicao_coordenada_service import (
+    DistribuicaoCoordenadaService,
+    get_distribuicao_coordenada_service,
+)
 from services.debrum_fechamento_service import fechar_debruns_integrados_pos_distribuicao
 from services.pdf_annotator_service import (
     PdfAnnotatorService,
@@ -207,6 +213,55 @@ async def calcular_distribuicao_multiplas(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Erro ao calcular distribuições: {str(e)}"
+        )
+
+
+@router.post(
+    "/calcular-coordenada",
+    response_model=DistribuicaoCoordenadaResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def calcular_distribuicao_coordenada(
+    request: DistribuicaoCoordenadaRequest = Body(
+        ...,
+        example={
+            "risk_cut_set_id": 1,
+            "kg_disponivel": 100.0,
+            "demandas": {
+                "12": {"2": 120, "4": 150, "6": 130},
+                "13": {"2": 110, "4": 140, "6": 120},
+            },
+        },
+    ),
+    current_user: TokenData = Depends(get_current_user),
+    servico: DistribuicaoCoordenadaService = Depends(get_distribuicao_coordenada_service),
+):
+    """
+    Calcula a distribuição de um conjunto coordenado: N referências dividindo
+    o MESMO tecido/malha.
+
+    O material informado já deve vir líquido de tara — o conjunto tem um bloco
+    de material só, então a tara é descontada uma vez.
+    """
+    try:
+        for grade in request.demandas.values():
+            _validar_demanda_positiva(grade)
+
+        return await servico.calcular(request)
+
+    except HTTPException:
+        raise
+
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e),
+        )
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Erro ao calcular distribuicao coordenada: {str(e)}",
         )
 
 
