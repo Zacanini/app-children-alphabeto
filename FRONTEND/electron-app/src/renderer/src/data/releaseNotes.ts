@@ -21,6 +21,43 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.7.1',
+    date: '2026-09-01',
+    novidades: [],
+    correcoes: [
+      {
+        titulo: 'Distribuição errada quando a média tinha viés',
+        resumo:
+          'Riscos de Tecido calculados com viés entravam na Distribuição com um consumo por peça muito maior que o real, o que gerava falta de tecido e redistribuição proporcional sem necessidade. A Distribuição agora usa exatamente a mesma média que aparece no Cálculo Médio.',
+        detalhes: `### O que acontecia
+
+O Cálculo Médio mostrava a média certa, mas a Distribuição lia o risco por outro caminho
+e reconstruía a média com a regra de peso (gramas inteiras) em vez da regra de metros.
+
+Num risco real de 1554 peças, a média de **1,0365 m/peça** virava **2 m/peça** na
+Distribuição — quase o dobro. Com 1950 m e 22 rolos, o sistema concluiu que só cabiam
+964 peças e aplicou redistribuição proporcional, quando o tecido era suficiente para a
+grade inteira.
+
+### O que mudou
+
+| Situação | Antes | Agora |
+| --- | --- | --- |
+| Tecido com viés | média arredondada para metro inteiro | média em metros, com casas decimais |
+| Tecido com vários viés | só um viés era somado | soma a metragem de todos os viés da peça |
+| Malha com debrum | correto | **sem alteração** |
+
+O cálculo do viés e o motor de distribuição não foram alterados: a correção está apenas
+na releitura do risco salvo. Riscos de Malha com debrum continuam exatamente como estavam.
+
+### O que fazer com os riscos já salvos
+
+Não é preciso recalcular nada. Basta abrir a Distribuição novamente para o risco:
+a média correta passa a ser usada automaticamente.`
+      }
+    ]
+  },
+  {
     version: '1.7.0',
     date: '2026-08-31',
     novidades: [

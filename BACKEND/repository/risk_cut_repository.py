@@ -35,7 +35,9 @@ def _arredondar_decimal(valor: float, casas: int = 2) -> float:
 
 
 def _normalizar_gramatura_linear_g_m(valor: Optional[float]) -> Optional[float]:
-    if valor is None:
+    if valor is None or valor <= 0:
+        # Em modo comprimento (Tecido) a gramatura do risco e 0.0: nao existe
+        # gramatura para derivar peso — tratar como ausente, nunca como zero.
         return None
     if valor < 10:
         return _arredondar_decimal(valor * 1000, 2)
@@ -324,6 +326,14 @@ class RiskCutRepository:
         def select_column(name: str, fallback: str = "NULL") -> str:
             return name if name in columns else f"{fallback} AS {name}"
 
+        # Vies/Fio Reto nao tem peso: quem consome esses tipos e a metragem
+        # (ver _resolver_metragem_vies_integrada).
+        filtro_tipo = (
+            "AND COALESCE(tipo_debrum, 'aberto') NOT IN ('vies', 'fio_reto')"
+            if "tipo_debrum" in columns
+            else ""
+        )
+
         row = conn.execute(
             f"""
             SELECT
@@ -336,6 +346,7 @@ class RiskCutRepository:
             FROM debrum_run
             WHERE risk_cut_id = ?
               AND source_context = ?
+              {filtro_tipo}
             ORDER BY created_at DESC, id DESC
             LIMIT 1
             """,
@@ -368,6 +379,51 @@ class RiskCutRepository:
             )
 
         return _arredondar_decimal(peso_placa_real_g / pecas_por_placa, 2)
+
+    def _resolver_metragem_vies_integrada(
+        self,
+        conn: sqlite3.Connection,
+        risk_cut_id: int,
+    ) -> Optional[float]:
+        """Soma a metragem por peca de TODOS os vies do calculo medio (modo Tecido).
+
+        Espelha RiscoCorteService._somar_metragem_debrum_vies: a media em metros
+        e media_sem_margem + margem fixa + esta soma. Diferente do peso, aqui
+        somam-se todos os vies (a peca pode ter varios) e nao ha arredondamento
+        para inteiro.
+        """
+        table_exists = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'debrum_run'"
+        ).fetchone()
+        if not table_exists:
+            return None
+
+        columns = {
+            row["name"] for row in conn.execute("PRAGMA table_info(debrum_run)").fetchall()
+        }
+        if "source_context" not in columns or "metragem_por_peca_vies_m" not in columns:
+            return None
+        if "tipo_debrum" not in columns:
+            return None
+
+        rows = conn.execute(
+            """
+            SELECT metragem_por_peca_vies_m
+            FROM debrum_run
+            WHERE risk_cut_id = ?
+              AND source_context = ?
+              AND COALESCE(tipo_debrum, 'aberto') = 'vies'
+            """,
+            (risk_cut_id, DEBRUM_SOURCE_CONTEXTO_CALCULO_MEDIO),
+        ).fetchall()
+        valores = [
+            row["metragem_por_peca_vies_m"]
+            for row in rows
+            if row["metragem_por_peca_vies_m"] is not None
+        ]
+        if not valores:
+            return None
+        return _arredondar_decimal(sum(valores), 4)
 
     # ------------------------------------------------------------------
     # Montagem de objetos
@@ -446,19 +502,41 @@ class RiskCutRepository:
             (risk_cut_id,),
         ).fetchone()
 
-        peso_medio_sem_seguranca = snap["avg_without_safety_g"] if snap else (row["average_piece_weight_g"] - 1)
+        margem_final_por_peca = (
+            MEIA_MALHA_MARGEM_FINAL_M_PECA if calculation_mode == "length" else 1.0
+        )
+        peso_medio_sem_seguranca = (
+            snap["avg_without_safety_g"]
+            if snap
+            else (row["average_piece_weight_g"] - margem_final_por_peca)
+        )
         peso_medio_final = row["average_piece_weight_g"]
         peso_roupa_g_peca = None
         peso_debrum_g_peca = 0.0
-        peso_tecnico_debrum = self._resolver_peso_tecnico_debrum_integrado(
-            conn,
-            risk_cut_id,
-            row["fabric_weight_gm2"],
-        )
-        if snap and peso_tecnico_debrum is not None:
-            peso_roupa_g_peca = int(round(peso_medio_sem_seguranca + 1))
-            peso_debrum_g_peca = round(peso_tecnico_debrum, 2)
-            peso_medio_final = peso_roupa_g_peca + int(round(peso_debrum_g_peca))
+        if calculation_mode == "length":
+            # Modo Tecido: o debrum e Vies e entra em METROS, sem arredondamento
+            # para inteiro. Aplicar aqui a formula de peso (int(media + 1) + int(peso))
+            # transformava uma media de ~1,04 m/peca em 2 m/peca e quebrava a
+            # distribuicao (a media do modulo Media ja vem correta do servico).
+            metragem_vies = self._resolver_metragem_vies_integrada(conn, risk_cut_id)
+            if snap and metragem_vies is not None:
+                peso_debrum_g_peca = metragem_vies
+                peso_medio_final = _arredondar_decimal(
+                    peso_medio_sem_seguranca
+                    + MEIA_MALHA_MARGEM_FINAL_M_PECA
+                    + metragem_vies,
+                    4,
+                )
+        else:
+            peso_tecnico_debrum = self._resolver_peso_tecnico_debrum_integrado(
+                conn,
+                risk_cut_id,
+                row["fabric_weight_gm2"],
+            )
+            if snap and peso_tecnico_debrum is not None:
+                peso_roupa_g_peca = int(round(peso_medio_sem_seguranca + 1))
+                peso_debrum_g_peca = round(peso_tecnico_debrum, 2)
+                peso_medio_final = peso_roupa_g_peca + int(round(peso_debrum_g_peca))
 
         calculos = CalculoIntermediario(
             largura_total_cm=row["total_length_cm"],
@@ -473,7 +551,7 @@ class RiskCutRepository:
             average_unit=average_unit,
             average_piece_consumption=peso_medio_final,
             total_resource_consumption=row["total_weight_kg"],
-            margem_final_por_peca=(MEIA_MALHA_MARGEM_FINAL_M_PECA if calculation_mode == "length" else 1.0),
+            margem_final_por_peca=margem_final_por_peca,
             gramatura_por_tamanho=gramatura_por_tamanho,
         )
 
