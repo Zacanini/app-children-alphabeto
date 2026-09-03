@@ -391,8 +391,8 @@ function DistribuicaoCoordenada(): React.JSX.Element {
                 </span>
               ) : (
                 <span className="badge badge-warning">
-                  Material rateado em partes iguais · {resultado.total_rodadas} rodada
-                  {resultado.total_rodadas === 1 ? '' : 's'} de realocação
+                  Material rateado em partes iguais entre as{' '}
+                  {resultado.referencias.length} referências
                 </span>
               )}
             </div>

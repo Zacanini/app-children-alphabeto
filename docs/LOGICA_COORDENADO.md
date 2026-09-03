@@ -155,32 +155,13 @@ você confere na mão. Ela só deixou de ser quem decide. Quando as duas discord
    └────────────────────┘  └───────────────┬──────────────┘
                                            ▼
                            ┌──────────────────────────────┐
-                           │ Cada referência distribui    │
-                           │ dentro da fatia dela         │
+                           │ Cada referência distribui a  │
+                           │ fatia dela pelo mix da grade │
                            └───────────────┬──────────────┘
                                            ▼
-                              ┌────────────────────────┐
-                              │ Todas fecharam a grade?│
-                              └───┬────────────────┬───┘
-                                  │                │
-                                 SIM              NÃO
-                                  │                │
-                                  ▼                ▼
-                        ┌──────────────┐  ┌────────────────────────────┐
-                        │ ✔ Resultado  │  │ REALOCAÇÃO: recolhe a      │
-                        │   final      │  │ sobra de TODAS as refs. e  │
-                        └──────────────┘  │ divide igualmente entre as │
-                                          │ que ainda não fecharam     │
-                                          └─────────────┬──────────────┘
-                                                        │
-                                     ┌──────────────────┘
-                                     ▼
-                        ┌────────────────────────────────┐
-                        │ Ainda vale continuar?          │
-                        │ (ver critérios de parada, §7)  │
-                        └───┬────────────────────────┬───┘
-                            │                        │
-                           SIM → volta a distribuir  NÃO → ✔ resultado final
+                                 ┌──────────────────┐
+                                 │ ✔ Resultado final│
+                                 └──────────────────┘
 ```
 
 ---
@@ -202,39 +183,29 @@ A divisão é igual **independentemente do número de peças** de cada referênc
    são produzidas em quantidades semelhantes. Quando as grades são parecidas, dividir igual
    **é** dividir proporcional.
 
-E o eventual desequilíbrio se corrige sozinho na etapa seguinte: quem recebeu material
-demais devolve a sobra para quem recebeu de menos.
+E o desequilíbrio tende a ser pequeno justamente por isso: se as grades são parecidas,
+todas as referências ficam curtas na mesma medida.
 
 ---
 
-## 7. A realocação da sobra
+## 7. O que sobra da fatia
 
-Depois de cada rodada, o sistema recolhe o material que sobrou e o redistribui.
+Cada referência usa da fatia dela o que o plano de corte precisar, e **o que
+sobrar fica com ela** — não volta para as outras.
 
-### O que é recolhido
+Na prática sobra muito pouco. Como as referências de um coordenado têm
+gramatura e quantidade parecidas, a fatia quase sempre é menor do que a
+referência precisaria, e ela consome praticamente tudo. O que resta é o
+resíduo de chapa inteira, na casa de gramas.
 
-A sobra de **todas** as referências, não só das que fecharam a grade. Uma referência que
-não fechou também deixa resíduo — ela parou porque não cabia mais uma chapa inteira, não
-porque gastou tudo. Três resíduos somados podem valer uma chapa em alguém.
+Quando aparece uma sobra grande numa referência, é sinal de que aquele risco
+destoa do conjunto — vale conferir se o cadastro está certo. O sistema mostra
+esse valor no resultado, mas não toma nenhuma decisão por conta própria.
 
-### Como é dividido
-
-Igualmente entre as referências que **ainda não fecharam**. Dentro de cada uma, a produção
-é proporcional ao mix da grade daquela referência (o mesmo método de sempre, que reduz
-todos os tamanhos na mesma proporção).
-
-### Quando para
-
-A realocação para quando qualquer uma destas for verdadeira:
-
-| Critério | Significado |
-|---|---|
-| Todas fecharam a grade | Não há mais o que distribuir |
-| A sobra não comporta nem uma peça | O que restou é pó, não dá para nada |
-| Uma rodada inteira não aumentou a produção | Chegou no limite físico do risco |
-| Limite de rodadas atingido | Trava de segurança; nunca roda indefinidamente |
-
----
+> **Por que não redistribuir a sobra?** Porque a previsibilidade vale mais que
+> os últimos gramas. Com a divisão igual você confere a conta na mão em cinco
+> segundos: material ÷ número de referências. Redistribuir produziria fatias
+> desiguais e um resultado que ninguém consegue refazer no papel.
 
 ## 8. O que significa "não deu"
 
@@ -257,8 +228,7 @@ Uma referência que entregou 97% da grade dentro da fatia dela **deu**.
 | **Consumo estimado pela média** | A conta pela média (peças × média de cada referência). Informativo — é o número que você confere na mão |
 | **Consumo real medido** | O consumo das grades cheias medido no plano de corte. **É este que decidiu** |
 | **Aviso de divergência** | Aparece quando os dois números discordam sobre caber ou não. O sistema seguiu o real |
-| **Coube direto** | Sim = as grades cheias couberam, sem rateio. Não = houve rateio e realocação |
-| **Rodadas** | Quantas rodadas de realocação foram necessárias (0 quando coube direto) |
+| **Coube direto** | Sim = as grades cheias couberam, sem rateio. Não = o material foi dividido em partes iguais |
 | **Fatia recebida** | Quanto material coube a cada referência ao final |
 | **Fechou a grade** | Se aquela referência atendeu a grade pedida |
 | **Consumo total** | Material efetivamente gasto pelo conjunto |

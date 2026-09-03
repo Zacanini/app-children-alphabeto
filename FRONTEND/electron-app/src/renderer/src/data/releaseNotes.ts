@@ -21,6 +21,53 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.7.2',
+    date: '2026-09-02',
+    novidades: [],
+    correcoes: [
+      {
+        titulo: 'Rateio do coordenado quando o material não dá',
+        resumo:
+          'Quando o material era insuficiente, o coordenado dividia em partes iguais mas logo em seguida redistribuía as sobras entre as referências, e as fatias terminavam desiguais. Agora ele faz o que foi combinado: divide igual e distribui cada fatia pelo mix da grade, sem rodadas de realocação.',
+        detalhes: `### O que acontecia
+
+A regra combinada era simples: material dividido em partes iguais, cada fatia distribuída
+pelo mix da referência. Mas depois do rateio o sistema entrava num ciclo de realocação —
+recolhia o que sobrava em cada referência e passava para as outras, repetindo até não valer
+mais a pena.
+
+O resultado eram fatias bem diferentes das esperadas. Num caso real de 198,50 kg entre 4
+referências, em vez de 49,63 kg para cada, as fatias terminaram em 49,63 / 139,58 / 49,63 /
+37,56 — impossível de conferir na mão.
+
+### O que mudou
+
+\`\`\`
+90 kg ÷ 3 referências = 30 kg para cada
+\`\`\`
+
+Cada referência distribui os 30 kg pelo mix da grade dela, e acabou. Sem rodadas.
+
+| | Antes | Agora |
+| --- | --- | --- |
+| Fatias | desiguais, após realocação | **iguais**: material ÷ nº de referências |
+| Rodadas | até 10 | 1 |
+| Conferir na mão | impossível | uma divisão |
+
+O que sobra numa fatia fica com a referência dela — não volta para as outras. Na prática
+sobra pouco: como as referências de um coordenado têm gramatura e quantidade parecidas, a
+fatia quase sempre é menor do que a referência precisaria e ela consome quase tudo. Uma
+sobra grande é sinal de que aquele risco destoa do conjunto, e o sistema mostra o valor
+para você conferir o cadastro.
+
+### O que não mudou
+
+O caminho em que o material é suficiente continua exatamente igual, assim como o cálculo
+da média, o plano de corte e a distribuição comum.`
+      }
+    ]
+  },
+  {
     version: '1.7.1',
     date: '2026-09-01',
     novidades: [],

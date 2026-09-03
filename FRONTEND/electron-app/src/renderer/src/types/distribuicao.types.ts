@@ -432,6 +432,7 @@ export interface DistribuicaoCoordenadaResponse {
   consumo_total: number
   sobrando: number
   coube_direto: boolean
+  /** 0 = coube direto (sem rateio); 1 = o material foi rateado. */
   total_rodadas: number
   total_chapas: number
   percentual_utilizacao: number

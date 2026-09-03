@@ -17,10 +17,13 @@ Fluxo (regra de negócio validada com o cliente):
      os consumos REAIS. A soma das estimativas pela média é calculada em
      paralelo, mas só para exibir.
   1. DECIDIR: se o consumo real couber, os planos do passo 0 já são a resposta.
-  2. RATEAR: senão, ignora a grade e divide o material em partes IGUAIS.
-  3. RODAR: cada referência distribui dentro da sua fatia.
-  4. REALOCAR: recolhe a sobra de TODAS as referências e divide igualmente
-     entre as que ainda não fecharam. Repete.
+  2. RATEAR: senão, divide o material em partes IGUAIS e cada referência
+     distribui a fatia dela pelo mix da própria grade. Uma passada só.
+
+NÃO existe realocação de sobra entre referências. A regra do cliente é
+deliberadamente simples e auditável: ele refaz a conta na mão em cinco
+segundos. Fatias desiguais, ainda que aproveitassem melhor o material,
+foram rejeitadas por ele.
 """
 
 from typing import Dict, List, Optional
@@ -45,11 +48,6 @@ from services.distribuicao_service import (
     get_distribuicao_service,
 )
 
-
-# Trava dura de terminação do loop de realocação. Na prática o loop converge em
-# 2-3 rodadas; este teto existe para garantir que ele SEMPRE termina, mesmo com
-# um risco patológico onde nenhuma fatia consegue fechar uma chapa.
-MAX_RODADAS = 10
 
 # Tolerância ao comparar consumo com disponível. Consumo é somatório de floats
 # (chapas x comprimento x gramatura), então comparar cru rejeitaria um plano que
@@ -77,11 +75,9 @@ class DistribuicaoCoordenadaService:
         """
         A referência foi cortada por ESCASSEZ de material?
 
-        É o único critério que o loop de realocação pode usar. Quando a
-        redistribuição proporcional NÃO foi acionada, o alvo pedido foi
-        atendido e o que faltar é resíduo de chapa inteira — dar mais material
-        não produz nem uma peça a mais, e a referência ficaria pedindo material
-        para sempre.
+        Distingue "faltou material" de "faltou peça por arredondamento de chapa
+        inteira" — só o primeiro é escassez. Usado na decisão "cabe direto" e
+        para exibir o status de cada referência.
         """
         return resultado.tipo_ajuste == "redistribuicao_proporcional"
 
@@ -104,20 +100,6 @@ class DistribuicaoCoordenadaService:
         }
         return _saldo_toleravel(saldo)
 
-    @staticmethod
-    def _total_produzido(resultado: DistribuicaoResponse) -> int:
-        return sum(resultado.producao_plano_corte.values())
-
-    @staticmethod
-    def _media_real(resultado: DistribuicaoResponse, media_estimada: float) -> float:
-        """
-        Média real desta referência, para saber se a sobra comporta mais uma peça.
-
-        Cai na média estimada quando o plano não produziu nada — sem produção não
-        há média real, e usar a estimada é o comportamento conservador correto.
-        """
-        return resultado.media_real_gramatura or media_estimada
-
     # ------------------------------------------------------------------
     # Chamada ao motor por referência
     # ------------------------------------------------------------------
@@ -131,9 +113,9 @@ class DistribuicaoCoordenadaService:
         """
         Uma passada do motor existente para uma referência.
 
-        `incluir_redistribuicao_sobra=False` é INVARIANTE aqui: a redistribuição
-        de sobra por referência competiria com a realocação do conjunto. Quem
-        administra sobra no coordenado é esta camada.
+        `incluir_redistribuicao_sobra=False` é INVARIANTE aqui: no coordenado a
+        fatia de cada referência é fixa, então uma segunda rodada de sobra
+        dentro da referência estouraria a fatia dela.
         """
         return await self.distribuicao_service.calcular_distribuicao(
             DistribuicaoRequest(
@@ -298,12 +280,18 @@ class DistribuicaoCoordenadaService:
                 mensagens=mensagens,
             )
 
+        # PASSO 2 — RATEIO IGUAL, UMA PASSADA SÓ
         # ==============================================================
-        # PASSO 2 — RATEIO IGUAL
-        # ==============================================================
-        # Regra explícita do cliente: ignora a grade e divide em partes iguais,
-        # independentemente do número de peças. É determinístico e auditável —
-        # não existe "a última referência da fila apanhou".
+        # Regra do cliente: divide o material em partes IGUAIS e cada
+        # referência distribui a fatia dela pelo mix da própria grade.
+        # Acabou — sem rodadas de realocação.
+        #
+        # A grade continua sendo TETO (a referência nunca produz mais do que
+        # foi pedido). Na prática as referências de um coordenado têm
+        # gramatura e quantidade parecidas, então a fatia sempre fica menor
+        # que a grade e o teto nunca é atingido: o resultado é o mesmo que
+        # "encher a fatia pelo mix". O teto só age se entrar no conjunto um
+        # risco destoante, evitando produzir muitas vezes o que foi pedido.
         fatia = disponivel / len(referencias)
         mensagens.append(
             f"[ATENCAO] As grades cheias nao cabem. Rateando "
@@ -313,82 +301,22 @@ class DistribuicaoCoordenadaService:
 
         alocado: Dict[int, float] = {ref.risk_cut_id: fatia for ref in referencias}
         resultados: Dict[int, DistribuicaoResponse] = {}
-        media_por_ref = {ref.risk_cut_id: ref.peso_medio_gramas_peca for ref in referencias}
-        pendentes = [ref.risk_cut_id for ref in referencias]
-        producao_anterior: Optional[int] = None
-        rodadas = 0
 
-        # ==============================================================
-        # PASSOS 3 e 4 — RODADAS
-        # ==============================================================
-        for _ in range(MAX_RODADAS):
-            rodadas += 1
+        for ref in referencias:
+            resultados[ref.risk_cut_id] = await self._distribuir_referencia(
+                ref.risk_cut_id, fatia, demandas[ref.risk_cut_id]
+            )
 
-            # Re-roda a referência do zero com o orçamento atual. O alocador é
-            # determinístico, então recalcular é mais simples e mais seguro do
-            # que remendar o plano da rodada anterior.
-            for risco_id in pendentes:
-                resultados[risco_id] = await self._distribuir_referencia(
-                    risco_id, alocado[risco_id], demandas[risco_id]
-                )
-
-            pendentes = [
-                ref.risk_cut_id for ref in referencias
-                if self._faltou_material(resultados[ref.risk_cut_id])
-            ]
-            if not pendentes:
+        # Sobra ociosa: material da fatia que a referencia nao consumiu. Em
+        # condicoes normais e so residuo de chapa inteira; se aparecer um
+        # numero grande, e sinal de que aquela referencia destoa do conjunto.
+        for ref in referencias:
+            ociosa = fatia - resultados[ref.risk_cut_id].kg_gasto
+            if policy.possible_pieces(ociosa, ref.peso_medio_gramas_peca) >= 1:
                 mensagens.append(
-                    f"[OK] Todas as referencias fecharam a grade na rodada {rodadas}."
+                    f"[INFO] {ref.nome_arquivo}: sobraram {ociosa:.2f} "
+                    f"{policy.resource_unit} da fatia sem uso."
                 )
-                break
-
-            # Sobra recolhida de TODAS as referências, não só das que fecharam:
-            # quem não fechou também deixa resíduo por não caber mais uma chapa
-            # inteira, e três resíduos somados podem valer uma chapa em alguém.
-            sobra = sum(
-                max(0.0, alocado[ref.risk_cut_id] - resultados[ref.risk_cut_id].kg_gasto)
-                for ref in referencias
-            )
-
-            producao_atual = sum(
-                self._total_produzido(resultados[ref.risk_cut_id]) for ref in referencias
-            )
-            if producao_anterior is not None and producao_atual <= producao_anterior:
-                mensagens.append(
-                    f"[INFO] Rodada {rodadas} nao aumentou a producao; realocacao encerrada."
-                )
-                break
-            producao_anterior = producao_atual
-
-            menor_media = min(
-                self._media_real(resultados[risco_id], media_por_ref[risco_id])
-                for risco_id in pendentes
-            )
-            if policy.possible_pieces(sobra, menor_media) < 1:
-                mensagens.append(
-                    f"[INFO] Sobra de {sobra:.2f} {policy.resource_unit} nao comporta "
-                    "nem uma peca; realocacao encerrada."
-                )
-                break
-
-            quinhao = sobra / len(pendentes)
-            mensagens.append(
-                f"[INFO] Rodada {rodadas}: realocando {sobra:.2f} {policy.resource_unit} "
-                f"entre {len(pendentes)} referencias ({quinhao:.2f} para cada)."
-            )
-
-            # INVARIANTE: a soma das fatias nunca pode passar do disponível.
-            # Quem parou de pedir fica só com o que gastou — é assim que o
-            # resíduo dela fica livre para ser doado sem contar duas vezes.
-            for ref in referencias:
-                risco_id = ref.risk_cut_id
-                gasto = resultados[risco_id].kg_gasto
-                alocado[risco_id] = gasto + quinhao if risco_id in pendentes else gasto
-        else:
-            mensagens.append(
-                f"[INFO] Limite de {MAX_RODADAS} rodadas atingido; "
-                "mantendo o melhor resultado alcancado."
-            )
 
         return self._montar_response(
             conjunto=conjunto,
@@ -398,7 +326,7 @@ class DistribuicaoCoordenadaService:
             consumo_real_medido=consumo_real,
             estimativa_divergiu=estimativa_divergiu,
             coube_direto=False,
-            total_rodadas=rodadas,
+            total_rodadas=1,
             resultados=resultados,
             fatias=alocado,
             mensagens=mensagens,

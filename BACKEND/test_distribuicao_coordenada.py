@@ -18,10 +18,7 @@ from models.risco_corte import (
     RiscoCorteConjuntoResponse,
     RiscoCorteResponse,
 )
-from services.distribuicao_coordenada_service import (
-    MAX_RODADAS,
-    DistribuicaoCoordenadaService,
-)
+from services.distribuicao_coordenada_service import DistribuicaoCoordenadaService
 from services.distribuicao_service import DistribuicaoService
 
 
@@ -247,14 +244,26 @@ class TestRessalva1:
 
 
 class TestRamoNaoCabe:
-    def test_rateio_e_igual_entre_as_referencias(self):
-        resultado = _calcular(disponivel=30.0)
+    def test_rateio_e_exatamente_igual_entre_as_referencias(self):
+        """
+        Regra do cliente: divide o disponível em partes IGUAIS, ponto. Nada de
+        fatias desiguais — ele confere a conta na mão em cinco segundos.
+        """
+        for disponivel in (10.0, 30.0, 45.0):
+            resultado = _calcular(disponivel=disponivel)
+            fatia_esperada = disponivel / 4
 
-        assert resultado.coube_direto is False
-        assert resultado.total_rodadas >= 1
-        # 30 / 4 = 7.5 para cada, independentemente do numero de pecas.
-        for referencia in resultado.referencias:
-            assert referencia.fatia_recebida >= 7.5 - 0.01
+            assert resultado.coube_direto is False
+            assert resultado.total_rodadas == 1
+            for referencia in resultado.referencias:
+                assert referencia.fatia_recebida == pytest.approx(fatia_esperada, abs=0.01)
+
+    def test_soma_das_fatias_e_o_disponivel(self):
+        """Por construção, sem realocação: nada se perde e nada se duplica."""
+        for disponivel in (10.0, 30.0, 45.0, 49.0):
+            resultado = _calcular(disponivel=disponivel)
+            soma = sum(r.fatia_recebida for r in resultado.referencias)
+            assert soma == pytest.approx(disponivel, abs=0.01)
 
     def test_nunca_estoura_o_material_disponivel(self):
         for disponivel in (5.0, 15.0, 30.0, 45.0, 49.0):
@@ -273,22 +282,7 @@ class TestRamoNaoCabe:
             # e exatamente a regressao que o Hamilton/Hare evita.
             assert all(qtd > 0 for qtd in produzido.values())
 
-
-class TestRealocacaoDaSobra:
-    def test_sobra_e_recolhida_de_todas_as_referencias(self):
-        """
-        Quem nao fechou tambem deixa residuo (parou por nao caber mais uma
-        chapa). Somados, esses residuos podem valer uma chapa em alguem.
-        """
-        resultado = _calcular(disponivel=30.0)
-
-        material_ocioso = resultado.disponivel_ajustado - resultado.consumo_total
-        # A realocacao tem que ter espremido o pool: sobrar mais do que uma peca
-        # media por referencia significaria que o residuo nao foi recolhido.
-        assert material_ocioso < (MEDIA_PECA_G / 1000) * len(resultado.referencias) * 4
-
-    def test_realocacao_nao_piora_a_producao(self):
-        """Mais material nunca pode produzir menos."""
+    def test_mais_material_nunca_produz_menos(self):
         anterior = 0
         for disponivel in (10.0, 20.0, 30.0, 40.0):
             resultado = _calcular(disponivel=disponivel)
@@ -298,19 +292,6 @@ class TestRealocacaoDaSobra:
             )
             assert produzido >= anterior, f"producao caiu em {disponivel}"
             anterior = produzido
-
-
-class TestTerminacao:
-    def test_nunca_excede_o_limite_de_rodadas(self):
-        for disponivel in (0.5, 1.0, 5.0, 12.0, 25.0, 49.0):
-            resultado = _calcular(disponivel=disponivel)
-            assert resultado.total_rodadas <= MAX_RODADAS
-
-    def test_material_minusculo_termina_sem_travar(self):
-        resultado = _calcular(disponivel=0.2)
-
-        assert resultado.total_rodadas <= MAX_RODADAS
-        assert resultado.consumo_total <= 0.2 + 1e-6
 
 
 class TestParidadeComDistribuicaoNormal:
@@ -495,18 +476,23 @@ class TestConjuntoHeterogeneo:
                 f"aproveitamento de {resultado.percentual_utilizacao:.2f}%"
             )
 
-    def test_referencia_travada_por_chapa_nao_segura_o_loop(self):
+    def test_referencia_destoante_nao_afeta_a_fatia_das_outras(self):
         """
         A referência leve não fecha a grade (falta peça por arredondamento de
-        chapa), mas isso não é falta de material — ela não pode ficar pedindo
-        material rodada após rodada.
+        chapa) e sobra material na fatia dela. Sem realocação, isso NÃO pode
+        mexer no que as outras receberam — cada uma fica com disponível/N.
         """
-        resultado = _calcular_heterogeneo(disponivel=40.0)
+        # 20 kg forca o rateio: as grades cheias deste conjunto custam ~31,7.
+        disponivel = 20.0
+        resultado = _calcular_heterogeneo(disponivel)
+        assert resultado.coube_direto is False
+        fatia_esperada = disponivel / 3
+
+        for referencia in resultado.referencias:
+            assert referencia.fatia_recebida == pytest.approx(fatia_esperada, abs=0.01)
 
         leve = next(r for r in resultado.referencias if r.risco_corte_id == 1)
-        assert leve.fechou_grade is False  # de fato não fecha
-        # ...e mesmo assim o loop converge rápido, sem varrer o teto de rodadas.
-        assert resultado.total_rodadas < MAX_RODADAS
+        assert leve.fechou_grade is False
 
     def test_sobra_do_conjunto_nunca_e_negativa(self):
         for disponivel in (10.0, 25.0, 40.0, 60.0, 100.0):
