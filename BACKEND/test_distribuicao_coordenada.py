@@ -147,6 +147,25 @@ def _calcular(disponivel: float, n_referencias: int = 4, calculation_mode: str =
     )
 
 
+def _calcular_com_demandas(disponivel: float, demandas: Dict[int, Dict[str, int]]):
+    """Mesmo fixture, mas com uma grade propria para cada referencia.
+
+    O fixture principal usa a MESMA grade nas N referencias, e ai o rateio
+    proporcional coincide com o igual. Para enxergar a proporcao e preciso que
+    as referencias custem diferente.
+    """
+    servico = _montar(len(demandas))
+    return asyncio.run(
+        servico.calcular(
+            DistribuicaoCoordenadaRequest(
+                risk_cut_set_id=99,
+                kg_disponivel=disponivel,
+                demandas=demandas,
+            )
+        )
+    )
+
+
 class TestPremissasDoFixture:
     """Ancora os numeros do fixture. Se o motor mudar, estes testes avisam primeiro."""
 
@@ -244,19 +263,72 @@ class TestRessalva1:
 
 
 class TestRamoNaoCabe:
-    def test_rateio_e_exatamente_igual_entre_as_referencias(self):
+    def test_rateio_e_proporcional_ao_consumo_de_cada_referencia(self):
         """
-        Regra do cliente: divide o disponível em partes IGUAIS, ponto. Nada de
-        fatias desiguais — ele confere a conta na mão em cinco segundos.
+        Regra do cliente: a fatia de cada referencia e a fracao que ela
+        representa do consumo total do conjunto.
         """
+        # 3x a grade natural na referencia 1, 1x nas outras tres: o consumo
+        # dela pesa 3 vezes mais e a fatia tem que refletir isso.
+        demandas = {
+            1: {tamanho: qtd * 3 for tamanho, qtd in DEMANDA.items()},
+            2: dict(DEMANDA),
+            3: dict(DEMANDA),
+            4: dict(DEMANDA),
+        }
         for disponivel in (10.0, 30.0, 45.0):
-            resultado = _calcular(disponivel=disponivel)
-            fatia_esperada = disponivel / 4
+            resultado = _calcular_com_demandas(disponivel, demandas)
 
             assert resultado.coube_direto is False
             assert resultado.total_rodadas == 1
+
+            por_id = {r.risco_corte_id: r for r in resultado.referencias}
+            total_custo = sum(r.consumo_grade_cheia for r in resultado.referencias)
+
             for referencia in resultado.referencias:
-                assert referencia.fatia_recebida == pytest.approx(fatia_esperada, abs=0.01)
+                fatia_esperada = disponivel * (
+                    referencia.consumo_grade_cheia / total_custo
+                )
+                assert referencia.fatia_recebida == pytest.approx(
+                    fatia_esperada, abs=0.01
+                )
+
+            # A pesada recebe 3x o que cada leve recebeu.
+            assert por_id[1].fatia_recebida == pytest.approx(
+                por_id[2].fatia_recebida * 3, rel=0.01
+            )
+
+    def test_percentuais_publicados_somam_cem(self):
+        demandas = {
+            1: {tamanho: qtd * 3 for tamanho, qtd in DEMANDA.items()},
+            2: dict(DEMANDA),
+            3: dict(DEMANDA),
+            4: dict(DEMANDA),
+        }
+        resultado = _calcular_com_demandas(30.0, demandas)
+
+        soma = sum(r.percentual_do_conjunto for r in resultado.referencias)
+        assert soma == pytest.approx(100.0, abs=0.05)
+
+    def test_cenario_relatado_pelo_cliente(self):
+        """
+        Caso do cliente (08/09/2026): duas referencias, uma consumindo cerca de
+        3x a outra, com material insuficiente. Ele espera a divisao pelo peso de
+        cada uma no total — nao meio a meio.
+        """
+        demandas = {
+            1: {tamanho: qtd * 3 for tamanho, qtd in DEMANDA.items()},
+            2: dict(DEMANDA),
+        }
+        # As grades cheias custam ~49,44 kg (37,08 + 12,36); 40 forca o rateio.
+        resultado = _calcular_com_demandas(40.0, demandas)
+        por_id = {r.risco_corte_id: r for r in resultado.referencias}
+
+        assert resultado.coube_direto is False
+        assert por_id[1].percentual_do_conjunto == pytest.approx(75.0, abs=0.5)
+        assert por_id[2].percentual_do_conjunto == pytest.approx(25.0, abs=0.5)
+        assert por_id[1].fatia_recebida == pytest.approx(30.0, abs=0.1)
+        assert por_id[2].fatia_recebida == pytest.approx(10.0, abs=0.1)
 
     def test_soma_das_fatias_e_o_disponivel(self):
         """Por construção, sem realocação: nada se perde e nada se duplica."""
@@ -330,7 +402,7 @@ class TestModoLength:
         assert resultado.average_unit == "m/peca"
         assert resultado.coube_direto is True
 
-    def test_malha_curta_rateia_igual(self):
+    def test_tecido_curto_rateia_proporcional(self):
         resultado = _calcular(disponivel=60.0, calculation_mode="length")
 
         assert resultado.coube_direto is False
@@ -476,23 +548,34 @@ class TestConjuntoHeterogeneo:
                 f"aproveitamento de {resultado.percentual_utilizacao:.2f}%"
             )
 
-    def test_referencia_destoante_nao_afeta_a_fatia_das_outras(self):
+    def test_fatia_segue_a_proporcao_do_consumo_e_nao_a_contagem(self):
         """
-        A referência leve não fecha a grade (falta peça por arredondamento de
-        chapa) e sobra material na fatia dela. Sem realocação, isso NÃO pode
-        mexer no que as outras receberam — cada uma fica com disponível/N.
+        Conjunto assimetrico: a fatia tem que seguir o que cada referencia
+        consome, nao ser disponivel/N. A leve nao fecha a grade (falta peca por
+        arredondamento de chapa), e sem realocacao isso NAO devolve material
+        para as outras.
         """
         # 20 kg forca o rateio: as grades cheias deste conjunto custam ~31,7.
         disponivel = 20.0
         resultado = _calcular_heterogeneo(disponivel)
         assert resultado.coube_direto is False
-        fatia_esperada = disponivel / 3
 
+        total_custo = sum(r.consumo_grade_cheia for r in resultado.referencias)
         for referencia in resultado.referencias:
-            assert referencia.fatia_recebida == pytest.approx(fatia_esperada, abs=0.01)
+            assert referencia.fatia_recebida == pytest.approx(
+                disponivel * (referencia.consumo_grade_cheia / total_custo), abs=0.01
+            )
 
-        leve = next(r for r in resultado.referencias if r.risco_corte_id == 1)
+        assert sum(r.percentual_do_conjunto for r in resultado.referencias) == (
+            pytest.approx(100.0, abs=0.05)
+        )
+
+        por_id = {r.risco_corte_id: r for r in resultado.referencias}
+        leve = por_id[1]
         assert leve.fechou_grade is False
+        # A leve custa bem menos que as pesadas, entao recebe bem menos.
+        assert leve.fatia_recebida < por_id[2].fatia_recebida
+        assert leve.fatia_recebida != pytest.approx(disponivel / 3, abs=0.01)
 
     def test_sobra_do_conjunto_nunca_e_negativa(self):
         for disponivel in (10.0, 25.0, 40.0, 60.0, 100.0):

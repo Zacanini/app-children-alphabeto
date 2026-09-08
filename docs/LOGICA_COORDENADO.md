@@ -149,9 +149,9 @@ você confere na mão. Ela só deixou de ser quem decide. Quando as duas discord
                 │              │
                 ▼              ▼
    ┌────────────────────┐  ┌──────────────────────────────┐
-   │ ✔ Entrega as N     │  │ RATEIO: divide o material em │
-   │   grades cheias    │  │ N partes IGUAIS              │
-   │   (sem rateio)     │  │ ex.: 100 kg ÷ 4 = 25 kg cada │
+   │ ✔ Entrega as N     │  │ RATEIO: divide o material na │
+   │   grades cheias    │  │ PROPORÇÃO do consumo de cada │
+   │   (sem rateio)     │  │ referência                   │
    └────────────────────┘  └───────────────┬──────────────┘
                                            ▼
                            ┌──────────────────────────────┐
@@ -166,25 +166,37 @@ você confere na mão. Ela só deixou de ser quem decide. Quando as duas discord
 
 ---
 
-## 6. O rateio: por que é igual e não proporcional
+## 6. O rateio: proporcional ao consumo de cada referência
 
-Quando o material não dá, o sistema **ignora a grade** e divide em partes iguais:
+Quando o material não dá, cada referência recebe a fatia **na proporção do que ela
+representa do consumo total do conjunto**:
 
 ```
-100 kg ÷ 4 referências = 25 kg para cada
+fatia da referência = material disponível × ( consumo dela ÷ consumo total )
 ```
 
-A divisão é igual **independentemente do número de peças** de cada referência. Duas razões:
+Exemplo com duas referências e 1.928 m disponíveis:
 
-1. **É determinístico e auditável.** Qualquer pessoa refaz a conta na mão em cinco segundos
-   e chega no mesmo número. Não existe "a última referência da fila apanhou" — todas
-   partem exatamente do mesmo ponto.
-2. **Num coordenado as grades tendem a ser parecidas**, porque as peças se vestem juntas e
-   são produzidas em quantidades semelhantes. Quando as grades são parecidas, dividir igual
-   **é** dividir proporcional.
+| Referência | Consumo da grade cheia | Peso no conjunto | Fatia |
+|---|---|---|---|
+| 1 | 1.616 m | 74,5% | 1.436 m |
+| 2 | 552 m | 25,5% | 492 m |
+| **Total** | **2.168 m** | **100%** | **1.928 m** |
 
-E o desequilíbrio tende a ser pequeno justamente por isso: se as grades são parecidas,
-todas as referências ficam curtas na mesma medida.
+O "consumo" usado aqui é o **consumo real medido** no plano de corte (o mesmo da seção
+4.3), não a estimativa pela média.
+
+### Por que proporcional e não em partes iguais
+
+Dividir igual (1.928 ÷ 2 = 964 m para cada) parece justo, mas não é: a referência pequena
+receberia material que não consegue usar, enquanto a grande ficaria curta.
+
+Com o rateio proporcional **todas as referências fecham a mesma fração da grade**, porque
+todas partem da mesma razão `disponível ÷ consumo total`. No exemplo acima, cada uma entrega
+cerca de 89% da grade pedida — nenhuma é penalizada mais que a outra.
+
+E continua sendo uma conta que qualquer pessoa refaz na mão: o consumo e o percentual de
+cada referência aparecem na tela de resultado, ao lado da fatia.
 
 ---
 
@@ -193,19 +205,19 @@ todas as referências ficam curtas na mesma medida.
 Cada referência usa da fatia dela o que o plano de corte precisar, e **o que
 sobrar fica com ela** — não volta para as outras.
 
-Na prática sobra muito pouco. Como as referências de um coordenado têm
-gramatura e quantidade parecidas, a fatia quase sempre é menor do que a
-referência precisaria, e ela consome praticamente tudo. O que resta é o
-resíduo de chapa inteira, na casa de gramas.
+Na prática sobra muito pouco. Como a fatia é proporcional ao que a referência
+precisa, e o rateio só acontece quando o material **não** dá, a fatia é sempre
+menor do que a grade cheia custaria — a referência consome praticamente tudo. O
+que resta é o resíduo de chapa inteira, na casa de gramas.
 
 Quando aparece uma sobra grande numa referência, é sinal de que aquele risco
 destoa do conjunto — vale conferir se o cadastro está certo. O sistema mostra
 esse valor no resultado, mas não toma nenhuma decisão por conta própria.
 
 > **Por que não redistribuir a sobra?** Porque a previsibilidade vale mais que
-> os últimos gramas. Com a divisão igual você confere a conta na mão em cinco
-> segundos: material ÷ número de referências. Redistribuir produziria fatias
-> desiguais e um resultado que ninguém consegue refazer no papel.
+> os últimos gramas. A fatia sai de uma conta única e fechada, que você refaz no
+> papel. Redistribuir significaria rodadas em que as referências se corrigem
+> umas às outras, com um resultado final que ninguém consegue reproduzir.
 
 ## 8. O que significa "não deu"
 
@@ -228,7 +240,9 @@ Uma referência que entregou 97% da grade dentro da fatia dela **deu**.
 | **Consumo estimado pela média** | A conta pela média (peças × média de cada referência). Informativo — é o número que você confere na mão |
 | **Consumo real medido** | O consumo das grades cheias medido no plano de corte. **É este que decidiu** |
 | **Aviso de divergência** | Aparece quando os dois números discordam sobre caber ou não. O sistema seguiu o real |
-| **Coube direto** | Sim = as grades cheias couberam, sem rateio. Não = o material foi dividido em partes iguais |
+| **Coube direto** | Sim = as grades cheias couberam, sem rateio. Não = o material foi rateado |
+| **Consumo da grade cheia** | Quanto aquela referência custaria com a grade inteira. É a base do rateio |
+| **% do consumo do conjunto** | O peso daquela referência no total. É o percentual aplicado ao material |
 | **Fatia recebida** | Quanto material coube a cada referência ao final |
 | **Fechou a grade** | Se aquela referência atendeu a grade pedida |
 | **Consumo total** | Material efetivamente gasto pelo conjunto |

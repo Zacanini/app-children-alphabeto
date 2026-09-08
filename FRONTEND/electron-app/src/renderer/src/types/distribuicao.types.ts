@@ -413,6 +413,10 @@ export interface ReferenciaCoordenada {
   nome_risco: string
   display_order: number
   fatia_recebida: number
+  /** Custo real da grade cheia desta referência — a base do rateio. */
+  consumo_grade_cheia: number
+  /** Quanto esta referência pesa no consumo total do conjunto (%). */
+  percentual_do_conjunto: number
   fechou_grade: boolean
   resultado: DistribuicaoResponse
 }

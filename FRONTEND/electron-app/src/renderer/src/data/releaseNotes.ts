@@ -21,6 +21,47 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '1.7.3',
+    date: '2026-09-08',
+    novidades: [],
+    correcoes: [
+      {
+        titulo: 'Rateio do coordenado agora segue o consumo de cada referência',
+        resumo:
+          'Quando o material não dá, o coordenado dividia o disponível em partes iguais entre as referências. Agora divide na proporção do que cada uma consome: quem gasta mais recebe mais, e todas fecham a mesma fração da grade.',
+        detalhes: `### O que acontecia
+
+Com material insuficiente, o sistema dividia igual: 1.928 m entre 2 referências dava 964 m
+para cada. Mas as referências não custam o mesmo. Se uma gasta 1.616 m e a outra 552 m, a
+pequena recebia material que não conseguia usar enquanto a grande ficava curta.
+
+### O que mudou
+
+A fatia passa a ser a fração que a referência representa do consumo total:
+
+\`\`\`
+Referência 1: 1.616 m de 2.168 m = 74,5%  ->  1.928 x 74,5% = 1.436 m
+Referência 2:   552 m de 2.168 m = 25,5%  ->  1.928 x 25,5% =   492 m
+\`\`\`
+
+| | Antes | Agora |
+| --- | --- | --- |
+| Divisão | material ÷ nº de referências | proporcional ao consumo de cada uma |
+| Efeito | a menor sobrava, a maior faltava | todas fecham a mesma fração da grade |
+| Rodadas | 1 | 1 |
+
+O consumo da grade cheia e o percentual de cada referência agora aparecem na tela de
+resultado, ao lado da fatia recebida — dá para refazer a conta na mão.
+
+### O que não mudou
+
+Continua sendo **uma passada só**: não existe realocação de sobra entre referências. O
+caminho em que o material é suficiente, o cálculo da média, o plano de corte e a
+distribuição comum seguem exatamente iguais.`
+      }
+    ]
+  },
+  {
     version: '1.7.2',
     date: '2026-09-02',
     novidades: [],

@@ -442,7 +442,21 @@ class ReferenciaCoordenada(BaseModel):
     display_order: int = Field(..., ge=1, description="Ordem de exibicao no conjunto")
     fatia_recebida: float = Field(
         ..., ge=0,
-        description="Material que coube a esta referencia na ultima rodada"
+        description="Material que coube a esta referencia no rateio"
+    )
+    consumo_grade_cheia: float = Field(
+        default=0.0, ge=0,
+        description=(
+            "Custo real da grade cheia desta referencia, medido no plano de corte. "
+            "E a base do rateio proporcional."
+        )
+    )
+    percentual_do_conjunto: float = Field(
+        default=0.0, ge=0,
+        description=(
+            "Quanto esta referencia representa do consumo total do conjunto (%). "
+            "E a proporcao aplicada ao material disponivel quando ha rateio."
+        )
     )
     fechou_grade: bool = Field(
         ...,

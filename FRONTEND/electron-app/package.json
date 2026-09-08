@@ -1,6 +1,6 @@
 {
   "name": "alphabeto-sgrc",
-  "version": "1.7.2",
+  "version": "1.7.3",
   "description": "Alphabeto SGRC - sistema de gestao de risco, corte e distribuicao",
   "main": "./out/main/index.js",
   "author": "example.com",

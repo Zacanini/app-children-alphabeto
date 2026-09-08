@@ -391,7 +391,7 @@ function DistribuicaoCoordenada(): React.JSX.Element {
                 </span>
               ) : (
                 <span className="badge badge-warning">
-                  Material rateado em partes iguais entre as{' '}
+                  Material rateado proporcionalmente ao consumo das{' '}
                   {resultado.referencias.length} referências
                 </span>
               )}
@@ -454,6 +454,16 @@ function DistribuicaoCoordenada(): React.JSX.Element {
                 </span>
                 <span>
                   Fatia recebida: <strong>{formatar(referenciaExibida.fatia_recebida)} {resourceUnit}</strong>
+                </span>
+                {/* Os dois números que permitem refazer o rateio na mão:
+                    fatia = disponível x (consumo desta ÷ consumo do conjunto). */}
+                <span>
+                  Consumo da grade cheia:{' '}
+                  <strong>
+                    {formatar(referenciaExibida.consumo_grade_cheia)} {resourceUnit}
+                  </strong>{' '}
+                  · <strong>{formatar(referenciaExibida.percentual_do_conjunto)}%</strong> do
+                  consumo do conjunto
                 </span>
                 <span>
                   {referenciaExibida.fechou_grade

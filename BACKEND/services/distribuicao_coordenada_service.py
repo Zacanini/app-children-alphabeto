@@ -17,13 +17,18 @@ Fluxo (regra de negócio validada com o cliente):
      os consumos REAIS. A soma das estimativas pela média é calculada em
      paralelo, mas só para exibir.
   1. DECIDIR: se o consumo real couber, os planos do passo 0 já são a resposta.
-  2. RATEAR: senão, divide o material em partes IGUAIS e cada referência
-     distribui a fatia dela pelo mix da própria grade. Uma passada só.
+  2. RATEAR: senão, divide o material PROPORCIONALMENTE ao quanto cada
+     referência representa do consumo total, e cada uma distribui a fatia
+     dela pelo mix da própria grade. Uma passada só.
 
-NÃO existe realocação de sobra entre referências. A regra do cliente é
-deliberadamente simples e auditável: ele refaz a conta na mão em cinco
-segundos. Fatias desiguais, ainda que aproveitassem melhor o material,
-foram rejeitadas por ele.
+O rateio proporcional é o que faz TODA referência fechar a mesma fração da
+grade dela (`disponível / consumo total`) — dividir igual dava material a mais
+para a referência pequena e deixava a grande curta.
+
+NÃO existe realocação de sobra entre referências: a fatia sai de uma conta
+única e fechada, não de rodadas que se corrigem. Fatias vindas de realocação
+foram rejeitadas pelo cliente por serem imprevisíveis; a proporção do consumo,
+ao contrário, ele refaz na mão em cinco segundos.
 """
 
 from typing import Dict, List, Optional
@@ -220,15 +225,18 @@ class DistribuicaoCoordenadaService:
         # referência sem limite, só para o número publicado significar o que o
         # rótulo diz. Não muda decisão nenhuma: `coube` exige que todas tenham
         # fechado, e uma referência truncada já reprovou o conjunto.
-        consumo_real = 0.0
+        # Guardado POR REFERÊNCIA porque é ele que define o rateio no passo 2.
+        custo_grade_cheia: Dict[int, float] = {}
         for ref in referencias:
             plano = medicao[ref.risk_cut_id]
             if self._fechou_grade(plano):
-                consumo_real += plano.kg_gasto
+                custo_grade_cheia[ref.risk_cut_id] = plano.kg_gasto
             else:
-                consumo_real += (
-                    await self._medir_grade_cheia(ref.risk_cut_id, demandas[ref.risk_cut_id])
+                custo_grade_cheia[ref.risk_cut_id] = await self._medir_grade_cheia(
+                    ref.risk_cut_id, demandas[ref.risk_cut_id]
                 )
+
+        consumo_real = sum(custo_grade_cheia.values())
 
         mensagens.append(
             f"[INFO] Consumo estimado pela media: {consumo_estimado:.2f} "
@@ -277,41 +285,67 @@ class DistribuicaoCoordenadaService:
                     ref.risk_cut_id: medicao[ref.risk_cut_id].kg_gasto
                     for ref in referencias
                 },
+                custo_grade_cheia=custo_grade_cheia,
                 mensagens=mensagens,
             )
 
-        # PASSO 2 — RATEIO IGUAL, UMA PASSADA SÓ
+        # PASSO 2 — RATEIO PROPORCIONAL, UMA PASSADA SÓ
         # ==============================================================
-        # Regra do cliente: divide o material em partes IGUAIS e cada
-        # referência distribui a fatia dela pelo mix da própria grade.
-        # Acabou — sem rodadas de realocação.
+        # Regra do cliente: cada referência recebe a fatia do material na
+        # mesma proporção em que ela pesa no consumo total do conjunto, e
+        # distribui essa fatia pelo mix da própria grade. Acabou — sem
+        # rodadas de realocação.
+        #
+        #     fatia_i = disponivel x (custo_i / soma dos custos)
+        #
+        # Como todas as fatias saem da mesma fração `disponivel / total`, toda
+        # referência fecha a MESMA fração da grade dela. Dividir em partes
+        # iguais (regra anterior) dava material a mais para a referência
+        # pequena, que não conseguia usar, e deixava a grande curta.
         #
         # A grade continua sendo TETO (a referência nunca produz mais do que
-        # foi pedido). Na prática as referências de um coordenado têm
-        # gramatura e quantidade parecidas, então a fatia sempre fica menor
-        # que a grade e o teto nunca é atingido: o resultado é o mesmo que
-        # "encher a fatia pelo mix". O teto só age se entrar no conjunto um
-        # risco destoante, evitando produzir muitas vezes o que foi pedido.
-        fatia = disponivel / len(referencias)
+        # foi pedido). Com a fatia proporcional o teto é ainda menos provável
+        # de ser atingido: a fatia é sempre menor que o custo da grade cheia,
+        # já que a soma dos custos não coube.
+        total_custo = sum(custo_grade_cheia.values())
+        if total_custo > 0:
+            fracoes = {
+                risco_id: custo / total_custo
+                for risco_id, custo in custo_grade_cheia.items()
+            }
+        else:
+            # Defensivo. Custo total zero nao chega aqui: sem consumo, o passo 1
+            # decide que cabe e retorna antes. Se algum dia chegar, cai na
+            # divisao igual em vez de dividir por zero.
+            fracoes = {ref.risk_cut_id: 1.0 / len(referencias) for ref in referencias}
+
+        alocado: Dict[int, float] = {
+            risco_id: disponivel * fracao for risco_id, fracao in fracoes.items()
+        }
+
         mensagens.append(
             f"[ATENCAO] As grades cheias nao cabem. Rateando "
-            f"{disponivel:.2f} {policy.resource_unit} em {len(referencias)} partes "
-            f"iguais de {fatia:.2f} {policy.resource_unit}."
+            f"{disponivel:.2f} {policy.resource_unit} proporcionalmente ao consumo "
+            f"de cada referencia."
         )
+        for ref in referencias:
+            mensagens.append(
+                f"[INFO] {ref.nome_arquivo}: {fracoes[ref.risk_cut_id] * 100:.2f}% do "
+                f"consumo do conjunto -> {alocado[ref.risk_cut_id]:.2f} "
+                f"{policy.resource_unit}"
+            )
 
-        alocado: Dict[int, float] = {ref.risk_cut_id: fatia for ref in referencias}
         resultados: Dict[int, DistribuicaoResponse] = {}
-
         for ref in referencias:
             resultados[ref.risk_cut_id] = await self._distribuir_referencia(
-                ref.risk_cut_id, fatia, demandas[ref.risk_cut_id]
+                ref.risk_cut_id, alocado[ref.risk_cut_id], demandas[ref.risk_cut_id]
             )
 
         # Sobra ociosa: material da fatia que a referencia nao consumiu. Em
         # condicoes normais e so residuo de chapa inteira; se aparecer um
         # numero grande, e sinal de que aquela referencia destoa do conjunto.
         for ref in referencias:
-            ociosa = fatia - resultados[ref.risk_cut_id].kg_gasto
+            ociosa = alocado[ref.risk_cut_id] - resultados[ref.risk_cut_id].kg_gasto
             if policy.possible_pieces(ociosa, ref.peso_medio_gramas_peca) >= 1:
                 mensagens.append(
                     f"[INFO] {ref.nome_arquivo}: sobraram {ociosa:.2f} "
@@ -329,6 +363,7 @@ class DistribuicaoCoordenadaService:
             total_rodadas=1,
             resultados=resultados,
             fatias=alocado,
+            custo_grade_cheia=custo_grade_cheia,
             mensagens=mensagens,
         )
 
@@ -348,14 +383,24 @@ class DistribuicaoCoordenadaService:
         total_rodadas: int,
         resultados: Dict[int, DistribuicaoResponse],
         fatias: Dict[int, float],
+        custo_grade_cheia: Dict[int, float],
         mensagens: List[str],
     ) -> DistribuicaoCoordenadaResponse:
+        # Peso de cada referencia no consumo do conjunto: e a conta que define
+        # o rateio, entao vai publicada para o operador refazer na mao.
+        total_custo = sum(custo_grade_cheia.values())
         referencias_response = [
             ReferenciaCoordenada(
                 risco_corte_id=ref.risk_cut_id,
                 nome_risco=ref.nome_arquivo,
                 display_order=ref.display_order,
                 fatia_recebida=round(fatias[ref.risk_cut_id], 4),
+                consumo_grade_cheia=round(custo_grade_cheia[ref.risk_cut_id], 4),
+                percentual_do_conjunto=(
+                    round((custo_grade_cheia[ref.risk_cut_id] / total_custo) * 100, 2)
+                    if total_custo > 0
+                    else 0.0
+                ),
                 fechou_grade=self._fechou_grade(resultados[ref.risk_cut_id]),
                 resultado=resultados[ref.risk_cut_id],
             )
